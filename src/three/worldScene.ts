@@ -117,6 +117,8 @@ import {
   type PlanetAdventureMetrics
 } from '../game/planetAdventure';
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
+import {createRescueScene, type RescueScene} from './rescueScene';
+import {interactRescue,rescueGuide} from '../game/spatialRescue';
 import { createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
   createDefaultLoadout,
@@ -379,6 +381,7 @@ export class UnifiedWorldController {
 
   // Alien Planet Adventure State
   private planetWorld: AlienPlanetWorldHandles | null = null;
+  private rescueScene: RescueScene|null=null;
   private planetMetrics: PlanetAdventureMetrics | null = null;
   private planetBotX: number = PLANET_SPAWN.x;
   private planetBotY = 0;
@@ -1905,7 +1908,7 @@ export class UnifiedWorldController {
     }
   }
 
-  public startPlanetAdventure(gentle: boolean) {
+  public startPlanetAdventure(gentle: boolean, rescue=false) {
     this.gentleSpeed = gentle;
     this.mode = 'PLANET_ADVENTURE_3D';
 
@@ -1914,6 +1917,13 @@ export class UnifiedWorldController {
       this.scene.add(this.planetWorld.planetGroup);
     }
     this.planetWorld.resetCollectibles();
+    if(this.rescueScene)this.rescueScene.group.visible=false;
+    if(rescue){
+      if(!this.rescueScene){this.rescueScene=createRescueScene();this.planetWorld.planetGroup.add(this.rescueScene.group);}
+      this.rescueScene.group.visible=true;
+      for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
+      for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
+    }
     this.planetWorld.planetGroup.visible = true;
 
     this.env.workshopGroup.visible = false;
@@ -1929,6 +1939,12 @@ export class UnifiedWorldController {
     const info = computeChassisInfo(this.chassis);
     const caps = derivePlanetCapabilities(info);
     this.planetMetrics = createInitialPlanetMetrics(caps);
+    if(rescue){
+      this.planetMetrics.rescuePhase='tool';this.planetMetrics.rescueReady=false;
+      this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
+      this.rescueScene?.update('tool',PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
+      this.updateRescueGuide();
+    }
     this.planetBotX = PLANET_SPAWN.x;
     this.planetBotZ = PLANET_SPAWN.z;
     this.planetBotY = getPlanetGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z);
@@ -1955,6 +1971,22 @@ export class UnifiedWorldController {
     this.cb.onPlanetMetrics?.({ ...this.planetMetrics });
   }
 
+  private updateRescueGuide(){
+    const m=this.planetMetrics;if(!m?.rescuePhase)return;
+    const g=rescueGuide(m.rescuePhase,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
+    m.objectiveLabel=g.label;m.objectiveDistance=g.distance;m.objectiveAngleRad=g.angle;m.rescueReady=g.ready;
+  }
+  public interactPlanetRescue(){
+    const m=this.planetMetrics;
+    if(this.mode!=='PLANET_ADVENTURE_3D'||m?.status!=='playing'||!m.rescuePhase)return;
+    const next=interactRescue(m.rescuePhase,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
+    if(next===m.rescuePhase)return;
+    m.rescuePhase=next;this.updateRescueGuide();
+    this.rescueScene?.update(next,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
+    this.spawnSparks(this.planetBotX,0.8,this.planetBotZ,0x34d399,14);SFX.crystal();this.setMood('happy',1.2);
+    if(next==='complete'){m.status='won';this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
+    else this.cb.onPlanetMetrics?.({...m});
+  }
   public setPlanetMoveInput(forward: number, strafe: number) {
     this.planetMoveForward = THREE.MathUtils.clamp(forward, -1, 1);
     this.planetMoveStrafe = THREE.MathUtils.clamp(strafe, -1, 1);
@@ -3796,6 +3828,10 @@ export class UnifiedWorldController {
           }
         }
 
+        if(m.rescuePhase){
+          this.updateRescueGuide();
+          this.rescueScene?.update(m.rescuePhase,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
+        }else{
         // Waypoint compass update
         const guide = computePlanetObjectiveGuide(
           this.planetBotX,
@@ -3824,6 +3860,7 @@ export class UnifiedWorldController {
           }
         }
 
+        }
         this.planetMetricTimer += dt;
         if (this.planetMetricTimer >= 0.09) {
           this.planetMetricTimer = 0;
@@ -4103,6 +4140,7 @@ export class UnifiedWorldController {
     this.renderPipeline?.dispose();
     this.renderPipeline = null;
     this.env.dispose();
+    this.rescueScene?.dispose();
     this.planetWorld?.dispose();
     this.companionDrone.dispose();
     this.rig.dispose();
