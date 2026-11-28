@@ -43,10 +43,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_OCEAN_ADVENTURE",
+    "stage": "MAIN_GAME_DIRECT_DRIVE",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "MAIN_GAME_PLAYER_CONTROL",
-    "nextGate": "Exact CI and direct main testing merge per owner workflow; production HOLD. Physical acceptance pending. Next focus on real player interaction in existing 3D campaign rather than extra track length.",
+    "next": "MAIN_GAME_ADVENTURE_MOVEMENT",
+    "nextGate": "Exact CI then main testing merge, physical QA pending. Direct drive is a discrete track interaction, not free roaming. Preserve coding missions and production HOLD.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -163,7 +163,25 @@
           "scope": "21–24 expanded live campaign, dual survey/sample objective, three gate rhythms, multi-stage finale",
           "physical": "NOT_RUN",
           "production": "HOLD",
-          "rollback": "revert this scoped PR"
+          "rollback": "revert this scoped PR",
+          "mainSha": "10c3073073cca77f6edd47d3cbc75dfee9954116",
+          "pr": 45,
+          "ciRun": 46188017113
+        },
+        "directDrive": {
+          "ids": [
+            13,
+            14,
+            17,
+            18,
+            21,
+            22,
+            23
+          ],
+          "scope": "existing Three.js world, same simulator, one action animation at a time, route as code, original victory logic",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "revert scoped PR"
         }
       }
     }
