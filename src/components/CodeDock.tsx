@@ -140,6 +140,7 @@ interface CodeDockProps {
   onHoverBlock?: (blockId: string | null) => void;
   onBlockPlaced?: (info: { block: CodeBlock; nestingDepth: number }) => void;
   onRunProgram: () => void;
+  onDirectDrive?: () => void;
   onStepProgram?: () => void;
   onToggleSimPause?: () => void;
   onNextSimStep?: () => void;
@@ -307,6 +308,7 @@ export const CodeDock: React.FC<CodeDockProps> = ({
   onHoverBlock,
   onBlockPlaced,
   onRunProgram,
+  onDirectDrive,
   onStepProgram,
   onToggleSimPause,
   onNextSimStep,
@@ -1215,6 +1217,7 @@ export const CodeDock: React.FC<CodeDockProps> = ({
               {!simulating && objectiveFeedback && <p role="status" className="mt-1 text-amber-200">{objectiveFeedback}</p>}
             </div>
           )}
+          {onDirectDrive&&!simulating&&<button type="button" id="directDriveBtn" onClick={onDirectDrive} className="mb-1.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-sky-400 bg-sky-950 text-sm font-black text-sky-100"><span aria-hidden="true">🎮</span> Drive SparkBot</button>}
           {/* Boss Mission Header Banner (Chapter 4 Finale) */}
           {bossMeta && (
             <div className="mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-rose-400/45 bg-rose-950/55 px-2.5 py-1 text-[11px]">
