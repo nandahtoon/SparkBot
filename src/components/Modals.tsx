@@ -27,7 +27,7 @@ import {
   X,
   Zap
 } from 'lucide-react';
-import { BONUS_LEVELS, LEVELS, type SaveProfile } from '../game/engine';
+import { BONUS_LEVELS, LEVELS, type BotCharacterId, type SaveProfile } from '../game/engine';
 import { DEBUG_MISSIONS } from '../game/debugMissions';
 import { MISSION_PROTOTYPES } from '../game/missionPrototypes';
 import { formatChallengeTime, type SpeedRunEvaluation } from '../game/challengeTimer';
@@ -56,6 +56,7 @@ export interface VictorySpeedRunSummary {
 
 interface VictoryModalProps {
   missionMessage?: string;
+  activeCharacter?: BotCharacterId;
   nextJourney?: JourneyPreview | null;
   voiceMuted?: boolean;
   autoVoice?: boolean;
@@ -92,6 +93,7 @@ interface VictoryModalProps {
 export const VictoryModal: React.FC<VictoryModalProps> = ({
   learningGoal = null,
   missionMessage,
+  activeCharacter,
   nextJourney,
   voiceMuted = false,
   autoVoice = false,
@@ -154,7 +156,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-center gap-2"><h2 className="text-center text-2xl font-black tracking-tight text-white">You did it!</h2><CharacterVoiceButton id="victory_voice" text={victoryVoice(missionMessage,hasNextLevel)} muted={voiceMuted} auto={autoVoice} label="Hear celebration"/></div>
+        <div className="flex items-center justify-center gap-2"><h2 className="text-center text-2xl font-black tracking-tight text-white">You did it!</h2><CharacterVoiceButton id="victory_voice" text={victoryVoice(missionMessage,hasNextLevel,activeCharacter,stars)} muted={voiceMuted} auto={autoVoice} label="Hear celebration"/></div>
         <p className="-mt-2 text-center text-sm text-emerald-200">{missionMessage || 'Great work, SparkBot explorer.'}</p>
         {/* 3 Big Stars */}
         <div className="flex items-center gap-3">

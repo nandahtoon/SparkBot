@@ -31,7 +31,19 @@ import { RobotKinematicsController } from '../game/springPhysics';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
 import { createEnergyShieldMaterial, createPlasmaPlumeMaterial } from './plasmaShaders';
 
-export type BotMood = 'neutral' | 'happy' | 'sad' | 'confused' | 'build' | 'scan' | 'boost' | 'wallrun';
+export type BotMood =
+  | 'neutral'
+  | 'happy'
+  | 'sad'
+  | 'confused'
+  | 'surprised'
+  | 'determined'
+  | 'nervous'
+  | 'sleepy'
+  | 'build'
+  | 'scan'
+  | 'boost'
+  | 'wallrun';
 
 export interface RobotAnimParams {
   dt: number;
@@ -2520,6 +2532,39 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       targetHeadPitch = -0.06;
       antennaHex = 0xa78bfa;
       eyeHex = 0xc084fc;
+    } else if (p.mood === 'surprised') {
+      showHappy = true;
+      const startle = Math.abs(Math.sin(p.time * 10));
+      targetDroop = startle * 0.18;
+      targetSquash = 1.07;
+      targetHeadPitch = -0.22;
+      targetHeadYaw = Math.sin(p.time * 5.2) * 0.16;
+      antennaHex = 0x38bdf8;
+      eyeHex = 0x38bdf8;
+    } else if (p.mood === 'determined') {
+      targetDroop = 0.02;
+      targetSquash = 0.96;
+      targetHeadPitch = 0.08;
+      targetHeadYaw = Math.sin(p.time * 1.6) * 0.05;
+      antennaHex = 0xfbbf24;
+      eyeHex = 0xfde047;
+    } else if (p.mood === 'nervous') {
+      showConfused = true;
+      targetDroop = -0.05 + Math.sin(p.time * 18) * 0.025;
+      targetSquash = 0.94;
+      targetHeadPitch = 0.14;
+      targetHeadRoll = Math.sin(p.time * 15) * 0.16;
+      targetHeadYaw = Math.sin(p.time * 8.5) * 0.14;
+      antennaHex = 0xfb7185;
+      eyeHex = 0xa78bfa;
+    } else if (p.mood === 'sleepy') {
+      const slowBreath = Math.sin(p.time * 1.4);
+      targetDroop = -0.08 + slowBreath * 0.018;
+      targetSquash = 0.93 + slowBreath * 0.012;
+      targetHeadPitch = 0.42 + slowBreath * 0.04;
+      targetHeadRoll = Math.sin(p.time * 0.9) * 0.07;
+      antennaHex = 0x818cf8;
+      eyeHex = 0x818cf8;
     } else if (p.mood === 'scan') {
       targetHeadPitch = 0.2;
       targetHeadYaw = Math.sin(p.time * 12) * 0.32;

@@ -1,5 +1,16 @@
 import React from 'react';
-import { Heart, HelpCircle, Music, Music2, Palette, Sparkles, Star } from 'lucide-react';
+import {
+  Flame,
+  Heart,
+  HelpCircle,
+  MoonStar,
+  Music,
+  Music2,
+  Palette,
+  Sparkles,
+  Star,
+  Zap
+} from 'lucide-react';
 import {
   getEmoteWaveBars,
   getRobotMoodEmoji,
@@ -84,6 +95,36 @@ const MOOD_STYLES: Record<
     accent: 'border-emerald-300/90 shadow-[0_12px_30px_rgba(52,211,153,0.4)]',
     bar: '#34d399',
     orb: 'bg-emerald-400/20 text-emerald-300 border-emerald-300/40',
+    emojiAnim: 'anim-bob'
+  },
+  surprised: {
+    accent: 'border-sky-300/90 shadow-[0_12px_30px_rgba(56,189,248,0.45)]',
+    bar: '#38bdf8',
+    orb: 'bg-sky-400/25 text-sky-200 border-sky-300/50',
+    emojiAnim: 'anim-happy'
+  },
+  determined: {
+    accent: 'border-amber-300/90 shadow-[0_12px_30px_rgba(251,191,36,0.45)]',
+    bar: '#fbbf24',
+    orb: 'bg-amber-400/25 text-amber-200 border-amber-300/50',
+    emojiAnim: 'anim-bob'
+  },
+  nervous: {
+    accent: 'border-violet-400/90 shadow-[0_12px_30px_rgba(167,139,250,0.4)]',
+    bar: '#a78bfa',
+    orb: 'bg-violet-500/20 text-violet-200 border-violet-400/40',
+    emojiAnim: 'anim-stage-nudge'
+  },
+  sleepy: {
+    accent: 'border-indigo-400/90 shadow-[0_12px_30px_rgba(129,140,248,0.4)]',
+    bar: '#818cf8',
+    orb: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40',
+    emojiAnim: 'anim-bob'
+  },
+  encourage: {
+    accent: 'border-emerald-300/90 shadow-[0_12px_30px_rgba(52,211,153,0.4)]',
+    bar: '#34d399',
+    orb: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/45',
     emojiAnim: 'anim-bob'
   }
 };
@@ -228,11 +269,17 @@ export const RobotSpeechBubble: React.FC<RobotSpeechBubbleProps> = ({
               >
                 <Palette className="h-2.5 w-2.5 text-slate-950" />
               </div>
-            ) : speech?.emote === 'hearts' ? (
+            ) : speech?.emote === 'hearts' || resolvedMood === 'encourage' ? (
               <Heart className="h-3.5 w-3.5 fill-pink-400 text-pink-300 anim-heart-cute" />
             ) : speech?.emote === 'stars' || speech?.emote === 'celebrate' ? (
               <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-200 anim-heart-cute" />
-            ) : resolvedMood === 'sad' || resolvedMood === 'confused' || resolvedMood === 'curious' ? (
+            ) : resolvedMood === 'sleepy' ? (
+              <MoonStar className="h-3.5 w-3.5 text-indigo-300 anim-bob" />
+            ) : resolvedMood === 'determined' ? (
+              <Flame className="h-3.5 w-3.5 fill-amber-400 text-amber-300 anim-happy" />
+            ) : resolvedMood === 'surprised' ? (
+              <Zap className="h-3.5 w-3.5 fill-sky-300 text-sky-200 anim-happy" />
+            ) : resolvedMood === 'sad' || resolvedMood === 'confused' || resolvedMood === 'curious' || resolvedMood === 'nervous' ? (
               <HelpCircle className="h-3.5 w-3.5 text-violet-300 anim-bob" />
             ) : (
               <Music2 className="h-3.5 w-3.5 text-emerald-300 anim-note-float" />

@@ -430,6 +430,7 @@ export interface SaveProfile {
   graphicsQuality?: import('./graphicsConfig').GraphicsQualityMode;
   challengeTimerEnabled?: boolean;
   readAloudEnabled?: boolean;
+  idleChatterEnabled?: boolean;
   hapticsEnabled?: boolean;
   bestTimes?: Record<string, number>;
   tutorialDone: boolean;

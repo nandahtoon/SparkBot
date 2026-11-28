@@ -10,14 +10,17 @@ import {
   Volume2,
   X
 } from 'lucide-react';
-import type { SensorCondition } from '../game/engine';
+import type { BotCharacterId, SensorCondition } from '../game/engine';
 import type { AdaptiveHint, ParsonsStarterTemplate } from '../game/educationStrategy';
+import { retryVoice } from '../game/characterGuidance';
 import { SPEECH, useReadAloud } from '../game/readAloud';
 import { SFX } from '../game/audio';
 import type { DemoTopic } from './ConceptDemoPopover';
 
 interface AdaptiveHintBannerProps {
   hint: AdaptiveHint | null;
+  activeCharacter?: BotCharacterId;
+  consecutiveFails?: number;
   isGentleRetry?: boolean;
   autoReadAloud?: boolean;
   muted?: boolean;
@@ -31,6 +34,8 @@ interface AdaptiveHintBannerProps {
 
 export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
   hint,
+  activeCharacter,
+  consecutiveFails = 1,
   isGentleRetry = false,
   autoReadAloud = false,
   muted = false,
@@ -47,13 +52,18 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
     hint && speech.speaking && speech.activeId === hintSpeechId
   );
 
-  const spokenClue=hint ? `Let’s try this! ${hint.clue}` : '';
+  const spokenClue = hint
+    ? isGentleRetry
+      ? retryVoice(hint.clue, consecutiveFails, activeCharacter)
+      : `Let’s try this! ${hint.clue}`
+    : '';
+  const speechMood = isGentleRetry ? 'encourage' : 'helpful';
   useEffect(() => {
     if (spokenClue && autoReadAloud && !muted && SPEECH.isSupported()) {
-      SFX.cancelSpeech();SPEECH.speak(spokenClue,hintSpeechId,{playful:true});
+      SFX.cancelSpeech();SPEECH.speak(spokenClue,hintSpeechId,{playful:true,mood:speechMood});
     }
     return ()=>SPEECH.stopOwned(hintSpeechId);
-  }, [autoReadAloud, muted, spokenClue, hintSpeechId]);
+  }, [autoReadAloud, muted, spokenClue, hintSpeechId, speechMood]);
 
   if (!hint) return null;
 
@@ -108,7 +118,7 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
           <button
             id="hintReadAloudBtn"
             type="button"
-            onClick={() => {SFX.cancelSpeech();SPEECH.toggleSpeak(spokenClue,hintSpeechId,{playful:true});}}
+            onClick={() => {SFX.cancelSpeech();SPEECH.toggleSpeak(spokenClue,hintSpeechId,{playful:true,mood:speechMood});}}
             aria-label={isSpeakingThisHint ? 'Stop reading hint aloud' : 'Read hint aloud'}
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-transform active:scale-95 ${
               isSpeakingThisHint

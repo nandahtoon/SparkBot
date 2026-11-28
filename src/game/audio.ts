@@ -8,28 +8,71 @@ import {
   type AudioSettings
 } from './audioConfig';
 import {
+  composeDronePhrase,
   composeWallEPhrase,
+  DRONE_VOCAL_PROFILE,
+  getCharacterVocalProfile,
   VOWEL_FORMANTS,
+  type CharacterVocalProfile,
   type RobotVoiceMood,
   type WallEPhraseId
 } from './robotVoice';
+import type { BotCharacterId } from './customization';
 import type { PartId } from './engine';
 import { getPartPlacementSoundProfile } from './partAudio';
 import { MILESTONE_SOUND_PROFILES, type MilestoneUnlockKind } from './milestoneParticles';
 
-import { renderSoundscape, type Soundscape } from './soundscape';
+import {
+  renderSoundscape,
+  type Soundscape,
+  type SoundscapeIntensity,
+  type SoundscapeLayer
+} from './soundscape';
 
 class SoundEngine {
   private bedScene:Soundscape|null=null;
+  private bedIntensity:SoundscapeIntensity='calm';
   private playingBed:Soundscape|null=null;
-  private bedNodes:{source:AudioBufferSourceNode;gain:GainNode;kind:'music'|'ambience'}[]=[];
+  private bedNodes:{source:AudioBufferSourceNode;gain:GainNode;kind:SoundscapeLayer}[]=[];
   private musicVolume=0.28;
   private ambienceVolume=0.22;
   private bedDucked=false;
+  private voiceDuckTimer:number|null=null;
+  private voiceDucked=false;
+  private activeCharacter:BotCharacterId='sparkbot';
   private bedCache=new Map<string,AudioBuffer>();
 
+  public setActiveCharacter(charId:BotCharacterId){this.activeCharacter=charId;}
   public setSoundscape(scene:Soundscape|null){this.bedScene=scene;this.syncSoundscape();}
-  public setNarrationActive(active:boolean){if(active)this.cancelSpeech();this.bedDucked=active;this.syncSoundscape();}
+  public setSoundscapeIntensity(intensity:SoundscapeIntensity){
+    if(this.bedIntensity===intensity)return;
+    this.bedIntensity=intensity;
+    this.syncSoundscape();
+  }
+  public setNarrationActive(active:boolean){
+    if(active)this.cancelSpeech();
+    this.bedDucked=active;
+    this.syncSoundscape();
+  }
+  private clearVoiceDuck(){
+    if(this.voiceDuckTimer!==null&&typeof window!=='undefined'){
+      window.clearTimeout(this.voiceDuckTimer);
+      this.voiceDuckTimer=null;
+    }
+    this.voiceDucked=false;
+  }
+  private pulseVoiceDuck(durationSec:number){
+    if(typeof window==='undefined')return;
+    this.clearVoiceDuck();
+    this.voiceDucked=true;
+    this.syncSoundscape();
+    const holdMs=Math.max(240,Math.min(1800,Math.round((durationSec+0.14)*1000)));
+    this.voiceDuckTimer=window.setTimeout(()=>{
+      this.voiceDuckTimer=null;
+      this.voiceDucked=false;
+      this.syncSoundscape();
+    },holdMs);
+  }
   private stopBed(){
     for(const {source,gain} of this.bedNodes){try{source.stop();}catch{}source.disconnect();gain.disconnect();}
     this.bedNodes=[];this.playingBed=null;
@@ -40,16 +83,21 @@ class SoundEngine {
     if(this.playingBed!==scene){
       this.stopBed();
       try{
-        for(const kind of ['music','ambience'] as const){
+        for(const kind of ['music','active','ambience'] as const){
           const key=scene+':'+kind;let buffer=this.bedCache.get(key);
-          if(!buffer){const samples=renderSoundscape(scene,kind);buffer=ctx.createBuffer(1,samples.length,22050);buffer.getChannelData(0).set(samples);this.bedCache.set(key,buffer);if(this.bedCache.size>6)this.bedCache.delete(this.bedCache.keys().next().value!);}
+          if(!buffer){const samples=renderSoundscape(scene,kind);buffer=ctx.createBuffer(1,samples.length,22050);buffer.getChannelData(0).set(samples);this.bedCache.set(key,buffer);if(this.bedCache.size>12)this.bedCache.delete(this.bedCache.keys().next().value!);}
           const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;source.loop=true;gain.gain.value=0;
           source.connect(gain);gain.connect(ctx.destination);source.start();this.bedNodes.push({source,gain,kind});
         }
         this.playingBed=scene;
       }catch{this.stopBed();return;}
     }
-    for(const {gain,kind} of this.bedNodes){const volume=kind==='music'?this.musicVolume*.19:this.ambienceVolume*.32;gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(volume*(this.bedDucked?(kind==='music'?.14:.25):1),ctx.currentTime,.12);}
+    const activeMix=this.bedIntensity==='celebrate'?0.92:this.bedIntensity==='active'?0.72:0;
+    for(const {gain,kind} of this.bedNodes){
+      const base=kind==='music'?this.musicVolume*.19:kind==='active'?this.musicVolume*.15*activeMix:this.ambienceVolume*.32;
+      const duckMult=this.bedDucked?(kind==='ambience'?.25:.14):this.voiceDucked?(kind==='ambience'?.56:.44):1;
+      gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(base*duckMult,ctx.currentTime,.12);
+    }
   }
   private ctx: AudioContext | null = null;
   private masterBus: GainNode | null = null;
@@ -327,6 +375,37 @@ class SoundEngine {
     this.filteredTone('ui', 650, 840, 0.04, 'sine', 0.058, 2100);
   }
 
+  public blockPlace(kind: 'move' | 'dynamic' | 'control' | 'wait' = 'move', stackSize = 1) {
+    const scale = [392, 440, 493.88, 523.25, 587.33, 659.25, 783.99];
+    const base = scale[Math.max(0, stackSize - 1) % scale.length];
+    const lift = kind === 'control' ? 1.25 : kind === 'dynamic' ? 1.12 : kind === 'wait' ? 0.94 : 1.0;
+    this.noiseBurst('ui', 0.018, 2400, 2.4, 0.022, 0);
+    this.filteredTone('ui', base * lift, base * lift * 1.18, 0.068, 'triangle', 0.072, 2300, 0);
+    this.filteredTone('ui', base * lift * 1.5, base * lift * 1.52, 0.055, 'sine', 0.042, 2600, 0.02);
+  }
+
+  public blockRemove() {
+    this.filteredTone('ui', 540, 310, 0.065, 'sine', 0.064, 1800, 0);
+    this.noiseBurst('ui', 0.02, 1600, 1.8, 0.018, 0);
+  }
+
+  public stepTick(stepIndex = 0) {
+    const notes = [440, 493.88, 523.25, 587.33, 659.25, 783.99];
+    const f = notes[Math.abs(stepIndex) % notes.length];
+    this.filteredTone('ui', f, f * 1.04, 0.048, 'sine', 0.05, 2200, 0);
+  }
+
+  public victoryStars(stars: number) {
+    const count = Math.max(1, Math.min(3, Math.round(stars)));
+    const notes = [659.25, 783.99, 1046.5];
+    for (let i = 0; i < count; i++) {
+      const f = notes[i];
+      const delay = 0.14 + i * 0.19;
+      this.filteredTone('sfx', f, f * 1.015, 0.22, 'sine', 0.095, 3200, delay);
+      this.filteredTone('sfx', f * 2, f * 2.02, 0.14, 'triangle', 0.04, 3800, delay + 0.01);
+    }
+  }
+
   public orbitNudge() {
     // Subtle Wall-E binocular servo whirr when rotating the bot
     this.filteredTone('ui', 380, 510, 0.055, 'sine', 0.045, 1750);
@@ -570,6 +649,7 @@ class SoundEngine {
 
   // ---------- PURE WALL-E FORMANT ROBOT VOICE ENGINE (ZERO HUMAN TTS) ----------
   public cancelSpeech() {
+    this.clearVoiceDuck();
     const nodes = this.activeVoiceNodes;
     this.activeVoiceNodes = [];
     for (const node of nodes) {
@@ -582,34 +662,31 @@ class SoundEngine {
     }
   }
 
-  /**
-   * Synthesizes cute, expressive Pixar WALL-E / EVE mechanical-organic vocalizations
-   * using dual morphing vowel formant filters (F1/F2), 3-point emotional pitch glides,
-   * gentle vocal vibrato, tiny binocular-shutter servo ticks, and a warm studio echo.
-   * Zero text-to-speech or human voice APIs are used.
-   */
-  public speakWallE(phrase: WallEPhraseId = 'greeting', pitchScale = 1.0, variant = 0) {
-    if(this.bedDucked)return;
+  private renderWallESyllables(
+    syllables: ReturnType<typeof composeWallEPhrase>,
+    profile: CharacterVocalProfile
+  ) {
     this.withReadyAudio('voice', ({ ctx, out, gainScale }) => {
       if(this.bedDucked)return;
       this.cancelSpeech();
 
-      const syllables = composeWallEPhrase(phrase, pitchScale, variant);
       const now = ctx.currentTime;
+      const totalDur = syllables.reduce((max, s) => Math.max(max, s.delay + s.dur), 0.3);
+      this.pulseVoiceDuck(totalDur);
 
-      // Master vocal presence bus: warm mid-range vocal boost + gentle lowpass + cute studio echo
+      // Master vocal presence bus: warm mid-range vocal boost + character warmth lowpass + cute studio echo
       const masterGain = ctx.createGain();
       masterGain.gain.setValueAtTime(Math.max(0.0002, 0.72 * gainScale), now);
 
       const presenceEq = ctx.createBiquadFilter();
       presenceEq.type = 'peaking';
-      presenceEq.frequency.setValueAtTime(1150, now);
+      presenceEq.frequency.setValueAtTime(1150 * profile.formantScale, now);
       presenceEq.Q.setValueAtTime(0.9, now);
       presenceEq.gain.setValueAtTime(4.5, now);
 
       const warmthLp = ctx.createBiquadFilter();
       warmthLp.type = 'lowpass';
-      warmthLp.frequency.setValueAtTime(4400, now);
+      warmthLp.frequency.setValueAtTime(profile.warmthCutoffHz, now);
       warmthLp.Q.setValueAtTime(0.65, now);
 
       const echoDelay = ctx.createDelay(0.25);
@@ -641,7 +718,7 @@ class SoundEngine {
           clickSrc.buffer = this.noiseBuf;
           const clickBp = ctx.createBiquadFilter();
           clickBp.type = 'bandpass';
-          clickBp.frequency.setValueAtTime(2100, t0);
+          clickBp.frequency.setValueAtTime(2100 * profile.formantScale, t0);
           clickBp.Q.setValueAtTime(2.6, t0);
           const clickGain = ctx.createGain();
           clickGain.gain.setValueAtTime(0.0001, t0);
@@ -674,21 +751,20 @@ class SoundEngine {
           osc.frequency.exponentialRampToValueAtTime(f1, tEnd);
         }
 
-        // Endearing organic WALL-E mechanical vibrato
+        // Endearing organic WALL-E mechanical vibrato scaled per bot personality
         const vib = ctx.createOscillator();
         const vibGain = ctx.createGain();
         vib.type = 'sine';
-        vib.frequency.setValueAtTime(syl.vibratoHz, t0);
-        vibGain.gain.setValueAtTime(fm * syl.vibratoDepth * 1.15, t0);
+        vib.frequency.setValueAtTime(syl.vibratoHz * profile.vibratoRateScale, t0);
+        vibGain.gain.setValueAtTime(fm * syl.vibratoDepth * 1.15 * profile.vibratoDepthScale, t0);
         vib.connect(vibGain);
         vibGain.connect(oscCore.frequency);
         vibGain.connect(oscWarm.frequency);
         vibGain.connect(oscReed.frequency);
 
-        // Direct melodic core (ensures voice is ALWAYS clear and audible on mobile & laptop speakers)
         const coreLp = ctx.createBiquadFilter();
         coreLp.type = 'lowpass';
-        coreLp.frequency.setValueAtTime(2600, t0);
+        coreLp.frequency.setValueAtTime(Math.min(3400, 2600 * profile.formantScale), t0);
         coreMix.gain.setValueAtTime(0.46, t0);
 
         const warmCoreGain = ctx.createGain();
@@ -698,7 +774,6 @@ class SoundEngine {
         warmCoreGain.connect(coreLp);
         coreMix.connect(coreLp);
 
-        // Rich sawtooth reed feeding morphing vowel formant resonators (F1 & F2)
         reedSource.gain.setValueAtTime(0.62, t0);
         oscReed.connect(reedSource);
 
@@ -713,20 +788,20 @@ class SoundEngine {
           airSrc.stop(tEnd + 0.03);
         }
 
-        // 3. Dual parallel morphing Formant Filters (F1 & F2) with warm musical Q
+        // 3. Dual parallel morphing Formant Filters (F1 & F2) scaled by character timbre
         const fromF = VOWEL_FORMANTS[syl.vowelFrom];
         const toF = VOWEL_FORMANTS[syl.vowelTo];
 
         const f1Filter = ctx.createBiquadFilter();
         f1Filter.type = 'bandpass';
-        f1Filter.frequency.setValueAtTime(fromF.f1, t0);
-        f1Filter.frequency.exponentialRampToValueAtTime(toF.f1, tEnd);
+        f1Filter.frequency.setValueAtTime(fromF.f1 * profile.formantScale, t0);
+        f1Filter.frequency.exponentialRampToValueAtTime(toF.f1 * profile.formantScale, tEnd);
         f1Filter.Q.setValueAtTime(Math.min(2.4, fromF.q1 * 0.68), t0);
 
         const f2Filter = ctx.createBiquadFilter();
         f2Filter.type = 'bandpass';
-        f2Filter.frequency.setValueAtTime(fromF.f2, t0);
-        f2Filter.frequency.exponentialRampToValueAtTime(toF.f2, tEnd);
+        f2Filter.frequency.setValueAtTime(fromF.f2 * profile.formantScale, t0);
+        f2Filter.frequency.exponentialRampToValueAtTime(toF.f2 * profile.formantScale, tEnd);
         f2Filter.Q.setValueAtTime(Math.min(2.8, fromF.q2 * 0.65), t0);
 
         const f1Gain = ctx.createGain();
@@ -760,7 +835,7 @@ class SoundEngine {
           oscSparkle.frequency.exponentialRampToValueAtTime(fm * 2, tMid);
           oscSparkle.frequency.exponentialRampToValueAtTime(f1 * 2, tEnd);
           sparkleEnv.gain.setValueAtTime(0.0001, t0);
-          sparkleEnv.gain.linearRampToValueAtTime(0.22, t0 + 0.015);
+          sparkleEnv.gain.linearRampToValueAtTime(profile.sparkleGain, t0 + 0.015);
           sparkleEnv.gain.exponentialRampToValueAtTime(0.0001, tEnd);
           oscSparkle.connect(sparkleEnv);
           sparkleEnv.connect(masterGain);
@@ -780,16 +855,68 @@ class SoundEngine {
     });
   }
 
+  /**
+   * Synthesizes cute, expressive Pixar WALL-E / EVE mechanical-organic vocalizations
+   * using dual morphing vowel formant filters (F1/F2), character vocal timbres,
+   * 3-point emotional pitch glides, vibrato, and studio echo.
+   */
+  public speakWallE(
+    phrase: WallEPhraseId = 'greeting',
+    pitchScale?: number,
+    variant = 0,
+    profileOverride?: CharacterVocalProfile
+  ) {
+    if(this.bedDucked)return;
+    const profile = profileOverride ?? getCharacterVocalProfile(this.activeCharacter);
+    const resolvedPitch = pitchScale ?? profile.pitchScale;
+    const syllables = composeWallEPhrase(phrase, resolvedPitch, variant);
+    this.renderWallESyllables(syllables, profile);
+  }
+
   public chirpHappy() {
-    this.speakWallE('celebrate', 1.05, 0);
+    this.speakWallE('celebrate', undefined, 0);
   }
 
   public chirpSad() {
-    this.speakWallE('sad', 0.96, 0);
+    this.speakWallE('sad', undefined, 0);
   }
 
   public chirpConfused() {
-    this.speakWallE('curious', 1.04, 0);
+    this.speakWallE('curious', undefined, 0);
+  }
+
+  public chirpSurprised(variant = 0) {
+    this.speakWallE('surprised', undefined, variant);
+  }
+
+  public chirpDetermined(variant = 0) {
+    this.speakWallE('determined', undefined, variant);
+  }
+
+  public chirpNervous(variant = 0) {
+    this.speakWallE('nervous', undefined, variant);
+  }
+
+  public chirpSleepy(variant = 0) {
+    this.speakWallE('sleepy', undefined, variant);
+  }
+
+  public chirpGentleRetry(variant = 0) {
+    this.speakWallE('gentleRetry', undefined, variant);
+  }
+
+  public chirpIdleHum(variant = 0) {
+    this.speakWallE('idleHum', undefined, variant);
+  }
+
+  public countdownChirp(step: 3 | 2 | 1 | 0) {
+    if (step === 0) {
+      this.speakWallE('countdown', undefined, 1);
+      return;
+    }
+    const freqs: Record<3 | 2 | 1, number> = { 3: 523.25, 2: 659.25, 1: 783.99 };
+    const f = freqs[step];
+    this.filteredTone('ui', f, f * 1.08, 0.08, 'triangle', 0.085, 2400, 0);
   }
 
   public speakDroid(mood: RobotVoiceMood = 'happy', pitchScale = 1.0, variant = 0) {
@@ -800,13 +927,24 @@ class SoundEngine {
           ? 'excited'
           : mood === 'proud'
             ? 'proud'
-            : 'greeting';
+            : mood === 'surprised'
+              ? 'surprised'
+              : mood === 'determined'
+                ? 'determined'
+                : mood === 'nervous'
+                  ? 'nervous'
+                  : mood === 'sleepy'
+                    ? 'sleepy'
+                    : mood === 'encourage'
+                      ? 'gentleRetry'
+                      : 'greeting';
     this.speakWallE(phrase, pitchScale, variant);
   }
 
-  public droneChirp(variant = 0) {
-    // High-pitched playful Helper Drone chirp (distinct from SparkBot's warmer voice!)
-    this.speakWallE(variant % 2 === 0 ? 'giggle' : 'excited', 1.48, variant);
+  public droneChirp(variant = 0, mood: 'tap' | 'celebrate' | 'hint' = 'tap') {
+    if(this.bedDucked)return;
+    const syllables = composeDronePhrase(variant, mood);
+    this.renderWallESyllables(syllables, DRONE_VOCAL_PROFILE);
   }
 
   public shopBuy() {

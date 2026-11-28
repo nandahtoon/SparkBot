@@ -953,6 +953,7 @@ export function defaultSaveProfile(): SaveProfile {
     graphicsQuality: 'auto',
     challengeTimerEnabled: false,
     readAloudEnabled: false,
+    idleChatterEnabled: true,
     hapticsEnabled: true,
     bestTimes: {},
     tutorialDone: false,

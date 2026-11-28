@@ -1,8 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {renderSoundscape,type Soundscape} from './soundscape';
-import {characterVoiceStyle,CHARACTER_VOICE_STYLES} from './characterVoiceStyle';
+import {intensityForWorldMode,renderSoundscape,type Soundscape} from './soundscape';
+import {characterVoiceStyle,CHARACTER_VOICE_STYLES,segmentExpressiveClauses} from './characterVoiceStyle';
+import {
+ CHARACTER_VOCAL_PROFILES,
+ composeDronePhrase,
+ composeWallEPhrase,
+ DRONE_VOCAL_PROFILE,
+ getEmoteWaveBars,
+ getRobotMoodEmoji,
+ pickCountdownResponse,
+ pickDeterminedResponse,
+ pickGentleRetryResponse,
+ pickIdleWorkshopResponse,
+ pickSurprisedResponse,
+ type WallEPhraseId
+} from './robotVoice';
+import {chapterIntroVoice,missionVoice,retryVoice,victoryVoice} from './characterGuidance';
+import {getLevelById} from './levels';
+import {BOT_CHARACTER_ORDER} from './customization';
+
 test('expressive voices have bounded mood-specific rate and pitch',()=>{
  assert.equal(characterVoiceStyle('victory_voice'),CHARACTER_VOICE_STYLES.celebrate);
  assert.equal(characterVoiceStyle('hint_code_1'),CHARACTER_VOICE_STYLES.helpful);
@@ -29,4 +47,79 @@ test('speech priority and scene continuity preserve controls',()=>{
  assert.match(a,/if\(this.bedDucked\)return/);
  assert.match(a,/cancelScheduledValues\(ctx.currentTime\);gain.gain.setTargetAtTime/);
  assert.match(app,/return \(\)=>document.removeEventListener\('visibilitychange',sync\)/);
+});
+
+test('phase-locked active stems and world intensity mapping are deterministic and bounded',()=>{
+ const scenes:Soundscape[]=['workshop','canyon','dunes','glade','citadel','energy','ocean','arcade'];
+ for(const scene of scenes){
+  const base=renderSoundscape(scene,'music',8000);
+  const active=renderSoundscape(scene,'active',8000);
+  assert.equal(active.length,base.length);
+  assert.ok(active.every(v=>Number.isFinite(v)&&Math.abs(v)<=1));
+  assert.equal(active[0],0);
+  assert.ok(Math.abs(active[active.length-1])<.005);
+ }
+ assert.equal(intensityForWorldMode('BUILD_3D',false),'calm');
+ assert.equal(intensityForWorldMode('SIMULATING',false),'active');
+ assert.equal(intensityForWorldMode('SIMULATING',true),'calm');
+ assert.equal(intensityForWorldMode('VICTORY',false),'celebrate');
+});
+
+test('expanded emotional WALL-E phrases, character timbres, and drone chirps stay finite and distinct',()=>{
+ const phrases:WallEPhraseId[]=[
+  'giggle','greeting','curious','excited','proud','paint','sad','celebrate',
+  'surprised','determined','nervous','sleepy','gentleRetry','idleHum','countdown'
+ ];
+ for(const p of phrases){
+  for(let v=0;v<3;v++){
+   const syls=composeWallEPhrase(p,1.0,v);
+   assert.ok(syls.length>=1);
+   for(const s of syls){
+    assert.ok(Number.isFinite(s.fStart)&&s.fStart>0);
+    assert.ok(Number.isFinite(s.fMid)&&s.fMid>0);
+    assert.ok(Number.isFinite(s.fEnd)&&s.fEnd>0);
+    assert.ok(s.dur>0&&s.delay>=0);
+   }
+  }
+ }
+ const formants=new Set<number>();
+ for(const id of BOT_CHARACTER_ORDER){
+  const prof=CHARACTER_VOCAL_PROFILES[id];
+  assert.ok(prof.pitchScale>=.84&&prof.pitchScale<=1.28);
+  assert.ok(prof.warmthCutoffHz>=3000&&prof.warmthCutoffHz<=6500);
+  formants.add(prof.formantScale);
+ }
+ assert.equal(formants.size,BOT_CHARACTER_ORDER.length);
+ const droneTap=composeDronePhrase(0,'tap');
+ const droneCelebrate=composeDronePhrase(1,'celebrate');
+ assert.ok(droneTap.length>=1&&droneCelebrate.length>=1);
+ assert.ok(DRONE_VOCAL_PROFILE.pitchScale>1.3);
+
+ assert.equal(getRobotMoodEmoji('surprised').emoji,'😮');
+ assert.equal(getRobotMoodEmoji('determined').emoji,'😤');
+ assert.equal(getRobotMoodEmoji('nervous').emoji,'😬');
+ assert.equal(getRobotMoodEmoji('sleepy').emoji,'😴');
+ assert.equal(getRobotMoodEmoji('encourage').emoji,'🤗');
+ assert.equal(getEmoteWaveBars('surprised',0).length,5);
+ assert.equal(pickSurprisedResponse().phrase,'surprised');
+ assert.equal(pickDeterminedResponse().phrase,'determined');
+ assert.equal(pickGentleRetryResponse().phrase,'gentleRetry');
+ assert.equal(pickIdleWorkshopResponse('hum').phrase,'idleHum');
+ assert.equal(pickIdleWorkshopResponse('sleepy').phrase,'sleepy');
+ assert.equal(pickCountdownResponse().phrase,'countdown');
+});
+
+test('expressive TTS clause segmentation and narrative lines preserve kid-friendly bounds',()=>{
+ const clauses=segmentExpressiveClauses('Great job! Ready for the next mission? Let us roll.',0.9,1.1,'nova','celebrate');
+ assert.equal(clauses.length,3);
+ assert.ok(clauses[1].pitch>clauses[0].pitch);
+ for(const c of clauses){
+  assert.ok(c.rate>=.75&&c.rate<=1.12);
+  assert.ok(c.pitch>=.85&&c.pitch<=1.42);
+ }
+ const lvl=getLevelById(1)!;
+ assert.ok(missionVoice(lvl,'sprout').includes('Sprout'));
+ assert.ok(chapterIntroVoice('Workshop Valley','nova').includes('Nova'));
+ assert.ok(retryVoice('Add a jump block.',2,'robobuddy').includes('RoboBuddy'));
+ assert.ok(victoryVoice('All crystals collected!',true,'learnbot',3).includes('Three shiny stars!'));
 });

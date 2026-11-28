@@ -105,6 +105,8 @@ export function normalizeSaveProfileData(parsed: Partial<SaveProfile> | null | u
     graphicsQuality: resolvedQuality,
     challengeTimerEnabled: Boolean(parsed.challengeTimerEnabled),
     readAloudEnabled: Boolean(parsed.readAloudEnabled),
+    idleChatterEnabled:
+      parsed.idleChatterEnabled === undefined ? true : Boolean(parsed.idleChatterEnabled),
     hapticsEnabled: parsed.hapticsEnabled === undefined ? true : Boolean(parsed.hapticsEnabled),
     bestTimes: normalizeBestTimes(parsed.bestTimes),
     botTheme,

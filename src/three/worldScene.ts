@@ -2573,6 +2573,8 @@ export class UnifiedWorldController {
       this.spawnSparks(0, 0.95, this.simToZ, 0xfb7185, 22);
       this.rig.injectImpact(0.75, 0.45, 0);
       this.cameraJuice.addImpulse(0.9, -0.55, 0.6, 0);
+      this.setMood('nervous', 0.9, false);
+      SFX.chirpNervous();
     }
 
     if (ev.newCrystals && ev.newCrystals.length > 0) {
@@ -2610,6 +2612,9 @@ export class UnifiedWorldController {
       this.setMood('happy', 2.4);
       this.companionDrone.triggerCelebrate();
       SFX.chirpHappy();
+      if (this.activeLoadout.equippedDroneId) {
+        SFX.droneChirp(1, 'celebrate');
+      }
     } else if (
       res.failCode === 'empty' ||
       res.failCode === 'empty_container' ||
@@ -2623,7 +2628,7 @@ export class UnifiedWorldController {
       }
     } else {
       this.setMood('sad', 3.0);
-      SFX.chirpSad();
+      SFX.chirpGentleRetry();
       if (Math.abs(this.botTrackZ - TRACK_START_Z) > 0.05 || this.botTrackY < -0.1) {
         this.simFailResetTimer = 1.25;
       }

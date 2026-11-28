@@ -31,6 +31,7 @@ interface SettingsModalProps {
   challengeTimerEnabled: boolean;
   adaptiveHintsEnabled?: boolean;
   readAloudEnabled?: boolean;
+  idleChatterEnabled?: boolean;
   hapticsEnabled?: boolean;
   onToggleMute: () => void;
   onChangeAudio: (next: Partial<AudioSettings>) => void;
@@ -43,6 +44,7 @@ interface SettingsModalProps {
   onToggleChallengeTimer: () => void;
   onToggleAdaptiveHints?: () => void;
   onToggleReadAloud?: () => void;
+  onToggleIdleChatter?: () => void;
   onToggleHaptics?: () => void;
   onReplayTutorial?: () => void;
   onOpenParentView?: () => void;
@@ -69,6 +71,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   challengeTimerEnabled,
   adaptiveHintsEnabled = true,
   readAloudEnabled = false,
+  idleChatterEnabled = true,
   hapticsEnabled = true,
   onToggleMute,
   onChangeAudio,
@@ -81,6 +84,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleChallengeTimer,
   onToggleAdaptiveHints,
   onToggleReadAloud,
+  onToggleIdleChatter,
   onToggleHaptics,
   onReplayTutorial,
   onOpenParentView,
@@ -347,6 +351,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <span className="text-xs font-black text-white">Vibe</span>
               </div>
               <span className="text-[11px] font-black">{hapticsEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+
+          {onToggleIdleChatter && (
+            <button
+              id="idleChatterToggle"
+              type="button"
+              role="switch"
+              aria-checked={idleChatterEnabled}
+              aria-label="Robot Idle Chatter"
+              onClick={onToggleIdleChatter}
+              className={`flex h-14 items-center justify-between gap-2 rounded-2xl border-2 px-3 transition-transform active:scale-95 ${
+                idleChatterEnabled
+                  ? 'border-emerald-300 bg-emerald-500/20 text-emerald-200'
+                  : 'border-slate-700 bg-slate-950/70 text-slate-400'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Bot className="h-5 w-5" aria-hidden="true" />
+                <span className="text-xs font-black text-white">Bot Hum</span>
+              </div>
+              <span className="text-[11px] font-black">{idleChatterEnabled ? 'ON' : 'OFF'}</span>
             </button>
           )}
         </div>

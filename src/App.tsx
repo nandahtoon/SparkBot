@@ -72,8 +72,8 @@ import {
 } from './game/profileRoster';
 import { SFX } from './game/audio';
 import { SPEECH } from './game/readAloud';
-import { missionVoice } from './game/characterGuidance';
-import { soundscapeFor } from './game/soundscape';
+import { chapterIntroVoice, missionVoice } from './game/characterGuidance';
+import { intensityForWorldMode, soundscapeFor } from './game/soundscape';
 import { getJourneyPreview } from './game/journey';
 import { canEnterCampaign,createMissionTravel,type MissionTravel } from './game/adventureMap';
 import { MissionTravelOverlay } from './components/MissionTravelOverlay';
@@ -85,14 +85,20 @@ import {
 } from './game/graphicsConfig';
 import {
   pickCharacterSwitchResponse,
+  pickCountdownResponse,
   pickCustomPaintResponse,
+  pickDeterminedResponse,
+  pickGentleRetryResponse,
+  pickIdleWorkshopResponse,
   pickInstallResponse,
   pickPaintResponse,
+  pickSurprisedResponse,
   pickThemeEquipResponse,
   pickThemeSaveResponse,
   pickTouchResponse,
   type RobotSpeechEvent,
-  type RobotTouchZone
+  type RobotTouchZone,
+  type WallEPhraseId
 } from './game/robotVoice';
 import {
   classifyCodeBlockFeedback,
@@ -137,8 +143,6 @@ import { BuildDock } from './components/BuildDock';
 import { PaintBoothDock } from './components/PaintBoothDock';
 import { BotProfileModal } from './components/BotProfileModal';
 import { CodeDock } from './components/CodeDock';
-import { DirectDriveDock } from './components/DirectDriveDock';
-import { supportsDirectDrive, startDirectDrive, appendDriveAction, type DriveSession, type DriveAction } from './game/directDrive';
 import { PredictBeforeRunCard } from './components/PredictBeforeRunCard';
 import { ActionRunHud, CircuitOverlay } from './components/CircuitAndActionHud';
 import {
@@ -169,6 +173,7 @@ import {
   getUnlockedFactCardsForLevel,
   normalizeLearningTelemetry,
   recordLevelAttemptResult,
+  STORY_CHAPTERS,
   syncStreakWithShieldsOnCompletion,
   syncStreakWithShieldsOnLogin,
   type AcademyBadgeProgress,
@@ -311,6 +316,11 @@ export default function App() {
   const codeFeedbackTimerRef = useRef<number | null>(null);
   const codeFeedbackCountRef = useRef(0);
   const lastHeadRef = useRef<HeadScreenPoint | null>(null);
+  const lastInteractionAtRef = useRef<number>(Date.now());
+  const idlePhaseSentRef = useRef<'none' | 'hum' | 'sleepy'>('none');
+  const voiceSampleIdxRef = useRef(0);
+  const robotSpeechRef = useRef<(RobotSpeechEvent & { id: number }) | null>(null);
+  robotSpeechRef.current = robotSpeech;
   const [lastCodeFeedbackTier, setLastCodeFeedbackTier] = useState<CodeComplexityTier | null>(null);
   const [codeCameraPreset, setCodeCameraPreset] = useState<CodeCameraPreset>('overview');
   const [lastPlacement, setLastPlacement] = useState<{
@@ -327,11 +337,6 @@ export default function App() {
 
   const [chassis, setChassis] = useState<ChassisGrid>(() => createEmptyChassis());
   const [program, setProgram] = useState<CodeBlock[]>([]);
-  const [drive, setDrive] = useState<DriveSession|null>(null);
-  const driveRef = useRef<DriveSession|null>(null);
-  const syncDrive = useCallback((next:DriveSession|null)=>{driveRef.current=next;setDrive(next);},[]);
-  const cancelDrive = useCallback(()=>{if(driveRef.current){syncDrive(null);worldRef.current?.stopSimulation();}},[syncDrive]);
-  useEffect(()=>{if(mode!=='SIMULATING'&&driveRef.current)syncDrive(null);},[mode,syncDrive]);
   const [functionBody, setFunctionBody] = useState<CodeBlock[]>([]);
   const [programHistory, setProgramHistory] = useState<ProgramHistoryState>(() =>
     createEmptyProgramHistory()
@@ -466,11 +471,18 @@ export default function App() {
   }, [save.muted, normalizedAudio]);
 
   useEffect(()=>{
-    const sync=()=>SFX.setSoundscape(document.hidden||paused?null:soundscapeFor(getBiomeForLevel(currentLevel).id,mode,showGameRoom));
+    const sync=()=>{
+      SFX.setSoundscape(document.hidden||paused?null:soundscapeFor(getBiomeForLevel(currentLevel).id,mode,showGameRoom));
+      SFX.setSoundscapeIntensity(intensityForWorldMode(mode,paused));
+    };
     sync();document.addEventListener('visibilitychange',sync);
     return ()=>document.removeEventListener('visibilitychange',sync);
   },[currentLevel,mode,showGameRoom,paused]);
   useEffect(()=>()=>SFX.setSoundscape(null),[]);
+  useEffect(()=>{
+    SFX.setActiveCharacter(activeCharacter);
+    SPEECH.setCharacter(activeCharacter);
+  },[activeCharacter]);
   useEffect(()=>{
     const sync=()=>SFX.setNarrationActive(SPEECH.getSnapshot().speaking);
     sync();return SPEECH.subscribe(sync);
@@ -556,8 +568,92 @@ export default function App() {
     }, 2600);
   }, []);
 
+  // Track user activity & emit cozy idle workshop chatter when SparkBot waits calmly
+  useEffect(() => {
+    const bump = () => {
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+    };
+    window.addEventListener('pointerdown', bump, { passive: true });
+    window.addEventListener('keydown', bump, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', bump);
+      window.removeEventListener('keydown', bump);
+    };
+  }, []);
+
+  useEffect(() => {
+    const calmMode =
+      mode === 'TITLE' || mode === 'BUILD_3D' || mode === 'CODE_3D' || mode === 'PAINT_BOOTH';
+    const modalOpen =
+      paused ||
+      showMap ||
+      showTrophies ||
+      showSettings ||
+      showProfile ||
+      showGameRoom ||
+      showParentDashboard ||
+      showSandbox ||
+      showClassCode ||
+      showShop ||
+      showQuests ||
+      Boolean(pendingPredictQuiz);
+    if (!calmMode || modalOpen || save.muted || save.idleChatterEnabled === false) return;
+
+    const timer = window.setInterval(() => {
+      if (document.hidden || SPEECH.getSnapshot().speaking) return;
+      const idleMs = Date.now() - lastInteractionAtRef.current;
+      const def = BOT_CHARACTERS[activeCharacter];
+      if (idleMs >= 32000 && idlePhaseSentRef.current !== 'sleepy') {
+        idlePhaseSentRef.current = 'sleepy';
+        triggerRobotSpeech(
+          pickIdleWorkshopResponse('sleepy', def.voicePitch, touchCounterRef.current++, def.accentCss)
+        );
+        worldRef.current?.setMood('sleepy', 2.8, false);
+      } else if (idleMs >= 15000 && idlePhaseSentRef.current === 'none') {
+        idlePhaseSentRef.current = 'hum';
+        triggerRobotSpeech(
+          pickIdleWorkshopResponse('hum', def.voicePitch, touchCounterRef.current++, def.accentCss)
+        );
+      }
+    }, 2000);
+
+    return () => window.clearInterval(timer);
+  }, [
+    activeCharacter,
+    mode,
+    paused,
+    pendingPredictQuiz,
+    save.idleChatterEnabled,
+    save.muted,
+    showClassCode,
+    showGameRoom,
+    showMap,
+    showParentDashboard,
+    showProfile,
+    showQuests,
+    showSandbox,
+    showSettings,
+    showShop,
+    showTrophies,
+    triggerRobotSpeech
+  ]);
+
   const handleCodeBlockPlaced = useCallback(
     ({ block, nestingDepth }: { block: CodeBlock; nestingDepth: number }) => {
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+      const placeKind =
+        block.type === 'WAIT'
+          ? 'wait'
+          : block.type === 'LOOP' || block.type === 'IF' || block.type === 'CALL_FUNC'
+            ? 'control'
+            : block.type === 'JUMP' || block.type === 'BOOST'
+              ? 'dynamic'
+              : 'move';
+      const stackSize = countBlocks(stateRef.current.program, stateRef.current.functionBody);
+      SFX.blockPlace(placeKind, Math.max(1, stackSize));
+
       const fb = classifyCodeBlockFeedback(block.type, nestingDepth, block.condition);
       worldRef.current?.triggerCodeBlockFeedback(fb);
       setLastCodeFeedbackTier(fb.tier);
@@ -600,7 +696,6 @@ export default function App() {
 
   const beginLevel = useCallback(
     (lvl: LevelDef, preserveChassis = false, junior = false) => {
-      cancelDrive();
       SPEECH.stop();
       setMissionTravel(null);
       setJuniorSession(junior);
@@ -697,9 +792,19 @@ export default function App() {
       worldRef.current?.updateChassis(nextChassis, null);
       worldRef.current?.setMode(initialMode);
       SFX.unlock();
-      SFX.speakWallE('greeting', BOT_CHARACTERS[activeCharacter].voicePitch, touchCounterRef.current++);
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+      const def = BOT_CHARACTERS[activeCharacter];
+      if (lvl.id > 1 || lvl.isDebug || lvl.isBoss || lvl.isDaily) {
+        worldRef.current?.setMood('determined', 1.4, false);
+        triggerRobotSpeech(
+          pickDeterminedResponse(def.voicePitch, touchCounterRef.current++, def.accentCss)
+        );
+      } else {
+        SFX.speakWallE('greeting', def.voicePitch, touchCounterRef.current++);
+      }
     },
-    [activeCharacter, chassis, resetTimer, cancelDrive]
+    [activeCharacter, chassis, resetTimer, triggerRobotSpeech]
   );
 
   const livePathPreview = useMemo(
@@ -735,6 +840,8 @@ export default function App() {
 
   const applyProgramChange = useCallback(
     (nextProgram: CodeBlock[]) => {
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
       setProgramHistory((prevHist) => pushProgramHistory(prevHist, program, nextProgram));
       setProgram(nextProgram);
       setMoodCue(null);
@@ -768,17 +875,16 @@ export default function App() {
   }, [program, programHistory]);
 
   useEffect(() => {
-    worldRef.current?.setLivePathPreview(livePathPreview, showPathPreview && !pendingPredictQuiz && !drive);
-  }, [livePathPreview, showPathPreview, pendingPredictQuiz, drive]);
+    worldRef.current?.setLivePathPreview(livePathPreview, showPathPreview && !pendingPredictQuiz);
+  }, [livePathPreview, showPathPreview, pendingPredictQuiz]);
 
   useEffect(() => {
     worldRef.current?.setHoveredCodeBlock(mode === 'CODE_3D' ? hoveredCodeBlockId : null);
   }, [hoveredCodeBlockId, mode]);
 
   const finalizeMissionVictory = useCallback(
-    (sim: SimResult, completedCircuit?: ReturnType<typeof traceCircuit>, drivenCommands?: CodeBlock[]) => {
-      const current = stateRef.current;
-      const cur = drivenCommands ? {...current,program:drivenCommands,functionBody:[]} : current;
+    (sim: SimResult, completedCircuit?: ReturnType<typeof traceCircuit>) => {
+      const cur = stateRef.current;
       const isDebug = Boolean(cur.currentLevel.isDebug);
       if (cur.currentLevel.objective && !isMissionComplete(cur.currentLevel, sim, completedCircuit)) return;
       if (isDebug || cur.currentLevel.objective?.kind === 'repair') {
@@ -957,14 +1063,14 @@ export default function App() {
         return next;
       });
 
-      const showVictory=()=>{
+      window.setTimeout(() => {
         setMode('VICTORY');
         worldRef.current?.setMode('VICTORY');
+        SFX.victoryStars(starRes.stars);
         if (unlocks.shouldCelebrate) {
           triggerMilestoneCelebration(unlocks.newlyUnlockedFacts, unlocks.newlyUpgradedBadges);
         }
-      };
-      if(drivenCommands) showVictory(); else window.setTimeout(showVictory,650);
+      }, 650);
     },
     [levelElapsedRef, setLevelElapsedMs, triggerMilestoneCelebration]
   );
@@ -996,6 +1102,7 @@ export default function App() {
     setActiveBlockId(ev.blockId);
     setActiveCallerBlockId(ev.callerBlockId || null);
     setActiveSimStepIdx(idx);
+    SFX.stepTick(idx);
   }, []);
 
   const handleSimPauseChange = useCallback((isPaused: boolean, awaitingStep: boolean) => {
@@ -1005,17 +1112,6 @@ export default function App() {
 
   const handleSimComplete = useCallback(
     (res: SimResult) => {
-      const direct=driveRef.current;
-      if(direct){
-        if(!direct.busy||direct.result!==res)return;
-        setActiveBlockId(null);setActiveCallerBlockId(null);setActiveSimResult(null);setActiveSimStepIdx(-1);
-        setSimPaused(false);setSimAwaitingStep(false);
-        if(res.status==='win'){
-          syncDrive(null);
-          finalizeMissionVictory(res,undefined,direct.commands);
-        }else syncDrive({...direct,busy:false});
-        return;
-      }
       setActiveBlockId(null);
       setActiveCallerBlockId(null);
       setActiveSimResult(null);
@@ -1102,7 +1198,13 @@ export default function App() {
       });
       setMode('CODE_3D');
     }
-  }, [finalizeMissionVictory,syncDrive]);
+    if (cur.save.adaptiveHintsEnabled === false) {
+      const charDef = BOT_CHARACTERS[normalizeBotCharacter(cur.save.botCharacter)];
+      triggerRobotSpeech(
+        pickGentleRetryResponse(charDef.voicePitch, nextFails - 1, charDef.accentCss)
+      );
+    }
+  }, [finalizeMissionVictory, triggerRobotSpeech]);
 
   const handleActionFinish = useCallback((metrics: ActionDashMetrics) => {
     setActionMetrics(metrics);
@@ -1162,11 +1264,27 @@ export default function App() {
         updateSplashProgress(88);
         const ctrl = new UnifiedWorldController(mountRef.current, {
           onBotTap: (zone: RobotTouchZone) => {
+            lastInteractionAtRef.current = Date.now();
+            const wasSleepy =
+              robotSpeechRef.current?.phrase === 'sleepy' || idlePhaseSentRef.current === 'sleepy';
+            idlePhaseSentRef.current = 'none';
+            if (wasSleepy) {
+              const charDef = BOT_CHARACTERS[normalizeBotCharacter(stateRef.current.save.botCharacter)];
+              worldRef.current?.setMood('surprised', 1.25, false);
+              triggerRobotSpeech(
+                pickSurprisedResponse(
+                  charDef.voicePitch,
+                  touchCounterRef.current++,
+                  charDef.accentCss
+                )
+              );
+              return;
+            }
             triggerRobotSpeech(pickTouchResponse(zone, touchCounterRef.current++));
           },
           onDroneTap: () => {
             const v = touchCounterRef.current++;
-            SFX.droneChirp(v);
+            SFX.droneChirp(v, 'tap');
             HAPTICS.trigger('tap');
             const id = ++speechIdRef.current;
             setRobotSpeech({
@@ -1384,6 +1502,8 @@ export default function App() {
   );
 
   const handlePlacePart = (part: PartId, r: number, c: number) => {
+    lastInteractionAtRef.current = Date.now();
+    idlePhaseSentRef.current = 'none';
     const check = canPlacePartInSlot(chassis, currentLevel.budget, part, r, c);
     if (!check.ok) {
       SFX.chirpConfused();
@@ -1473,8 +1593,13 @@ export default function App() {
     (sim: SimResult, stepMode: boolean) => {
       SPEECH.stop();
       SFX.unlock();
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
       if (!stepMode) {
-        SFX.speakWallE('excited', BOT_CHARACTERS[activeCharacter].voicePitch, touchCounterRef.current++);
+        const def = BOT_CHARACTERS[activeCharacter];
+        triggerRobotSpeech(
+          pickCountdownResponse(def.voicePitch, touchCounterRef.current++, def.accentCss)
+        );
       }
       setActiveSimResult(sim);
       setActiveSimStepIdx(sim.events.length > 0 ? 0 : -1);
@@ -1483,45 +1608,8 @@ export default function App() {
       setMode('SIMULATING');
       worldRef.current?.playSimulation(sim, { stepMode });
     },
-    [activeCharacter]
+    [activeCharacter, triggerRobotSpeech]
   );
-
-  const handleStartDrive=()=>{
-    if(mode!=='CODE_3D'||juniorSession||!supportsDirectDrive(currentLevel)||!worldRef.current||driveRef.current)return;
-    SPEECH.stop();SFX.unlock();setMoodCue(null);setPendingPredictQuiz(null);setLastFailedSim(null);
-    worldRef.current.stopSimulation();
-    worldRef.current.setMode('SIMULATING');
-    syncDrive(startDirectDrive());setMode('SIMULATING');
-  };
-  const handleDriveAction=(action:DriveAction)=>{
-    const session=driveRef.current,world=worldRef.current;
-    if(!session||!world||mode!=='SIMULATING'||paused||showMap||showProfile||showSettings)return;
-    const next=appendDriveAction(currentLevel,chassis,session,action);
-    if(!next||!next.result)return;
-    syncDrive(next);SFX.unlock();
-    world.playSimulation(next.result,{directFrom:session.result?.events.length??0});
-  };
-  useEffect(()=>{
-    if(!drive||mode!=='SIMULATING'||paused||showMap||showProfile||showSettings)return;
-    const onKey=(e:KeyboardEvent)=>{
-      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&(e.target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))))return;
-      const keys:Record<string,DriveAction>={ArrowUp:'MOVE',ArrowDown:'BACK',j:'JUMP',k:'BACK_JUMP',b:'BOOST',w:'WAIT'};
-      const action=keys[e.key]??keys[e.key.toLowerCase()];
-      if(action){e.preventDefault();handleDriveAction(action);}
-    };
-    window.addEventListener('keydown',onKey);
-    return ()=>window.removeEventListener('keydown',onKey);
-  },[drive,mode,paused,showMap,showProfile,showSettings,currentLevel,chassis]);
-  const handleRestartDrive=()=>{
-    if(!driveRef.current||driveRef.current.busy||!worldRef.current)return;
-    worldRef.current.stopSimulation();worldRef.current.setMode('SIMULATING');syncDrive(startDirectDrive());
-  };
-  const handleExitDrive=(useCode=false)=>{
-    const session=driveRef.current;
-    if(!session||session.busy)return;
-    if(useCode){applyProgramChange(session.commands);}
-    cancelDrive();setMode('CODE_3D');
-  };
 
   const handleRunProgram = () => {
     setMoodCue(null);
@@ -1777,6 +1865,16 @@ export default function App() {
       const nextEnabled = !Boolean(prev.readAloudEnabled);
       SPEECH.setEnabled(nextEnabled);
       const next: SaveProfile = { ...prev, readAloudEnabled: nextEnabled };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  };
+
+  const handleToggleIdleChatter = () => {
+    SFX.uiTick();
+    setSave((prev) => {
+      const nextEnabled = prev.idleChatterEnabled === false;
+      const next: SaveProfile = { ...prev, idleChatterEnabled: nextEnabled };
       saveActiveRosterProfile(next);
       return next;
     });
@@ -2220,6 +2318,18 @@ export default function App() {
   };
 
   const handleTalkToBot = () => {
+    lastInteractionAtRef.current = Date.now();
+    const wasSleepy =
+      robotSpeechRef.current?.phrase === 'sleepy' || idlePhaseSentRef.current === 'sleepy';
+    idlePhaseSentRef.current = 'none';
+    if (wasSleepy) {
+      const def = BOT_CHARACTERS[activeCharacter];
+      worldRef.current?.setMood('surprised', 1.25, false);
+      triggerRobotSpeech(
+        pickSurprisedResponse(def.voicePitch, touchCounterRef.current++, def.accentCss)
+      );
+      return;
+    }
     const zones: RobotTouchZone[] = ['head', 'body'];
     const zone = zones[touchCounterRef.current % zones.length];
     worldRef.current?.triggerTouchReaction(zone);
@@ -2521,6 +2631,8 @@ export default function App() {
   const adaptiveHintElement = currentAdaptiveHint ? (
     <AdaptiveHintBanner
       hint={currentAdaptiveHint}
+      activeCharacter={activeCharacter}
+      consecutiveFails={consecutiveFails}
       isGentleRetry={consecutiveFails > 0}
       muted={save.muted}
       autoReadAloud={Boolean(save.readAloudEnabled)}
@@ -2614,7 +2726,12 @@ export default function App() {
           mode={mode}
           canCode={chassisInfo.hasDrive && chassisInfo.hasFrontLaser}
           muted={save.muted}
-          missionVoiceText={(mode==='BUILD_3D'||mode==='CODE_3D'||mode==='CIRCUIT_3D') && !activeMissionTutorialStep && !currentAdaptiveHint && !pendingPredictQuiz && !showMap && !showProfile && !paused ? missionVoice(currentLevel) : ''}
+          missionVoiceText={(()=>{
+            if(!((mode==='BUILD_3D'||mode==='CODE_3D'||mode==='CIRCUIT_3D') && !activeMissionTutorialStep && !currentAdaptiveHint && !pendingPredictQuiz && !showMap && !showProfile && !paused))return '';
+            const chap=!currentLevel.isPrototype&&!currentLevel.isSandbox&&!currentLevel.isClassCode&&!currentLevel.isDaily?STORY_CHAPTERS.find((c)=>c.levelIds[0]===currentLevel.id):undefined;
+            const mVoice=missionVoice(currentLevel,activeCharacter);
+            return chap?`${chapterIntroVoice(chap.title,activeCharacter)} ${mVoice}`:mVoice;
+          })()}
           ghostHelp={ghostHelp}
           moodCue={currentAdaptiveHint || activeMissionTutorialStep ? null : moodCue}
           challengeTimerEnabled={challengeTimerEnabled}
@@ -2624,7 +2741,6 @@ export default function App() {
           bestTimeMs={currentLevelBestMs}
           onToggleChallengeTimer={handleToggleChallengeTimer}
           onGoHome={() => {
-            cancelDrive();
             SFX.click();
             setPaused(false);
             setWorkshopAutoSpin(false);
@@ -2642,7 +2758,6 @@ export default function App() {
             setShowProfile(true);
           }}
           onSwitchPhase={(target) => {
-            cancelDrive();
             SFX.click();
             setMoodCue(null);
             setAdaptiveHintTier(0);
@@ -2761,12 +2876,10 @@ export default function App() {
         />
       )}
 
-      {/* Direct controls share the existing campaign world, simulator and victory flow. */}
-      {mode==='SIMULATING'&&drive&&<DirectDriveDock level={currentLevel} chassis={chassis} session={drive} onAction={handleDriveAction} onReset={handleRestartDrive} onExit={()=>handleExitDrive()} onUseCode={()=>handleExitDrive(true)}/>}
       {/* Stage 2: 3D Track Visual Coding */}
-      {(mode === 'CODE_3D' || mode === 'SIMULATING') && !pendingPredictQuiz && !drive && (
+      {(mode === 'CODE_3D' || mode === 'SIMULATING') && !pendingPredictQuiz && (
         <CodeDock
-          objectiveLabel={getMissionObjectiveLabel(currentLevel)}
+          objectiveLabel={currentLevel.objective ? getMissionObjectiveLabel(currentLevel) : undefined}
           objectiveTarget={currentLevel.objective ? getCollectionRequirement(currentLevel) : null}
           surveyTarget={getSurveyStations(currentLevel)?.length ?? null}
           surveyStations={getSurveyStations(currentLevel)??[]}
@@ -2814,17 +2927,28 @@ export default function App() {
           onHoverBlock={setHoveredCodeBlockId}
           onBlockPlaced={handleCodeBlockPlaced}
           onChangeProgram={(next) => {
-            SFX.click();
+            const prevCount = countBlocks(program);
+            const nextCount = countBlocks(next);
+            if (nextCount < prevCount) {
+              SFX.blockRemove();
+            } else if (nextCount === prevCount) {
+              SFX.click();
+            }
             applyProgramChange(next);
           }}
           onChangeFunctionBody={(next) => {
-            SFX.click();
+            const prevCount = countBlocks(functionBody);
+            const nextCount = countBlocks(next);
+            if (nextCount < prevCount) {
+              SFX.blockRemove();
+            } else if (nextCount === prevCount) {
+              SFX.click();
+            }
             setFunctionBody(next);
             setMoodCue(null);
             setFailingBlockId(null);
           }}
           onRunProgram={handleRunProgram}
-          onDirectDrive={mode==='CODE_3D'&&!juniorSession&&supportsDirectDrive(currentLevel)?handleStartDrive:undefined}
           onStepProgram={handleStepProgram}
           onToggleSimPause={handleToggleSimPause}
           onNextSimStep={handleNextSimStep}
@@ -3022,24 +3146,35 @@ export default function App() {
         challengeTimerEnabled={challengeTimerEnabled}
         adaptiveHintsEnabled={save.adaptiveHintsEnabled !== false}
         readAloudEnabled={Boolean(save.readAloudEnabled)}
+        idleChatterEnabled={save.idleChatterEnabled !== false}
         hapticsEnabled={save.hapticsEnabled !== false}
         onToggleMute={handleToggleMute}
         onChangeAudio={handleChangeAudio}
         onTestSfx={() => SFX.weldSparks()}
         onTestUi={() => SFX.click()}
-        onTestVoice={() =>
-          SFX.speakWallE(
+        onTestVoice={() => {
+          const samplePhrases: WallEPhraseId[] = [
             'greeting',
+            'surprised',
+            'determined',
+            'gentleRetry',
+            'celebrate'
+          ];
+          const phrase = samplePhrases[voiceSampleIdxRef.current % samplePhrases.length];
+          voiceSampleIdxRef.current++;
+          SFX.speakWallE(
+            phrase,
             BOT_CHARACTERS[activeCharacter].voicePitch,
             touchCounterRef.current++
-          )
-        }
+          );
+        }}
         onToggleSpeed={handleToggleSpeed}
         onToggleLowGraphics={handleToggleLowGraphics}
         onChangeGraphicsQuality={handleChangeGraphicsQuality}
         onToggleChallengeTimer={handleToggleChallengeTimer}
         onToggleAdaptiveHints={handleToggleAdaptiveHints}
         onToggleReadAloud={handleToggleReadAloud}
+        onToggleIdleChatter={handleToggleIdleChatter}
         onToggleHaptics={handleToggleHaptics}
         onReplayTutorial={handleReplayTutorial}
         onOpenParentView={() => {
@@ -3186,7 +3321,8 @@ export default function App() {
       )}
       <VictoryModal
         nextJourney={getJourneyPreview(currentLevel)}
-        missionMessage={getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
+        missionMessage={getOceanPresentation(currentLevel)?.victory}
+        activeCharacter={activeCharacter}
         voiceMuted={save.muted}
         autoVoice={Boolean(save.readAloudEnabled)}
         learningGoal={getMissionLearningGoal(currentLevel)}
@@ -3290,7 +3426,6 @@ export default function App() {
           setShowSettings(true);
         }}
         onHome={() => {
-          cancelDrive();
           SFX.click();
           setPaused(false);
           setWorkshopAutoSpin(false);
