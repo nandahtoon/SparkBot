@@ -14,7 +14,7 @@ export function DirectDriveDock({level,chassis,session,onAction,onReset,onExit,o
  return <div className="pointer-events-none safe-bottom fixed inset-x-0 bottom-0 z-20 flex justify-center px-2 pb-2">
   <section data-testid="direct-drive-dock" aria-label="Direct robot controls" className="pointer-events-auto w-full max-w-lg rounded-2xl border border-sky-400/70 bg-slate-950/95 p-2 text-slate-100 shadow-2xl">
    <div className="flex items-center justify-between gap-1"><h2 className="text-sm font-black text-sky-200">Drive SparkBot</h2><span className="text-xs font-bold">Tile {result?.finalPos??0}/{level.track.length-1}</span></div>
-   <p className="text-xs text-sky-100">{getMissionObjectiveLabel(level)}</p>
+   <p className="text-xs text-sky-100">{getMissionObjectiveLabel(level,true)}</p>
    <div className="flex flex-wrap gap-x-3 text-xs font-semibold text-emerald-200" aria-live="polite">
     {target!==null&&<span>Crystals {result?.collectedCrystals??0}/{target}</span>}
     {stations&&<span>Observations {getSurveyProgress(level,result?.events??[])}/{stations.length}</span>}
