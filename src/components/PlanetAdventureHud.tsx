@@ -21,6 +21,7 @@ import {rescueTarget} from '../game/spatialRescue';
 interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
   campaignTitle?: string;
+  directEntry?: boolean;
   onSupplyInteract?:(action:SupplyAction)=>void;
   onRescueInteract?:()=>void;
   onMoveInput: (forward: number, strafe: number) => void;
@@ -40,6 +41,7 @@ function formatSec(sec: number): string {
 export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   metrics,
   campaignTitle,
+  directEntry=false,
   onSupplyInteract,
   onRescueInteract,
   onMoveInput,
@@ -113,7 +115,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
     >
       {/* Top Expedition Stats & Waypoint Compass */}
       <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
-        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle} · 2/2</p><p>{metrics.supply?(metrics.supply.cargo?'Deliver '+metrics.supply.cargo+' to '+metrics.objectiveLabel:'Return to depot and choose cargo'):metrics.rescuePhase?'Find '+metrics.objectiveLabel+' · '+rescueTarget(metrics.rescuePhase).action:metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
+        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle}{directEntry?'':' · 2/2'}</p><p>{metrics.supply?(metrics.supply.cargo?'Deliver '+metrics.supply.cargo+' to '+metrics.objectiveLabel:'Return to depot and choose cargo'):metrics.rescuePhase?'Find '+metrics.objectiveLabel+' · '+rescueTarget(metrics.rescuePhase).action:metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
         {!metrics.rescuePhase&&!metrics.supply&&<div
           data-testid="planet-cores-counter"
           aria-label={`Energy Cores ${metrics.coresCollected} of ${metrics.totalCores}`}
@@ -180,7 +182,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           type="button"
           data-testid="planet-exit-btn"
           onClick={onExit}
-          aria-label={campaignTitle?"Return to mission code":"Exit to Game Room"}
+          aria-label={campaignTitle?"Switch to coding challenge":"Exit to Game Room"}
           className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl border-2 border-slate-600 bg-slate-900/95 text-rose-300 shadow-lg hover:border-rose-400 active:scale-95"
         >
           <LogOut className="h-4.5 w-4.5" />

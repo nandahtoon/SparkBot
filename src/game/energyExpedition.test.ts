@@ -11,7 +11,7 @@ const chassis=createEmptyChassis();chassis[2][1]='wheels';chassis[1][2]='laser';
 const commands=Array.from({length:12},(_,i)=>({id:'m'+i,type:'MOVE' as const}));
 const route=simulateProgram(level,chassis,commands);
 const metrics=createInitialPlanetMetrics(derivePlanetCapabilities(computeChassisInfo(chassis)));
-test('Level 17 alone requires a real successful supply route before spatial exploration',()=>{
+test('Optional Level 17 coding route must be valid before its combined expedition',()=>{
  assert.deepEqual(Array.from({length:24},(_,i)=>i+1).filter(id=>requiresEnergyExpedition(getLevelById(id)!)),[17]);
  assert.equal(route.status,'win');assert.equal(route.collectedCrystals,5);
  assert.equal(beginEnergyExpedition(level,simulateProgram(level,chassis,commands.slice(0,1))),null);

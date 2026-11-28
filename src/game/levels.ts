@@ -405,7 +405,7 @@ export const BONUS_LEVELS: LevelDef[] = [
     functionUnlocked: false,
     name: 'Rhythm Crossing',
     ageLabel: 'Ch. 4 · Ages 9–11',
-    brief: "Deliver rescue supplies through the timed gates. Then find the tool, repair the relay and bring a lost robot home.",
+    brief: "Explore the rescue site, find the tool, repair the relay and bring the lost robot home.",
     objective: {kind:'delivery'},
     budget: 95,
     parBudget: 60,
@@ -579,7 +579,7 @@ export const BONUS_LEVELS: LevelDef[] = [
   },
   {
     id: 17, name: "Lightweight Delivery", ageLabel: 'Ch. 5 · Ages 8–12',
-    brief: "Collect five supply cells along the route. Then explore the energy crater, recover five cores and reach its exit.",
+    brief: "Explore the energy crater, recover five cores and reach its exit.",
     objective: {kind:'collect',requiredCrystals:5},
     isBonus: true, loopUnlocked: true, ifUnlocked: true, elseUnlocked: true,
     functionUnlocked: true, waitUnlocked: false,
@@ -607,7 +607,7 @@ export const BONUS_LEVELS: LevelDef[] = [
   },
   {
     id: 18, name: "Marsh Supply Run", ageLabel: 'Ch. 5 · Ages 8–12',
-    brief: "Cross mud and gaps with the right parts, then deliver medicine to the clinic and tools to the workshop in either order.",
+    brief: "Choose cargo at the depot, explore the valley and deliver medicine to the clinic and tools to the workshop in either order.",
     objective: {kind:'delivery'},
     isBonus: true, loopUnlocked: true, ifUnlocked: true, elseUnlocked: true,
     functionUnlocked: true, waitUnlocked: false,
