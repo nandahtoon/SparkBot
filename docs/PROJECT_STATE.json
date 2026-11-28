@@ -43,10 +43,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_SUPPLY_DELIVERY",
+    "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "MAIN_GAME_OCEAN_SPATIAL_EXPLORATION",
-    "nextGate": "Exact CI then main testing merge. Physical Levels 13/17/18, cargo choice, wrong destination, reset/exit and touch QA pending. Terrain reused; distinct 3D destination props and rules, no underwater or transformation yet. Production HOLD.",
+    "next": "PHYSICAL_ADVENTURE_ENTRY_ACCEPTANCE",
+    "nextGate": "Owner screenshot showed legacy assembly before spatial adventure. Verify direct entry and completion on actual device before expanding further. Exact CI before main merge; production HOLD. No new features until entry acceptance.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -233,6 +233,15 @@
         },
         "supplyExpedition": {
           "scope": "Level 18 route then actual free-steering 3D supply depot, two cargo types, matching clinic/workshop delivery in either order, visible cargo, unloading/recovery, single campaign completion",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "revert this PR",
+          "mainSha": "6f2a1b9443766f6a282b4e972fd082f7c74ffd61",
+          "pr": 52,
+          "ciRun": 46194685743
+        },
+        "adventureEntry": {
+          "scope": "13/17/18 start in actual spatial world, equipped chassis; optional legacy coding challenge; objective verified first-clear reward, no fake code mastery, existing save schema",
           "physical": "NOT_RUN",
           "production": "HOLD",
           "rollback": "revert this PR"
