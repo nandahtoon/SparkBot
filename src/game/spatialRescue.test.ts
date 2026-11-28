@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import type {CodeBlock} from './types';
 import {RESCUE_SITES,interactRescue,rescueGuide,type RescuePhase} from './spatialRescue';
 import {getLevelById} from './levels';
 import {createEmptyChassis,simulateProgram,findShortestTrackPlan,computeChassisInfo} from './simulator';
@@ -34,7 +35,7 @@ test('Level 13 requires real route plus completed rescue, not energy-core comple
  const plan=findShortestTrackPlan(l)!;assert.ok(plan);
  const c=createEmptyChassis();c[2][1]=plan.profile.treads?'treads':'wheels';c[1][2]='laser';
  if(plan.profile.thrusters)c[1][0]='thrusters';if(plan.profile.booster)c[0][1]='booster';
- const route=simulateProgram(l,c,plan.sequence.map((type,i)=>({id:'r'+i,type})));
+ const route=simulateProgram(l,c,plan.sequence.map((type,i)=>({id:'r'+i,type:type as CodeBlock['type']})));
  assert.equal(route.status,'win');
  assert.equal(beginEnergyExpedition(l,simulateProgram(l,c,[])),null);
  const session=beginEnergyExpedition(l,route)!;
