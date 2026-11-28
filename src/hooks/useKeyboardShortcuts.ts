@@ -171,6 +171,9 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
         } else if (e.key === 'Shift') {
           e.preventDefault();
           worldRef.current?.triggerPlanetBoost();
+        } else if (k === 'r') {
+          e.preventDefault();
+          if(!e.repeat)worldRef.current?.interactPlanetRescue();
         } else if (k === 'e' || k === 'f') {
           e.preventDefault();
           worldRef.current?.firePlanetLaser();
