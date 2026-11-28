@@ -118,6 +118,7 @@ import {
 } from '../game/planetAdventure';
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
 import {createRescueScene, type RescueScene} from './rescueScene';
+import type { SpatialMissionKind } from '../game/spatialMissionPolicy';
 import {interactRescue,rescueGuide} from '../game/spatialRescue';
 import {startSupply,interactSupply,supplyGuide,type SupplyAction} from '../game/spatialSupply';
 import {createSupplyScene} from './supplyScene';
@@ -1911,7 +1912,9 @@ export class UnifiedWorldController {
     }
   }
 
-  public startPlanetAdventure(gentle: boolean, rescue=false,supply=false) {
+  public startPlanetAdventure(gentle: boolean, mission?: SpatialMissionKind) {
+    const rescue = mission === 'rescue';
+    const supply = mission === 'supply';
     this.gentleSpeed = gentle;
     this.mode = 'PLANET_ADVENTURE_3D';
 
@@ -1925,11 +1928,11 @@ export class UnifiedWorldController {
     if(supply){
       if(!this.supplyScene){this.supplyScene=createSupplyScene();this.planetWorld.planetGroup.add(this.supplyScene.group);}
       this.supplyScene.group.visible=true;
-      for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
-      for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
     }else if(rescue){
       if(!this.rescueScene){this.rescueScene=createRescueScene();this.planetWorld.planetGroup.add(this.rescueScene.group);}
       this.rescueScene.group.visible=true;
+    }
+    if (rescue || supply) {
       for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
       for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
     }
@@ -1949,12 +1952,15 @@ export class UnifiedWorldController {
     const caps = derivePlanetCapabilities(info);
     this.planetMetrics = createInitialPlanetMetrics(caps);
     if(supply){
-      this.planetMetrics.supply=startSupply();this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
+      this.planetMetrics.supply=startSupply();
       this.supplyScene?.update(this.planetMetrics.supply,PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
     }else if(rescue){
       this.planetMetrics.rescuePhase='tool';this.planetMetrics.rescueReady=false;
-      this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
       this.rescueScene?.update('tool',PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
+    }
+    if (rescue || supply) {
+      this.planetMetrics.totalCores = 0;
+      this.planetMetrics.totalBolts = 0;
     }
     this.planetBotX = PLANET_SPAWN.x;
     this.planetBotZ = PLANET_SPAWN.z;
