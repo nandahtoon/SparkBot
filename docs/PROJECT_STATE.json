@@ -45,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_REPOSITORY_CLEANUP",
-    "status": "CONSOLIDATED_OWNER_TESTING",
+    "stage": "MAIN_GAME_RUNTIME_REFACTOR",
+    "status": "OWNER_TEST_CANDIDATE",
     "next": "DISTINCT_LEVEL_18_MAP",
-    "nextGate": "One main game: fix Level 18 village map identity versus Level 13 rescue and Level 17 energy. Verify actual device entry, navigation, objectives, reset, save and offline before more levels. No new features or production.",
+    "nextGate": "Owner-requested code cleanup only. Keep map differentiation and physical acceptance as next gate; no new levels, prototypes or production.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -110,8 +110,8 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_REPOSITORY_CLEANUP",
-      "status": "REVIEWED_BY_OWNER_SCOPE"
+      "id": "MAIN_GAME_RUNTIME_REFACTOR",
+      "status": "EXACT_CI_REQUIRED"
     },
     "previousStage": {
       "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
@@ -269,6 +269,13 @@
       "activeIssue": 31,
       "branchDeletion": "NOT_AVAILABLE",
       "production": "HOLD"
+    },
+    "runtimeRefactor": {
+      "base": "20cc27796234787c56e8be6861fed7c7e31e2b32",
+      "scope": "Single typed spatial mission policy for eligibility, UI goals/title/victory and renderer mode; remove repeated campaign conditions and collectible initialization. Existing behavior and save schema preserved by design.",
+      "physical": "NOT_RUN",
+      "production": "HOLD",
+      "rollback": "Revert scoped PR"
     }
   },
   "requiredReads": [
