@@ -4,6 +4,7 @@ import {
   getBlockingHazardAtTile,
   levelHasDynamicHazards
 } from './hazards';
+import { isCampaignBonus } from './spatialMissionPolicy';
 import { findCircuitFixCell } from './optics';
 import { getRouteObjectiveFailure, getSurveyProgress, getSurveyStations, getCollectionRequirement } from './missionObjectives';
 import {
@@ -161,8 +162,7 @@ export function flattenBlocks(
 
 export const DIRECT_DRIVE_IDS=[13,14,17,18,21,22,23] as const;
 export function supportsDirectDrive(level:LevelDef){
- return level.isBonus===true && DIRECT_DRIVE_IDS.some(id=>id===level.id) &&
-  !level.isDaily&&!level.isSandbox&&!level.isClassCode&&!level.isDebug&&!level.isPrototype &&
+ return isCampaignBonus(level) && DIRECT_DRIVE_IDS.some(id=>id===level.id) &&
   (level.objective?.kind==='delivery'||level.objective?.kind==='collect'||level.objective?.kind==='survey');
 }
 

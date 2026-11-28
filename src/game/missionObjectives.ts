@@ -1,3 +1,4 @@
+import { getSpatialMission } from './spatialMissionPolicy';
 import type { LevelDef, MissionObjective, SimResult, CircuitTraceResult } from './types';
 
 // Unannotated campaign/custom levels preserve their existing gate-and-optics flow.
@@ -52,9 +53,8 @@ export function isMissionComplete(level: LevelDef, sim: SimResult, circuit?: Cir
   return !requiresMissionCircuit(level) || Boolean(circuit?.solved && circuit.totalCores > 0 && circuit.litCount === circuit.totalCores);
 }
 export function getMissionObjectiveLabel(level: LevelDef, trackOnly=false): string {
-  if(!trackOnly&&level.id===18&&level.isBonus&&!level.isDaily&&!level.isSandbox&&!level.isClassCode&&!level.isDebug&&!level.isPrototype&&level.objective?.kind==='delivery') return 'Deliver medicine to the clinic and tools to the workshop.';
-  if(!trackOnly&&level.id===13&&level.isBonus&&!level.isDaily&&!level.isSandbox&&!level.isClassCode&&!level.isDebug&&!level.isPrototype&&level.objective?.kind==='delivery') return 'Find a tool, repair the relay and bring the lost robot home.';
-  if(!trackOnly&&level.id===17&&level.isBonus&&!level.isDaily&&!level.isSandbox&&!level.isClassCode&&!level.isDebug&&!level.isPrototype&&level.objective?.kind==='collect') return 'Explore the crater, recover five cores and reach the exit.';
+  const spatial = !trackOnly ? getSpatialMission(level) : undefined;
+  if (spatial) return spatial.goal;
   switch (getMissionObjective(level).kind) {
     case 'delivery': return 'Deliver the robot to the station.';
     case 'collect': return `Collect ${getCollectionRequirement(level) ?? 'the required'} crystals and reach the station.`;

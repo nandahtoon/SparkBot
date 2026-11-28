@@ -54,6 +54,6 @@ test('world uses real player position and completion requires both deliveries',(
  const w=fs.readFileSync('src/three/worldScene.ts','utf8'),a=fs.readFileSync('src/App.tsx','utf8'),h=fs.readFileSync('src/components/PlanetAdventureHud.tsx','utf8');
  assert.match(w,/interactSupply\(m.supply,\{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ\},action\)/);
  assert.match(w,/if\(next.delivered.length===2\)\{m.status='won'/);
- assert.match(a,/requiresSupplyExpedition\(cur.currentLevel\)/);
+ assert.match(a,/getSpatialMissionKind\(cur.currentLevel\)/);
  assert.match(h,/onSupplyInteract\?\.\(action\)/);
 });

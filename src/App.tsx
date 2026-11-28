@@ -165,7 +165,8 @@ import {
 } from './game/missionTutorial';
 import type { GameRoomRoundSummary } from './components/GameRoomModal';
 import { PlanetAdventureHud } from './components/PlanetAdventureHud';
-import {requiresEnergyExpedition,requiresRescueExpedition,requiresSupplyExpedition,requiresSpatialExpedition,beginEnergyExpedition,canFinishEnergyExpedition,createSpatialEntry,spatialStarterChassis,awardSpatialClear,type EnergyExpeditionSession} from './game/energyExpedition';
+import { getSpatialMission, getSpatialMissionKind } from './game/spatialMissionPolicy';
+import {requiresSpatialExpedition,beginEnergyExpedition,canFinishEnergyExpedition,createSpatialEntry,spatialStarterChassis,awardSpatialClear,type EnergyExpeditionSession} from './game/energyExpedition';
 import { AdaptiveHintBanner } from './components/AdaptiveHintBanner';
 import type { ArcadeGameId } from './game/arcadeGames';
 import {
@@ -813,7 +814,7 @@ export default function App() {
       worldRef.current?.updateChassis(nextChassis, null);
       if(spatialEntry&&worldRef.current){
         energyExpeditionRef.current=spatialEntry;
-        worldRef.current.startPlanetAdventure(save.gentleSpeed,requiresRescueExpedition(lvl),requiresSupplyExpedition(lvl));
+        worldRef.current.startPlanetAdventure(save.gentleSpeed,getSpatialMissionKind(lvl));
       }else worldRef.current?.setMode(initialMode);
       SFX.unlock();
       lastInteractionAtRef.current = Date.now();
@@ -921,7 +922,7 @@ export default function App() {
           planetCompletionConsumedRef.current=false;
           setPlanetSummary(null);setShowGameRoom(false);setMoodCue(null);planetKeysRef.current.clear();SPEECH.stop();
           world.updateChassis(cur.chassis,null);
-          world.startPlanetAdventure(cur.save.gentleSpeed,requiresRescueExpedition(cur.currentLevel),requiresSupplyExpedition(cur.currentLevel));
+          world.startPlanetAdventure(cur.save.gentleSpeed,getSpatialMissionKind(cur.currentLevel));
           setMode('PLANET_ADVENTURE_3D');
           return; // No campaign reward until all five expedition cores and exit are verified.
         }
@@ -3147,7 +3148,7 @@ export default function App() {
         <PlanetAdventureHud
           metrics={planetMetrics}
           directEntry={energyExpeditionRef.current?.route===null}
-          campaignTitle={energyExpeditionRef.current?(requiresRescueExpedition(currentLevel)?'Level 13 · Robot Rescue':requiresSupplyExpedition(currentLevel)?'Level 18 · Village Supply Run':'Level 17 · Energy Expedition'):undefined}
+          campaignTitle={energyExpeditionRef.current?getSpatialMission(currentLevel)?.title:undefined}
           onSupplyInteract={action=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetSupply(action);}}
           onRescueInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetRescue();}}
           onMoveInput={(forward, strafe) => worldRef.current?.setPlanetMoveInput(forward, strafe)}
@@ -3448,7 +3449,7 @@ export default function App() {
       )}
       <VictoryModal
         nextJourney={getJourneyPreview(currentLevel)}
-        missionMessage={requiresSupplyExpedition(currentLevel)?'Medicine and tools delivered to both villages!':requiresRescueExpedition(currentLevel)?'Relay repaired and lost robot safely returned home!':requiresEnergyExpedition(currentLevel)?'All five expedition cores recovered!':getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
+        missionMessage={getSpatialMission(currentLevel)?.victory ?? getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
         activeCharacter={activeCharacter}
         voiceMuted={save.muted}
         autoVoice={Boolean(save.readAloudEnabled)}
