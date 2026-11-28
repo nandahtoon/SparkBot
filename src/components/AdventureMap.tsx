@@ -23,7 +23,7 @@ export function AdventureMap({save,currentLevelId,onSelectLevel,muted}:{save:Adv
  const world=getBiomeForLevel(level);
  const completed=model.completedMissions;
  const next=model.chapters.flatMap(c=>c.missions).find(m=>m.id===model.recommendedMissionId);
- const chooseChapter=(id:number)=>{
+ const chooseChapter=(id:typeof initial.id)=>{
   const c=chapters.find(ch=>ch.id===id)!;
   setSelected(id);
   setSelectedMission((c.missions.find(m=>m.id===current)??c.missions.find(m=>m.unlocked&&m.stars===0)??c.missions[0]).id);
