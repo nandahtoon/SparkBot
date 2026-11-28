@@ -165,6 +165,7 @@ import {
 } from './game/missionTutorial';
 import type { GameRoomRoundSummary } from './components/GameRoomModal';
 import { PlanetAdventureHud } from './components/PlanetAdventureHud';
+import {requiresEnergyExpedition,beginEnergyExpedition,canFinishEnergyExpedition,type EnergyExpeditionSession} from './game/energyExpedition';
 import { AdaptiveHintBanner } from './components/AdaptiveHintBanner';
 import type { ArcadeGameId } from './game/arcadeGames';
 import {
@@ -380,6 +381,11 @@ export default function App() {
   const [planetMetrics, setPlanetMetrics] = useState<PlanetAdventureMetrics | null>(null);
   const [planetSummary, setPlanetSummary] = useState<GameRoomRoundSummary | null>(null);
   const planetKeysRef = useRef<Set<string>>(new Set());
+  const energyExpeditionRef=useRef<EnergyExpeditionSession|null>(null);
+  useEffect(()=>{
+    if(mode!=='PLANET_ADVENTURE_3D'){energyExpeditionRef.current=null;planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);}
+    else if(paused){planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);}
+  },[mode,paused]);
 
   const normalizedAudio = useMemo(() => normalizeAudioSettings(save.audio), [save.audio]);
   const activeCharacter = useMemo(
@@ -704,6 +710,8 @@ export default function App() {
   const beginLevel = useCallback(
     (lvl: LevelDef, preserveChassis = false, junior = false) => {
       cancelDrive();
+      energyExpeditionRef.current=null;
+      planetKeysRef.current.clear();
       SPEECH.stop();
       setMissionTravel(null);
       setJuniorSession(junior);
@@ -891,11 +899,25 @@ export default function App() {
   }, [hoveredCodeBlockId, mode]);
 
   const finalizeMissionVictory = useCallback(
-    (sim: SimResult, completedCircuit?: ReturnType<typeof traceCircuit>, drivenCommands?: CodeBlock[]) => {
+    (sim: SimResult, completedCircuit?: ReturnType<typeof traceCircuit>, drivenCommands?: CodeBlock[], expedition?:{session:EnergyExpeditionSession;metrics:PlanetAdventureMetrics}) => {
       const current = stateRef.current;
       const cur = drivenCommands ? {...current,program:drivenCommands,functionBody:[]} : current;
       const isDebug = Boolean(cur.currentLevel.isDebug);
       if (cur.currentLevel.objective && !isMissionComplete(cur.currentLevel, sim, completedCircuit)) return;
+      if(requiresEnergyExpedition(cur.currentLevel)){
+        if(!expedition){
+          const session=beginEnergyExpedition(cur.currentLevel,sim,drivenCommands);
+          const world=worldRef.current;
+          if(!session||!world||energyExpeditionRef.current)return;
+          energyExpeditionRef.current=session;
+          setPlanetSummary(null);setShowGameRoom(false);setMoodCue(null);planetKeysRef.current.clear();SPEECH.stop();
+          world.updateChassis(cur.chassis,null);
+          world.startPlanetAdventure(cur.save.gentleSpeed);
+          setMode('PLANET_ADVENTURE_3D');
+          return; // No campaign reward until all five expedition cores and exit are verified.
+        }
+        if(!canFinishEnergyExpedition(cur.currentLevel,expedition.session,expedition.metrics))return;
+      }
       if (isDebug || cur.currentLevel.objective?.kind === 'repair') {
         SFX.bugSquashed();
       } else {
@@ -1080,7 +1102,7 @@ export default function App() {
           triggerMilestoneCelebration(unlocks.newlyUnlockedFacts, unlocks.newlyUpgradedBadges);
         }
       };
-      if(drivenCommands) showVictory(); else window.setTimeout(showVictory,650);
+      if(drivenCommands) showVictory(); else if(expedition) showVictory(); else window.setTimeout(showVictory,650);
     },
     [levelElapsedRef, setLevelElapsedMs, triggerMilestoneCelebration]
   );
@@ -1245,6 +1267,19 @@ export default function App() {
   const handlePlanetFinish = useCallback((metrics: PlanetAdventureMetrics) => {
     setPlanetMetrics(metrics);
     planetKeysRef.current.clear();
+    const campaign=energyExpeditionRef.current;
+    if(campaign){
+      if(stateRef.current.mode!=='PLANET_ADVENTURE_3D')return;
+      if(metrics.status==='exited'){
+        energyExpeditionRef.current=null;
+        worldRef.current?.setPlanetMoveInput(0,0);worldRef.current?.setMode('CODE_3D');setMode('CODE_3D');
+      }else if(canFinishEnergyExpedition(stateRef.current.currentLevel,campaign,metrics)){
+        energyExpeditionRef.current=null;
+        finalizeMissionVictory(campaign.route,undefined,campaign.drivenCommands,{session:campaign,metrics});
+      }
+      return; // Never grant arcade rewards for the campaign phase.
+    }
+    if(stateRef.current.mode!=='PLANET_ADVENTURE_3D')return;
     const reward = computePlanetAdventureReward(metrics);
     if (reward.boltsEarned > 0) {
       setSave((prev) => {
@@ -1270,7 +1305,7 @@ export default function App() {
     setMode('VICTORY');
     worldRef.current?.setMode('VICTORY');
     setShowGameRoom(true);
-  }, []);
+  }, [finalizeMissionVictory]);
 
   // Lazy-load and mount Three.js World ONCE so Title 2D overlay renders immediately
   useEffect(() => {
@@ -1486,11 +1521,13 @@ export default function App() {
           setMode('BUILD_3D');
           worldRef.current?.setMode('BUILD_3D');
           break;
-        case 'exit_planet_adventure':
-          planetKeysRef.current.clear();
-          setMode('TITLE');
-          worldRef.current?.setMode('TITLE');
+        case 'exit_planet_adventure': {
+          const target=energyExpeditionRef.current?'CODE_3D':'TITLE';
+          energyExpeditionRef.current=null;
+          planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);
+          setMode(target);worldRef.current?.setMode(target);
           break;
+        }
         case 'return_title_from_victory':
           setMode('TITLE');
           worldRef.current?.setMode('TITLE');
@@ -1819,6 +1856,7 @@ export default function App() {
   };
 
   const handlePlayPlanetAdventure = () => {
+    energyExpeditionRef.current=null;
     SFX.boost();
     setPlanetSummary(null);
     setShowGameRoom(false);
@@ -3086,6 +3124,7 @@ export default function App() {
       {mode === 'PLANET_ADVENTURE_3D' && planetMetrics && (
         <PlanetAdventureHud
           metrics={planetMetrics}
+          campaignTitle={energyExpeditionRef.current?'Level 17 · Energy Expedition':undefined}
           onMoveInput={(forward, strafe) => worldRef.current?.setPlanetMoveInput(forward, strafe)}
           onJump={() => {
             HAPTICS.trigger('jump');
@@ -3384,7 +3423,7 @@ export default function App() {
       )}
       <VictoryModal
         nextJourney={getJourneyPreview(currentLevel)}
-        missionMessage={getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
+        missionMessage={requiresEnergyExpedition(currentLevel)?'Supply route complete and all five expedition cores recovered!':getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
         activeCharacter={activeCharacter}
         voiceMuted={save.muted}
         autoVoice={Boolean(save.readAloudEnabled)}
@@ -3489,6 +3528,7 @@ export default function App() {
           setShowSettings(true);
         }}
         onHome={() => {
+          energyExpeditionRef.current=null;
           cancelDrive();
           SFX.click();
           setPaused(false);
