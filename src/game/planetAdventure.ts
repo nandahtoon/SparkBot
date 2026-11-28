@@ -1,3 +1,4 @@
+import type { RescuePhase } from './spatialRescue';
 import type { ChassisInfo, PartId } from './engine';
 
 export interface PlanetCapabilities {
@@ -403,6 +404,8 @@ export function computePlanetObjectiveGuide(
 }
 
 export interface PlanetAdventureMetrics {
+  rescuePhase?: RescuePhase;
+  rescueReady?: boolean;
   coresCollected: number;
   totalCores: number;
   boltsCollected: number;
