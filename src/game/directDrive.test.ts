@@ -99,3 +99,12 @@ test('code and prediction display explicit reverse directions and renderer turns
  assert.match(prediction,/block.direction==='backward'/);
  assert.match(renderer,/simTravelYaw=ev.toPos<ev.fromPos\?Math.PI:0/);
 });
+
+test('AI Studio voice and direct drive coexist in main App',()=>{
+ const app=fs.readFileSync('src/App.tsx','utf8');
+ for(const token of ['import { DirectDriveDock }','const [drive, setDrive]','const handleStartDrive','const handleDriveAction','const handleExitDrive','onDirectDrive={','&& !drive && (','cancelDrive();','SFX.setActiveCharacter(activeCharacter)','SPEECH.setCharacter(activeCharacter)','SFX.victoryStars(starRes.stars)','pickIdleWorkshopResponse','handleToggleIdleChatter','chapterIntroVoice(chap.title,activeCharacter)'])assert.ok(app.includes(token),token);
+ assert.ok(app.includes('if(drivenCommands) showVictory(); else window.setTimeout(showVictory,650);'));
+ assert.ok(app.includes('objectiveLabel={getMissionObjectiveLabel(currentLevel)}'));
+ assert.ok(app.includes("currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!'"));
+ assert.doesNotMatch(app,/^(<{7}|>{7})/m);
+});
