@@ -607,7 +607,7 @@ export const BONUS_LEVELS: LevelDef[] = [
   },
   {
     id: 18, name: "Marsh Supply Run", ageLabel: 'Ch. 5 · Ages 8–12',
-    brief: "Deliver supplies across mud and gaps. Choose the right parts, cross safely, and reach the village station.",
+    brief: "Cross mud and gaps with the right parts, then deliver medicine to the clinic and tools to the workshop in either order.",
     objective: {kind:'delivery'},
     isBonus: true, loopUnlocked: true, ifUnlocked: true, elseUnlocked: true,
     functionUnlocked: true, waitUnlocked: false,
