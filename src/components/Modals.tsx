@@ -63,6 +63,8 @@ interface VictoryModalProps {
   learningGoal?: MissionLearningGoal | null;
   visible: boolean;
   stars: number;
+  spatialVictory?: boolean;
+  onCodingChallenge?:()=>void;
   bonusEarned: boolean;
   fullCrystals: boolean;
   withinBlockPar: boolean;
@@ -99,6 +101,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   autoVoice = false,
   visible,
   stars,
+  spatialVictory=false,
+  onCodingChallenge,
   bonusEarned,
   fullCrystals,
   withinBlockPar,
@@ -174,6 +178,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           ))}
         </div>
 
+        {spatialVictory?<div className="w-full rounded-xl border border-emerald-400/50 bg-emerald-950 p-3 text-center text-sm font-bold text-emerald-100">Adventure complete! All mission objectives achieved.</div> : <>
         {/* Bonus Star Badge & Visual Criteria (IDs kept clean for test parity) */}
         <div
           id="victoryBonusRow"
@@ -205,6 +210,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         </div>
 
+        </>}
         {/* Speed-Run Challenge Summary (shown only when Challenge Timer was enabled) */}
         {speedRun && speedRun.evaluation.enabled && (
           <div
@@ -360,6 +366,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         </button>
 
+        {onCodingChallenge&&<button type="button" onClick={onCodingChallenge} className="min-h-12 w-full rounded-xl border border-sky-400 px-3 text-sm font-bold text-sky-100">Optional Coding Challenge</button>}
         {/* Bottom Action Row */}
         <div className="flex w-full flex-wrap items-center justify-center gap-2 pt-1">
           <button
