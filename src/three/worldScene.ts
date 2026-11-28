@@ -349,6 +349,7 @@ export class UnifiedWorldController {
   private simIndex = -1;
   private simElapsed = 0;
   private simResult: SimResult | null = null;
+  private directPlayback = false;
   private simPaused = false;
   private simStepMode = false;
   private simStepFinished = false;
@@ -2086,6 +2087,10 @@ export class UnifiedWorldController {
   }
 
   public setMode(mode: WorldMode) {
+    if (mode !== 'SIMULATING' && this.directPlayback) {
+      this.directPlayback = false;
+      this.simQueue = []; this.simIndex = -1; this.simResult = null;
+    }
     this.mode = mode;
     this.clearGhostPreview();
     if (mode !== 'CODE_3D') {
@@ -2418,8 +2423,11 @@ export class UnifiedWorldController {
     }
   }
 
-  public playSimulation(result: SimResult, options?: { stepMode?: boolean }) {
-    this.resetBotToTrackStart();
+  public playSimulation(result: SimResult, options?: { stepMode?: boolean; directFrom?: number }) {
+    this.directPlayback = options?.directFrom !== undefined;
+    const from = this.directPlayback ? Math.max(0, Math.min(result.events.length, options!.directFrom!)) : 0;
+    if (!this.directPlayback || from === 0) this.resetBotToTrackStart();
+    this.simFailResetTimer = 0;
     this.simResult = result;
     this.simStepMode = Boolean(options?.stepMode);
     this.simPaused = false;
@@ -2428,12 +2436,12 @@ export class UnifiedWorldController {
       ev,
       duration: ev.action === 'SCAN' ? (this.gentleSpeed ? 0.55 : 0.36) : this.gentleSpeed ? 0.72 : 0.48
     }));
-    this.simIndex = 0;
+    this.simIndex = from;
     this.simElapsed = 0;
     this.mode = 'SIMULATING';
     this.cb.onSimPauseChange?.(false, false, this.simQueue.length <= 1);
 
-    if (this.simQueue.length === 0) {
+    if (this.simIndex >= this.simQueue.length) {
       this.finishSimulation();
       return;
     }
@@ -2503,6 +2511,7 @@ export class UnifiedWorldController {
   }
 
   public stopSimulation() {
+    this.directPlayback = false;
     this.simQueue = [];
     this.simIndex = -1;
     this.simElapsed = 0;
@@ -2581,6 +2590,16 @@ export class UnifiedWorldController {
     this.simPaused = false;
     this.simStepFinished = false;
     this.simIndex = -1;
+    if (this.directPlayback) {
+      this.directPlayback = false;
+      this.simResult = null;
+      this.simQueue = [];
+      this.simFailResetTimer = 0;
+      this.setMood(res.status === 'win' ? 'happy' : res.failCode === 'short' ? 'neutral' : 'confused', 0);
+      this.cb.onSimPauseChange?.(false, false, false);
+      this.cb.onSimComplete(res);
+      return;
+    }
     this.mode = 'CODE_3D';
     this.cb.onSimPauseChange?.(false, false, false);
     if (res.status === 'win') {
