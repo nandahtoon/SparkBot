@@ -137,6 +137,8 @@ import { BuildDock } from './components/BuildDock';
 import { PaintBoothDock } from './components/PaintBoothDock';
 import { BotProfileModal } from './components/BotProfileModal';
 import { CodeDock } from './components/CodeDock';
+import { DirectDriveDock } from './components/DirectDriveDock';
+import { supportsDirectDrive, startDirectDrive, appendDriveAction, type DriveSession, type DriveAction } from './game/directDrive';
 import { PredictBeforeRunCard } from './components/PredictBeforeRunCard';
 import { ActionRunHud, CircuitOverlay } from './components/CircuitAndActionHud';
 import {
@@ -325,6 +327,11 @@ export default function App() {
 
   const [chassis, setChassis] = useState<ChassisGrid>(() => createEmptyChassis());
   const [program, setProgram] = useState<CodeBlock[]>([]);
+  const [drive, setDrive] = useState<DriveSession|null>(null);
+  const driveRef = useRef<DriveSession|null>(null);
+  const syncDrive = useCallback((next:DriveSession|null)=>{driveRef.current=next;setDrive(next);},[]);
+  const cancelDrive = useCallback(()=>{if(driveRef.current){syncDrive(null);worldRef.current?.stopSimulation();}},[syncDrive]);
+  useEffect(()=>{if(mode!=='SIMULATING'&&driveRef.current)syncDrive(null);},[mode,syncDrive]);
   const [functionBody, setFunctionBody] = useState<CodeBlock[]>([]);
   const [programHistory, setProgramHistory] = useState<ProgramHistoryState>(() =>
     createEmptyProgramHistory()
@@ -593,6 +600,7 @@ export default function App() {
 
   const beginLevel = useCallback(
     (lvl: LevelDef, preserveChassis = false, junior = false) => {
+      cancelDrive();
       SPEECH.stop();
       setMissionTravel(null);
       setJuniorSession(junior);
@@ -691,7 +699,7 @@ export default function App() {
       SFX.unlock();
       SFX.speakWallE('greeting', BOT_CHARACTERS[activeCharacter].voicePitch, touchCounterRef.current++);
     },
-    [activeCharacter, chassis, resetTimer]
+    [activeCharacter, chassis, resetTimer, cancelDrive]
   );
 
   const livePathPreview = useMemo(
@@ -760,16 +768,17 @@ export default function App() {
   }, [program, programHistory]);
 
   useEffect(() => {
-    worldRef.current?.setLivePathPreview(livePathPreview, showPathPreview && !pendingPredictQuiz);
-  }, [livePathPreview, showPathPreview, pendingPredictQuiz]);
+    worldRef.current?.setLivePathPreview(livePathPreview, showPathPreview && !pendingPredictQuiz && !drive);
+  }, [livePathPreview, showPathPreview, pendingPredictQuiz, drive]);
 
   useEffect(() => {
     worldRef.current?.setHoveredCodeBlock(mode === 'CODE_3D' ? hoveredCodeBlockId : null);
   }, [hoveredCodeBlockId, mode]);
 
   const finalizeMissionVictory = useCallback(
-    (sim: SimResult, completedCircuit?: ReturnType<typeof traceCircuit>) => {
-      const cur = stateRef.current;
+    (sim: SimResult, completedCircuit?: ReturnType<typeof traceCircuit>, drivenCommands?: CodeBlock[]) => {
+      const current = stateRef.current;
+      const cur = drivenCommands ? {...current,program:drivenCommands,functionBody:[]} : current;
       const isDebug = Boolean(cur.currentLevel.isDebug);
       if (cur.currentLevel.objective && !isMissionComplete(cur.currentLevel, sim, completedCircuit)) return;
       if (isDebug || cur.currentLevel.objective?.kind === 'repair') {
@@ -948,13 +957,14 @@ export default function App() {
         return next;
       });
 
-      window.setTimeout(() => {
+      const showVictory=()=>{
         setMode('VICTORY');
         worldRef.current?.setMode('VICTORY');
         if (unlocks.shouldCelebrate) {
           triggerMilestoneCelebration(unlocks.newlyUnlockedFacts, unlocks.newlyUpgradedBadges);
         }
-      }, 650);
+      };
+      if(drivenCommands) showVictory(); else window.setTimeout(showVictory,650);
     },
     [levelElapsedRef, setLevelElapsedMs, triggerMilestoneCelebration]
   );
@@ -995,6 +1005,17 @@ export default function App() {
 
   const handleSimComplete = useCallback(
     (res: SimResult) => {
+      const direct=driveRef.current;
+      if(direct){
+        if(!direct.busy||direct.result!==res)return;
+        setActiveBlockId(null);setActiveCallerBlockId(null);setActiveSimResult(null);setActiveSimStepIdx(-1);
+        setSimPaused(false);setSimAwaitingStep(false);
+        if(res.status==='win'){
+          syncDrive(null);
+          finalizeMissionVictory(res,undefined,direct.commands);
+        }else syncDrive({...direct,busy:false});
+        return;
+      }
       setActiveBlockId(null);
       setActiveCallerBlockId(null);
       setActiveSimResult(null);
@@ -1081,7 +1102,7 @@ export default function App() {
       });
       setMode('CODE_3D');
     }
-  }, [finalizeMissionVictory]);
+  }, [finalizeMissionVictory,syncDrive]);
 
   const handleActionFinish = useCallback((metrics: ActionDashMetrics) => {
     setActionMetrics(metrics);
@@ -1464,6 +1485,32 @@ export default function App() {
     },
     [activeCharacter]
   );
+
+  const handleStartDrive=()=>{
+    if(mode!=='CODE_3D'||juniorSession||!supportsDirectDrive(currentLevel)||!worldRef.current||driveRef.current)return;
+    SPEECH.stop();SFX.unlock();setMoodCue(null);setPendingPredictQuiz(null);setLastFailedSim(null);
+    worldRef.current.stopSimulation();
+    worldRef.current.setMode('SIMULATING');
+    syncDrive(startDirectDrive());setMode('SIMULATING');
+  };
+  const handleDriveAction=(action:DriveAction)=>{
+    const session=driveRef.current,world=worldRef.current;
+    if(!session||!world||mode!=='SIMULATING'||paused||showMap||showProfile||showSettings)return;
+    const next=appendDriveAction(currentLevel,chassis,session,action);
+    if(!next||!next.result)return;
+    syncDrive(next);SFX.unlock();
+    world.playSimulation(next.result,{directFrom:session.result?.events.length??0});
+  };
+  const handleRestartDrive=()=>{
+    if(!driveRef.current||driveRef.current.busy||!worldRef.current)return;
+    worldRef.current.stopSimulation();worldRef.current.setMode('SIMULATING');syncDrive(startDirectDrive());
+  };
+  const handleExitDrive=(useCode=false)=>{
+    const session=driveRef.current;
+    if(!session||session.busy)return;
+    if(useCode){applyProgramChange(session.commands);setFunctionBody([]);}
+    cancelDrive();setMode('CODE_3D');
+  };
 
   const handleRunProgram = () => {
     setMoodCue(null);
@@ -2566,6 +2613,7 @@ export default function App() {
           bestTimeMs={currentLevelBestMs}
           onToggleChallengeTimer={handleToggleChallengeTimer}
           onGoHome={() => {
+            cancelDrive();
             SFX.click();
             setPaused(false);
             setWorkshopAutoSpin(false);
@@ -2583,6 +2631,7 @@ export default function App() {
             setShowProfile(true);
           }}
           onSwitchPhase={(target) => {
+            cancelDrive();
             SFX.click();
             setMoodCue(null);
             setAdaptiveHintTier(0);
@@ -2701,8 +2750,10 @@ export default function App() {
         />
       )}
 
+      {/* Direct controls share the existing campaign world, simulator and victory flow. */}
+      {mode==='SIMULATING'&&drive&&<DirectDriveDock level={currentLevel} chassis={chassis} session={drive} onAction={handleDriveAction} onReset={handleRestartDrive} onExit={()=>handleExitDrive()} onUseCode={()=>handleExitDrive(true)}/>}
       {/* Stage 2: 3D Track Visual Coding */}
-      {(mode === 'CODE_3D' || mode === 'SIMULATING') && !pendingPredictQuiz && (
+      {(mode === 'CODE_3D' || mode === 'SIMULATING') && !pendingPredictQuiz && !drive && (
         <CodeDock
           objectiveLabel={getMissionObjectiveLabel(currentLevel)}
           objectiveTarget={currentLevel.objective ? getCollectionRequirement(currentLevel) : null}
@@ -2762,6 +2813,7 @@ export default function App() {
             setFailingBlockId(null);
           }}
           onRunProgram={handleRunProgram}
+          onDirectDrive={mode==='CODE_3D'&&!juniorSession&&supportsDirectDrive(currentLevel)?handleStartDrive:undefined}
           onStepProgram={handleStepProgram}
           onToggleSimPause={handleToggleSimPause}
           onNextSimStep={handleNextSimStep}
@@ -3227,6 +3279,7 @@ export default function App() {
           setShowSettings(true);
         }}
         onHome={() => {
+          cancelDrive();
           SFX.click();
           setPaused(false);
           setWorkshopAutoSpin(false);
