@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {startSupply,interactSupply,supplyActions,supplyGuide,SUPPLY_DEPOT,SUPPLY_VILLAGES,type Cargo} from './spatialSupply';
+import {getLevelById} from './levels';
+import {createEmptyChassis,simulateProgram,findShortestTrackPlan,computeChassisInfo} from './simulator';
+import type {CodeBlock} from './types';
+import {createInitialPlanetMetrics,derivePlanetCapabilities,getPlanetGroundY} from './planetAdventure';
+import {requiresSupplyExpedition,beginEnergyExpedition,canFinishEnergyExpedition} from './energyExpedition';
+const depot={...SUPPLY_DEPOT,y:0};
+const village=(c:Cargo)=>({...SUPPLY_VILLAGES[c],y:0});
+test('cargo must be loaded at depot, only one at a time, correct destination required',()=>{
+ const fresh=startSupply();
+ assert.deepEqual(supplyActions(fresh,depot),['medicine','tools']);
+ assert.equal(interactSupply(fresh,village('medicine'),'medicine'),fresh);
+ const loaded=interactSupply(fresh,depot,'medicine');
+ assert.equal(loaded.cargo,'medicine');
+ assert.equal(interactSupply(loaded,depot,'tools'),loaded);
+ assert.equal(interactSupply(loaded,village('tools'),'deliver'),loaded);
+ assert.equal(interactSupply(loaded,{...village('medicine'),y:3},'deliver'),loaded);
+ assert.deepEqual(interactSupply(loaded,depot,'unload'),fresh);
+});
+test('both delivery orders valid; no duplicate rewards, compass points at matching village',()=>{
+ for(const order of [['medicine','tools'],['tools','medicine']] as const){
+  let s=startSupply();
+  for(const c of order){
+   s=interactSupply(s,depot,c);
+   assert.equal(supplyGuide(s,depot).label,SUPPLY_VILLAGES[c].label);
+   s=interactSupply(s,village(c),'deliver');
+   assert.equal(s.cargo,null);assert.ok(s.delivered.includes(c));
+   assert.equal(interactSupply(s,village(c),'deliver'),s);
+  }
+  assert.equal(s.delivered.length,2);assert.deepEqual(supplyActions(s,depot),[]);
+ }
+ for(const p of [depot,village('medicine'),village('tools')])assert.equal(getPlanetGroundY(p.x,p.z),0);
+});
+test('Level 18 requires verified route and both different deliveries, not rescue or energy completion',()=>{
+ const l=getLevelById(18)!;
+ assert.deepEqual(Array.from({length:24},(_,i)=>i+1).filter(i=>requiresSupplyExpedition(getLevelById(i)!)),[18]);
+ const plan=findShortestTrackPlan(l)!;assert.ok(plan);
+ const c=createEmptyChassis();c[2][1]=plan.profile.treads?'treads':'wheels';c[1][2]='laser';
+ if(plan.profile.thrusters)c[1][0]='thrusters';if(plan.profile.booster)c[0][1]='booster';
+ const route=simulateProgram(l,c,plan.sequence.map((type,i)=>({id:'s'+i,type:type as CodeBlock['type']})));
+ assert.equal(route.status,'win');assert.equal(beginEnergyExpedition(l,simulateProgram(l,c,[])),null);
+ const session=beginEnergyExpedition(l,route)!;
+ const m={...createInitialPlanetMetrics(derivePlanetCapabilities(computeChassisInfo(c))),status:'won' as const,gateUnlocked:true,coresCollected:5};
+ assert.equal(canFinishEnergyExpedition(l,session,m),false);
+ assert.equal(canFinishEnergyExpedition(l,session,{...m,supply:{cargo:null,delivered:['medicine','medicine']}}),false);
+ assert.equal(canFinishEnergyExpedition(l,session,{...m,supply:{cargo:null,delivered:['medicine']}}),false);
+ assert.equal(canFinishEnergyExpedition(l,session,{...m,supply:{cargo:null,delivered:['medicine','tools']}}),true);
+ assert.equal(canFinishEnergyExpedition(l,session,{...m,status:'exited',supply:{cargo:null,delivered:['medicine','tools']}}),false);
+});
+test('world uses real player position and completion requires both deliveries',()=>{
+ const w=fs.readFileSync('src/three/worldScene.ts','utf8'),a=fs.readFileSync('src/App.tsx','utf8'),h=fs.readFileSync('src/components/PlanetAdventureHud.tsx','utf8');
+ assert.match(w,/interactSupply\(m.supply,\{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ\},action\)/);
+ assert.match(w,/if\(next.delivered.length===2\)\{m.status='won'/);
+ assert.match(a,/requiresSupplyExpedition\(cur.currentLevel\)/);
+ assert.match(h,/onSupplyInteract\?\.\(action\)/);
+});
