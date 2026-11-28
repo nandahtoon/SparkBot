@@ -52,6 +52,7 @@ export function isMissionComplete(level: LevelDef, sim: SimResult, circuit?: Cir
   return !requiresMissionCircuit(level) || Boolean(circuit?.solved && circuit.totalCores > 0 && circuit.litCount === circuit.totalCores);
 }
 export function getMissionObjectiveLabel(level: LevelDef): string {
+  if(level.id===13&&level.isBonus&&!level.isDaily&&!level.isSandbox&&!level.isClassCode&&!level.isDebug&&!level.isPrototype&&level.objective?.kind==='delivery') return 'Deliver supplies, then repair the relay and bring the lost robot home.';
   if(level.id===17&&level.isBonus&&!level.isDaily&&!level.isSandbox&&!level.isClassCode&&!level.isDebug&&!level.isPrototype&&level.objective?.kind==='collect') return 'Collect five supply cells. Then explore the crater and recover five cores.';
   switch (getMissionObjective(level).kind) {
     case 'delivery': return 'Deliver the robot to the station.';
