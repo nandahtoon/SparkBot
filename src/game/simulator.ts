@@ -159,6 +159,13 @@ export function flattenBlocks(
   return out;
 }
 
+export const DIRECT_DRIVE_IDS=[13,14,17,18,21,22,23] as const;
+export function supportsDirectDrive(level:LevelDef){
+ return level.isBonus===true && DIRECT_DRIVE_IDS.some(id=>id===level.id) &&
+  !level.isDaily&&!level.isSandbox&&!level.isClassCode&&!level.isDebug&&!level.isPrototype &&
+  (level.objective?.kind==='delivery'||level.objective?.kind==='collect'||level.objective?.kind==='survey');
+}
+
 export function simulateProgram(
   level: LevelDef,
   chassis: ChassisGrid,
@@ -258,9 +265,16 @@ export function simulateProgram(
   function executeAction(
     action: 'MOVE' | 'JUMP' | 'BOOST' | 'WAIT',
     blockId: string,
-    callerBlockId: string | null
+    callerBlockId: string | null,
+    direction?: CodeBlock['direction']
   ) {
     const newCrystals: number[] = [];
+    const backward=direction==='backward';
+    if(backward&&(!supportsDirectDrive(level)||(action!=='MOVE'&&action!=='JUMP')||pos<(action==='JUMP'?2:1))){
+      events.push({fromPos:pos,toPos:pos,action,tick,blockId,callerBlockId,hazardSnapshots:snapHazards(tick),status:'fail',newCrystals:[]});
+      terminated=makeResult('fail','No safe reverse route from here. Choose another move.','objective_unmet',null);
+      return;
+    }
 
     if (action === 'WAIT') {
       usedWait = true;
@@ -300,7 +314,7 @@ export function simulateProgram(
         return;
       }
       const nextTick = tick + 1;
-      const nextPos = Math.min(pos + 1, gateIndex);
+      const nextPos = backward ? pos-1 : Math.min(pos + 1, gateIndex);
       const tile = track[nextPos];
       if (tile.type === 'gap') {
         tick = nextTick;
@@ -396,7 +410,7 @@ export function simulateProgram(
       }
       const nextTick = tick + 1;
       const fromJ = pos;
-      const landJ = Math.min(pos + 2, gateIndex);
+      const landJ = backward ? pos-2 : Math.min(pos + 2, gateIndex);
       const landTileJ = track[landJ];
       if (landTileJ.type === 'gap') {
         tick = nextTick;
@@ -642,7 +656,7 @@ export function simulateProgram(
         runList(functionBody, blk.id, callDepth + 1);
       } else {
         execCount++;
-        executeAction(blk.type, blk.id, callerBlockId);
+        executeAction(blk.type, blk.id, callerBlockId, blk.direction);
       }
     }
   }
@@ -738,9 +752,9 @@ export function buildStepInspection(
   } else if (tilePosition === gateIndex) {
     statusLabel = `${fnPrefix}${ev.action} → Reached Laser Gate (Tile ${tilePosition})!`;
   } else if (ev.action === 'MOVE') {
-    statusLabel = `${fnPrefix}MOVE → Rolled to Tile ${tilePosition}`;
+    statusLabel = `${fnPrefix}${ev.toPos<ev.fromPos?'BACK':'MOVE'} → Rolled to Tile ${tilePosition}`;
   } else if (ev.action === 'JUMP') {
-    statusLabel = `${fnPrefix}JUMP → Leaped to Tile ${tilePosition}`;
+    statusLabel = `${fnPrefix}${ev.toPos<ev.fromPos?'BACK JUMP':'JUMP'} → Leaped to Tile ${tilePosition}`;
   } else {
     statusLabel = `${fnPrefix}BOOST → Surged to Tile ${tilePosition}`;
   }

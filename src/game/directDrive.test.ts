@@ -59,3 +59,43 @@ test('App embeds the direct dock, animates suffix and uses actual commands for v
  assert.match(renderer,/this.simIndex = from/);
  assert.match(renderer,/if \(this.directPlayback\) \{\s*this.directPlayback = false/);
 });
+
+test('recover skipped research sample by reversing; revisits do not duplicate crystals',()=>{
+ const result=play(21,['JUMP','BACK','MOVE','JUMP','BACK_JUMP','JUMP','MOVE','JUMP','MOVE','MOVE']);
+ assert.equal(result.result!.status,'win');
+ assert.equal(result.result!.collectedCrystals,5);
+ assert.equal(result.commands[1].direction,'backward');
+ assert.equal(result.commands[4].direction,'backward');
+ assert.deepEqual(result.result!.events.filter(e=>e.toPos<e.fromPos).map(e=>[e.fromPos,e.toPos]),[[2,1],[4,2]]);
+ const l=getLevelById(21)!;
+ assert.deepEqual(simulateProgram(l,l.starterChassis!,result.commands),result.result);
+ assert.ok(isMissionComplete(l,result.result!));
+});
+test('reverse actions obey terrain, start boundary, and campaign policy',()=>{
+ const l=getLevelById(21)!,c=l.starterChassis!;
+ assert.equal(appendDriveAction(l,c,startDirectDrive(),'BACK'),null);
+ assert.equal(appendDriveAction(l,c,startDirectDrive(),'BACK_JUMP'),null);
+ const moved=play(21,['MOVE']);
+ assert.ok(availableDriveActions(l,c,1).includes('BACK'));
+ assert.ok(!availableDriveActions(l,c,1).includes('BACK_JUMP'));
+ assert.equal(play(21,['MOVE','BACK']).result!.finalPos,0);
+ const gap=play(21,['MOVE','MOVE','JUMP','BACK']);
+ assert.equal(gap.result!.failCode,'gap');
+ assert.equal(appendDriveAction(l,c,gap,'BACK_JUMP'),null);
+ const unsupported=getLevelById(24)!;
+ const blocked=simulateProgram(unsupported,unsupported.starterChassis!,[{id:'r',type:'MOVE',direction:'backward'}]);
+ assert.equal(blocked.status,'fail');assert.equal(blocked.finalPos,0);
+ assert.equal(moved.result!.finalPos,1);
+});
+test('reverse movement consumes ticks and retains dynamic hazard validation',()=>{
+ const s=play(23,['MOVE','BACK','MOVE','WAIT','MOVE']);
+ assert.equal(s.result!.finalTick,5);
+ assert.equal(s.result!.finalPos,2);
+ assert.equal(s.result!.failCode,'short');
+});
+test('code and prediction display explicit reverse directions and renderer turns toward travel',()=>{
+ const dock=fs.readFileSync('src/components/CodeDock.tsx','utf8'),prediction=fs.readFileSync('src/components/PredictBeforeRunCard.tsx','utf8'),renderer=fs.readFileSync('src/three/worldScene.ts','utf8');
+ assert.match(dock,/blk.direction==='backward'/);
+ assert.match(prediction,/block.direction==='backward'/);
+ assert.match(renderer,/simTravelYaw=ev.toPos<ev.fromPos\?Math.PI:0/);
+});

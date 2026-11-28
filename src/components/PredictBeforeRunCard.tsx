@@ -76,7 +76,7 @@ export const PredictBeforeRunCard:React.FC<PredictBeforeRunCardProps>=({question
    </div>
    {visualTrack&&<div className="rounded-xl bg-slate-950/65 p-2" data-testid="prediction-visual-track">
     <div className="flex flex-wrap items-center gap-1 pb-1" aria-label="Your program">
-     {program.slice(0,10).map((block,i)=><span key={block.id+'-'+i} className="rounded-md border border-sky-800 bg-sky-950 px-2 py-1 text-base font-black text-sky-100" aria-label={block.type}>{blockSymbols[block.type]??'•'}{block.type==='LOOP'&&<small>×{block.count}</small>}</span>)}
+     {program.slice(0,10).map((block,i)=><span key={block.id+'-'+i} className="rounded-md border border-sky-800 bg-sky-950 px-2 py-1 text-base font-black text-sky-100" aria-label={block.direction==='backward'?'Back '+block.type:block.type}>{block.direction==='backward'?(block.type==='JUMP'?'↙':'↓'):(blockSymbols[block.type]??'•')}{block.type==='LOOP'&&<small>×{block.count}</small>}</span>)}
      {program.length>10&&<span>…</span>}
     </div>
     <div className="grid gap-1" style={{gridTemplateColumns:`repeat(${Math.min(track.length,12)},minmax(0,1fr))`}}>

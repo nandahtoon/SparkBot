@@ -268,6 +268,7 @@ export type BlockType = 'MOVE' | 'JUMP' | 'BOOST' | 'WAIT' | 'LOOP' | 'IF' | 'CA
 export interface CodeBlock {
   id: string;
   type: BlockType;
+  direction?: 'backward'; // Explicit reverse MOVE/JUMP in eligible campaign missions.
   count?: number;
   condition?: SensorCondition;
   children?: CodeBlock[];

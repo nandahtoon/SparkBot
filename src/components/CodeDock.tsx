@@ -160,6 +160,7 @@ interface DragCmdPayload {
   kind: 'new' | 'existing';
   type: CodeBlock['type'];
   condition?: SensorCondition;
+  direction?: CodeBlock['direction'];
   blockId?: string;
   sourceTray?: 'main' | 'func';
   x: number;
@@ -627,6 +628,7 @@ export const CodeDock: React.FC<CodeDockProps> = ({
       kind: 'existing',
       type: blk.type,
       condition: blk.condition,
+      direction: blk.direction,
       blockId: blk.id,
       sourceTray,
       x: e.clientX,
@@ -1150,7 +1152,7 @@ export const CodeDock: React.FC<CodeDockProps> = ({
             #{stepInspection.stepNumber}
           </span>
         )}
-        <BlockIcon type={blk.type} className="h-5.5 w-5.5 sm:h-6 sm:w-6" />
+        {blk.direction==='backward' ? <span title={blk.type==='JUMP'?'Back jump':'Move backward'} aria-label={blk.type==='JUMP'?'Back jump':'Move backward'} className="text-lg font-black text-sky-200">{blk.type==='JUMP'?'↙':'↓'}</span> : <BlockIcon type={blk.type} className="h-5.5 w-5.5 sm:h-6 sm:w-6" />}
         {blk.type === 'CALL_FUNC' && (
           <span className="text-[9px] font-black uppercase tracking-tight text-fuchsia-200">MY</span>
         )}
@@ -1191,7 +1193,7 @@ export const CodeDock: React.FC<CodeDockProps> = ({
               : 'border-sky-300 shadow-2xl'
           }`}
         >
-          <BlockIcon type={drag.type} condition={drag.condition} className="h-7 w-7" />
+          {drag.direction==='backward' ? <span className="text-2xl font-black text-sky-200">{drag.type==='JUMP'?'↙':'↓'}</span> : <BlockIcon type={drag.type} condition={drag.condition} className="h-7 w-7" /> }
         </div>
       )}
 
