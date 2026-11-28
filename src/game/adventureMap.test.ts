@@ -30,3 +30,18 @@ test('travel overlay is dismissible and does not own progression writes',()=>{
  assert.match(app,/beginLevel\(target\);\s*if\(travel\)/);
  assert.match(app,/target&&canEnterCampaign\(target,save\)/);
 });
+
+test('journey uses canonical snapshot, selectable real mission previews and explicit eligibility gate',()=>{
+ const ui=fs.readFileSync('src/components/AdventureMap.tsx','utf8');
+ const app=fs.readFileSync('src/App.tsx','utf8');
+ const modal=fs.readFileSync('src/components/Modals.tsx','utf8');
+ assert.match(ui,/buildMainGameSnapshot\(save\)/);
+ assert.match(ui,/connected-chapter-journey/);
+ assert.match(ui,/level.track.map/);
+ assert.match(ui,/getMissionObjectiveLabel\(level\)/);
+ assert.match(ui,/disabled=\{!mission.unlocked\}/);
+ assert.match(ui,/if\(mission.unlocked\)onSelectLevel\(mission.id\)/);
+ assert.match(app,/currentLevelId=\{mode==='TITLE'\?getRecommendedCampaignLevel\(save\).id:currentLevel.id\}/);
+ assert.ok(modal.indexOf('<AdventureMap save=')<modal.indexOf('data-testid="adventure-first-practice"'));
+ assert.doesNotMatch(ui,/setSave|localStorage/);
+});
