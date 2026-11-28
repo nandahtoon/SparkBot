@@ -165,7 +165,7 @@ import {
 } from './game/missionTutorial';
 import type { GameRoomRoundSummary } from './components/GameRoomModal';
 import { PlanetAdventureHud } from './components/PlanetAdventureHud';
-import {requiresEnergyExpedition,requiresRescueExpedition,requiresSpatialExpedition,beginEnergyExpedition,canFinishEnergyExpedition,type EnergyExpeditionSession} from './game/energyExpedition';
+import {requiresEnergyExpedition,requiresRescueExpedition,requiresSupplyExpedition,requiresSpatialExpedition,beginEnergyExpedition,canFinishEnergyExpedition,type EnergyExpeditionSession} from './game/energyExpedition';
 import { AdaptiveHintBanner } from './components/AdaptiveHintBanner';
 import type { ArcadeGameId } from './game/arcadeGames';
 import {
@@ -914,7 +914,7 @@ export default function App() {
           planetCompletionConsumedRef.current=false;
           setPlanetSummary(null);setShowGameRoom(false);setMoodCue(null);planetKeysRef.current.clear();SPEECH.stop();
           world.updateChassis(cur.chassis,null);
-          world.startPlanetAdventure(cur.save.gentleSpeed,requiresRescueExpedition(cur.currentLevel));
+          world.startPlanetAdventure(cur.save.gentleSpeed,requiresRescueExpedition(cur.currentLevel),requiresSupplyExpedition(cur.currentLevel));
           setMode('PLANET_ADVENTURE_3D');
           return; // No campaign reward until all five expedition cores and exit are verified.
         }
@@ -3132,7 +3132,8 @@ export default function App() {
       {mode === 'PLANET_ADVENTURE_3D' && planetMetrics && (
         <PlanetAdventureHud
           metrics={planetMetrics}
-          campaignTitle={energyExpeditionRef.current?(requiresRescueExpedition(currentLevel)?'Level 13 · Robot Rescue':'Level 17 · Energy Expedition'):undefined}
+          campaignTitle={energyExpeditionRef.current?(requiresRescueExpedition(currentLevel)?'Level 13 · Robot Rescue':requiresSupplyExpedition(currentLevel)?'Level 18 · Village Supply Run':'Level 17 · Energy Expedition'):undefined}
+          onSupplyInteract={action=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetSupply(action);}}
           onRescueInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetRescue();}}
           onMoveInput={(forward, strafe) => worldRef.current?.setPlanetMoveInput(forward, strafe)}
           onJump={() => {
@@ -3432,7 +3433,7 @@ export default function App() {
       )}
       <VictoryModal
         nextJourney={getJourneyPreview(currentLevel)}
-        missionMessage={requiresRescueExpedition(currentLevel)?'Relay repaired and lost robot safely returned home!':requiresEnergyExpedition(currentLevel)?'Supply route complete and all five expedition cores recovered!':getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
+        missionMessage={requiresSupplyExpedition(currentLevel)?'Medicine and tools delivered to both villages!':requiresRescueExpedition(currentLevel)?'Relay repaired and lost robot safely returned home!':requiresEnergyExpedition(currentLevel)?'Supply route complete and all five expedition cores recovered!':getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
         activeCharacter={activeCharacter}
         voiceMuted={save.muted}
         autoVoice={Boolean(save.readAloudEnabled)}
