@@ -165,7 +165,7 @@ import {
 } from './game/missionTutorial';
 import type { GameRoomRoundSummary } from './components/GameRoomModal';
 import { PlanetAdventureHud } from './components/PlanetAdventureHud';
-import {requiresEnergyExpedition,requiresRescueExpedition,requiresSupplyExpedition,requiresSpatialExpedition,beginEnergyExpedition,canFinishEnergyExpedition,type EnergyExpeditionSession} from './game/energyExpedition';
+import {requiresEnergyExpedition,requiresRescueExpedition,requiresSupplyExpedition,requiresSpatialExpedition,beginEnergyExpedition,canFinishEnergyExpedition,createSpatialEntry,spatialStarterChassis,awardSpatialClear,type EnergyExpeditionSession} from './game/energyExpedition';
 import { AdaptiveHintBanner } from './components/AdaptiveHintBanner';
 import type { ArcadeGameId } from './game/arcadeGames';
 import {
@@ -379,6 +379,7 @@ export default function App() {
   });
   const [actionMetrics, setActionMetrics] = useState<ActionDashMetrics | null>(null);
   const [planetMetrics, setPlanetMetrics] = useState<PlanetAdventureMetrics | null>(null);
+  const [spatialVictory,setSpatialVictory]=useState(false);
   const [planetSummary, setPlanetSummary] = useState<GameRoomRoundSummary | null>(null);
   const planetKeysRef = useRef<Set<string>>(new Set());
   const energyExpeditionRef=useRef<EnergyExpeditionSession|null>(null);
@@ -709,16 +710,19 @@ export default function App() {
   }, [mode, paused]);
 
   const beginLevel = useCallback(
-    (lvl: LevelDef, preserveChassis = false, junior = false) => {
+    (lvl: LevelDef, preserveChassis = false, junior = false, codingChallenge = false) => {
       cancelDrive();
       energyExpeditionRef.current=null;
+      planetCompletionConsumedRef.current=false;
+      setSpatialVictory(false);
       planetKeysRef.current.clear();
       SPEECH.stop();
       setMissionTravel(null);
       setJuniorSession(junior);
       const hasStarterChassis = Boolean(lvl.starterChassis);
       const startInCode = Boolean((lvl.isDebug || lvl.isPrototype || lvl.objective) && hasStarterChassis);
-      const nextChassis = hasStarterChassis
+      const spatialEntry=!codingChallenge&&!junior&&worldRef.current?createSpatialEntry(lvl):null;
+      const nextChassis = spatialEntry?spatialStarterChassis(lvl):hasStarterChassis
         ? lvl.starterChassis!.map((row) => [...row])
         : preserveChassis
           ? chassis
@@ -788,7 +792,7 @@ export default function App() {
       setLastVictorySpeedRun(null);
       setPlanetMetrics(null);
       setPlanetSummary(null);
-      const initialMode: WorldMode = startInCode ? 'CODE_3D' : 'BUILD_3D';
+      const initialMode: WorldMode = spatialEntry?'PLANET_ADVENTURE_3D':startInCode ? 'CODE_3D' : 'BUILD_3D';
       setMode(initialMode);
       setTutorialDismissed(false);
       setTutorialAckSteps(new Set());
@@ -807,7 +811,10 @@ export default function App() {
       worldRef.current?.setWorkshopAutoSpin(false);
       worldRef.current?.resetWorkshopView();
       worldRef.current?.updateChassis(nextChassis, null);
-      worldRef.current?.setMode(initialMode);
+      if(spatialEntry&&worldRef.current){
+        energyExpeditionRef.current=spatialEntry;
+        worldRef.current.startPlanetAdventure(save.gentleSpeed,requiresRescueExpedition(lvl),requiresSupplyExpedition(lvl));
+      }else worldRef.current?.setMode(initialMode);
       SFX.unlock();
       lastInteractionAtRef.current = Date.now();
       idlePhaseSentRef.current = 'none';
@@ -821,7 +828,7 @@ export default function App() {
         SFX.speakWallE('greeting', def.voicePitch, touchCounterRef.current++);
       }
     },
-    [activeCharacter, chassis, resetTimer, triggerRobotSpeech, cancelDrive]
+    [activeCharacter, chassis, resetTimer, triggerRobotSpeech, cancelDrive, save.gentleSpeed]
   );
 
   const livePathPreview = useMemo(
@@ -1280,7 +1287,14 @@ export default function App() {
       }else if(canFinishEnergyExpedition(stateRef.current.currentLevel,campaign,metrics)){
         planetCompletionConsumedRef.current=true;
         energyExpeditionRef.current=null;
-        finalizeMissionVictory(campaign.route,undefined,campaign.drivenCommands,{session:campaign,metrics});
+        if(campaign.route!==null){
+          finalizeMissionVictory(campaign.route,undefined,campaign.drivenCommands,{session:campaign,metrics});
+        }else{
+          const level=stateRef.current.currentLevel;
+          setSave(prev=>{const next=awardSpatialClear(prev,level,campaign,metrics);if(next!==prev)saveActiveRosterProfile(next);return next;});
+          setSpatialVictory(true);setLastVictorySpeedRun(null);setMode('VICTORY');worldRef.current?.setMode('VICTORY');
+          SFX.victoryStars(3);HAPTICS.trigger('victory');
+        }
       }
       return; // Never grant arcade rewards for the campaign phase.
     }
@@ -2890,7 +2904,7 @@ export default function App() {
             if (mode === 'ACTION_RUN_3D') {
               handlePlayGateDash();
             } else if (mode === 'PLANET_ADVENTURE_3D') {
-              handlePlayPlanetAdventure();
+              if(energyExpeditionRef.current)beginLevel(currentLevel,false,juniorSession);else handlePlayPlanetAdventure();
             } else {
               beginLevel(currentLevel, false, juniorSession);
             }
@@ -3132,6 +3146,7 @@ export default function App() {
       {mode === 'PLANET_ADVENTURE_3D' && planetMetrics && (
         <PlanetAdventureHud
           metrics={planetMetrics}
+          directEntry={energyExpeditionRef.current?.route===null}
           campaignTitle={energyExpeditionRef.current?(requiresRescueExpedition(currentLevel)?'Level 13 · Robot Rescue':requiresSupplyExpedition(currentLevel)?'Level 18 · Village Supply Run':'Level 17 · Energy Expedition'):undefined}
           onSupplyInteract={action=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetSupply(action);}}
           onRescueInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetRescue();}}
@@ -3433,14 +3448,16 @@ export default function App() {
       )}
       <VictoryModal
         nextJourney={getJourneyPreview(currentLevel)}
-        missionMessage={requiresSupplyExpedition(currentLevel)?'Medicine and tools delivered to both villages!':requiresRescueExpedition(currentLevel)?'Relay repaired and lost robot safely returned home!':requiresEnergyExpedition(currentLevel)?'Supply route complete and all five expedition cores recovered!':getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
+        missionMessage={requiresSupplyExpedition(currentLevel)?'Medicine and tools delivered to both villages!':requiresRescueExpedition(currentLevel)?'Relay repaired and lost robot safely returned home!':requiresEnergyExpedition(currentLevel)?'All five expedition cores recovered!':getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
         activeCharacter={activeCharacter}
         voiceMuted={save.muted}
         autoVoice={Boolean(save.readAloudEnabled)}
         learningGoal={getMissionLearningGoal(currentLevel)}
         visible={mode === 'VICTORY' && !currentLevel.isPrototype && !showGameRoom && !showShop && !showQuests}
-        stars={victoryStars}
-        bonusEarned={victoryBonusInfo.earned}
+        stars={spatialVictory?3:victoryStars}
+        spatialVictory={spatialVictory}
+        onCodingChallenge={spatialVictory?()=>beginLevel(currentLevel,false,false,true):undefined}
+        bonusEarned={!spatialVictory&&victoryBonusInfo.earned}
         fullCrystals={victoryBonusInfo.fullCrystals}
         withinBlockPar={victoryBonusInfo.withinBlockPar}
         withinBudgetPar={victoryBonusInfo.withinBudgetPar}
