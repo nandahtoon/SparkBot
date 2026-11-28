@@ -2099,6 +2099,7 @@ export class UnifiedWorldController {
       this.codeFeedbackTier = null;
     }
     if (mode !== 'PLANET_ADVENTURE_3D') {
+      this.planetMoveForward=0;this.planetMoveStrafe=0;
       if (this.planetWorld) {
         this.planetWorld.planetGroup.visible = false;
       }
