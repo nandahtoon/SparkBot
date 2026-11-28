@@ -125,6 +125,8 @@ export function normalizeSaveProfileData(parsed: Partial<SaveProfile> | null | u
       : [],
     adaptiveHintsEnabled:
       parsed.adaptiveHintsEnabled === undefined ? true : Boolean(parsed.adaptiveHintsEnabled),
+    predictQuizEnabled: parsed.predictQuizUserSet ? Boolean(parsed.predictQuizEnabled) : false,
+    predictQuizUserSet: Boolean(parsed.predictQuizUserSet),
     learningTelemetry: normalizeLearningTelemetry(parsed.learningTelemetry),
     loadout: normalizePlayerLoadout(parsed.loadout),
     debugCompleted:

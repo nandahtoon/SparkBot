@@ -490,7 +490,7 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Level Map"
+      aria-label="Campaign Journey"
       className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/82 p-3 sm:p-4"
     >
       <div className="anim-pop touch-pan-y flex max-h-[92dvh] w-full max-w-2xl flex-col gap-3.5 overflow-y-auto rounded-3xl border-2 border-slate-600 bg-slate-900 p-4 shadow-2xl sm:gap-4 sm:p-5">
@@ -698,7 +698,12 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
                 className="flex flex-col gap-2.5 rounded-2xl border border-slate-800 bg-slate-950/75 p-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="min-w-0 flex-1 text-sm font-black leading-snug text-white">{chapter.title}</h3>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-sm font-black leading-snug text-white">{chapter.title}</h3>
+                    <p className="text-[11px] font-bold text-slate-300">
+                      {chapter.id <= 2 ? 'Story Core · Sequential' : chapter.id === 3 ? 'Mission 8 Core · 9–12 Open Play' : 'Open Play · All Unlocked'}
+                    </p>
+                  </div>
                   <div className="flex shrink-0 items-center">
                     {speech.supported && (
                       <button

@@ -1746,7 +1746,7 @@ export default function App() {
       ? `daily_${currentLevel.dailyDateKey || getDailyDateKey()}`
       : `lvl_${currentLevel.id}`;
     const shouldAsk = shouldPromptPredictQuiz({
-      enabled: !currentLevel.isPrototype && save.predictQuizEnabled !== false,
+      enabled: !currentLevel.isPrototype && Boolean(save.predictQuizEnabled),
       level: currentLevel,
       alreadyPromptedLevelKey: predictPromptedLevelKey,
       levelKey
@@ -1970,8 +1970,8 @@ export default function App() {
     SFX.uiTick();
     setPendingPredictQuiz(null);
     setSave((prev) => {
-      const nextEnabled = prev.predictQuizEnabled === false;
-      const next: SaveProfile = { ...prev, predictQuizEnabled: nextEnabled };
+      const nextEnabled = !Boolean(prev.predictQuizEnabled);
+      const next: SaveProfile = { ...prev, predictQuizEnabled: nextEnabled, predictQuizUserSet: true };
       saveActiveRosterProfile(next);
       return next;
     });
@@ -3037,7 +3037,7 @@ export default function App() {
           canRedo={programHistory.future.length > 0}
           showPathPreview={showPathPreview}
           pathPreview={livePathPreview}
-          predictQuizEnabled={save.predictQuizEnabled !== false}
+          predictQuizEnabled={Boolean(save.predictQuizEnabled)}
           onUndo={handleUndoProgram}
           onRedo={handleRedoProgram}
           onTogglePathPreview={() => {
@@ -3335,7 +3335,7 @@ export default function App() {
             save={save}
             adaptiveHintsEnabled={save.adaptiveHintsEnabled !== false}
             challengeTimerEnabled={challengeTimerEnabled}
-            predictQuizEnabled={save.predictQuizEnabled !== false}
+            predictQuizEnabled={Boolean(save.predictQuizEnabled)}
             onToggleAdaptiveHints={handleToggleAdaptiveHints}
             onToggleChallengeTimer={handleToggleChallengeTimer}
             onTogglePredictQuiz={handleTogglePredictQuiz}

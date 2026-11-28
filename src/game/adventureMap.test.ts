@@ -43,5 +43,42 @@ test('journey uses canonical snapshot, selectable real mission previews and expl
  assert.match(ui,/if\(mission.unlocked\)onSelectLevel\(mission.id\)/);
  assert.match(app,/currentLevelId=\{mode==='TITLE'\?getRecommendedCampaignLevel\(save\).id:currentLevel.id\}/);
  assert.ok(modal.indexOf('<AdventureMap save=')<modal.indexOf('data-testid="adventure-first-practice"'));
+ assert.match(modal,/aria-label="Campaign Journey"/);
  assert.doesNotMatch(ui,/setSave|localStorage/);
+});
+
+test('journey metadata surfaces Story Core vs Open Chapters, 3D/hazard/survey cues and existing rewards',async()=>{
+ const {getChapterJourneyMeta,getMissionPreviewMeta,getJourneyPreview}=await import('./journey');
+ const {STORY_CHAPTERS}=await import('./educationStrategy');
+ const richSave={...save,unlockedFactIds:['wheels_friction'],totalBolts:120};
+ const ch1=getChapterJourneyMeta(1,STORY_CHAPTERS[0].levelIds,richSave);
+ const ch3=getChapterJourneyMeta(3,STORY_CHAPTERS[2].levelIds,richSave);
+ const ch5=getChapterJourneyMeta(5,STORY_CHAPTERS[4].levelIds,richSave);
+ assert.equal(ch1.progressionKind,'core');
+ assert.equal(ch1.factCardsEarned,1);
+ assert.ok(ch1.factCardsTotal>=1);
+ assert.equal(ch3.progressionKind,'mixed');
+ assert.equal(ch5.progressionKind,'open');
+ assert.equal(ch5.spatialCount,2);
+
+ const lv13Meta=getMissionPreviewMeta(getLevelById(13)!,richSave);
+ assert.equal(lv13Meta.spatialKind,'rescue');
+ assert.equal(lv13Meta.directDrive,true);
+ assert.equal(lv13Meta.firstClearBolts,50);
+ assert.equal(lv13Meta.progressionKind,'open');
+
+ const lv16Meta=getMissionPreviewMeta(getLevelById(16)!,richSave);
+ assert.equal(lv16Meta.spatialKind,null);
+ assert.equal(lv16Meta.hazards.filter(h=>h.kind==='laser_gate').length,2);
+ assert.equal(lv16Meta.hazards.filter(h=>h.kind==='patrol_drone').length,2);
+ assert.equal(lv16Meta.factCard?.id,'boss_systems_engineering');
+
+ const lv22Meta=getMissionPreviewMeta(getLevelById(22)!,richSave);
+ assert.deepEqual(lv22Meta.surveyStations,[1,4,7]);
+ assert.equal(lv22Meta.directDrive,true);
+
+ const next13=getJourneyPreview(getLevelById(12)!)!;
+ assert.equal(next13.spatialKind,'rescue');
+ assert.equal(next13.directDrive,true);
+ assert.ok(next13.objectiveLabel.length>0);
 });

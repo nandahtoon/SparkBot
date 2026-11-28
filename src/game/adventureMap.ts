@@ -3,7 +3,7 @@ import { STORY_CHAPTERS } from './educationStrategy';
 import { getCampaignStars } from './missionCurriculum';
 import type { LevelDef,SaveProfile } from './types';
 import { getBiomeForLevel } from './biomes';
-export type AdventureSave=Pick<SaveProfile,'stars'|'bonusStars'|'unlockedLevel'>;
+export type AdventureSave=Pick<SaveProfile,'stars'|'bonusStars'|'unlockedLevel'> & Partial<Pick<SaveProfile,'unlockedFactIds'|'totalBolts'>>;
 export function canEnterCampaign(level:LevelDef,save:AdventureSave):boolean{
  return !level.isPrototype&&!level.isDebug&&!level.isDaily&&!level.isSandbox&&!level.isClassCode&&
   (level.isBonus?BONUS_LEVELS.some(l=>l.id===level.id):LEVELS.some(l=>l.id===level.id)&&level.id<=save.unlockedLevel);
