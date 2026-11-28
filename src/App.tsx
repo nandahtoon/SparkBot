@@ -382,6 +382,7 @@ export default function App() {
   const [planetSummary, setPlanetSummary] = useState<GameRoomRoundSummary | null>(null);
   const planetKeysRef = useRef<Set<string>>(new Set());
   const energyExpeditionRef=useRef<EnergyExpeditionSession|null>(null);
+  const planetCompletionConsumedRef=useRef(false);
   useEffect(()=>{
     if(mode!=='PLANET_ADVENTURE_3D'){energyExpeditionRef.current=null;planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);}
     else if(paused){planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);}
@@ -910,6 +911,7 @@ export default function App() {
           const world=worldRef.current;
           if(!session||!world||energyExpeditionRef.current)return;
           energyExpeditionRef.current=session;
+          planetCompletionConsumedRef.current=false;
           setPlanetSummary(null);setShowGameRoom(false);setMoodCue(null);planetKeysRef.current.clear();SPEECH.stop();
           world.updateChassis(cur.chassis,null);
           world.startPlanetAdventure(cur.save.gentleSpeed);
@@ -1267,19 +1269,23 @@ export default function App() {
   const handlePlanetFinish = useCallback((metrics: PlanetAdventureMetrics) => {
     setPlanetMetrics(metrics);
     planetKeysRef.current.clear();
+    if(planetCompletionConsumedRef.current)return;
     const campaign=energyExpeditionRef.current;
     if(campaign){
       if(stateRef.current.mode!=='PLANET_ADVENTURE_3D')return;
       if(metrics.status==='exited'){
+        planetCompletionConsumedRef.current=true;
         energyExpeditionRef.current=null;
         worldRef.current?.setPlanetMoveInput(0,0);worldRef.current?.setMode('CODE_3D');setMode('CODE_3D');
       }else if(canFinishEnergyExpedition(stateRef.current.currentLevel,campaign,metrics)){
+        planetCompletionConsumedRef.current=true;
         energyExpeditionRef.current=null;
         finalizeMissionVictory(campaign.route,undefined,campaign.drivenCommands,{session:campaign,metrics});
       }
       return; // Never grant arcade rewards for the campaign phase.
     }
     if(stateRef.current.mode!=='PLANET_ADVENTURE_3D')return;
+    planetCompletionConsumedRef.current=true;
     const reward = computePlanetAdventureReward(metrics);
     if (reward.boltsEarned > 0) {
       setSave((prev) => {
@@ -1523,6 +1529,7 @@ export default function App() {
           break;
         case 'exit_planet_adventure': {
           const target=energyExpeditionRef.current?'CODE_3D':'TITLE';
+          planetCompletionConsumedRef.current=true;
           energyExpeditionRef.current=null;
           planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);
           setMode(target);worldRef.current?.setMode(target);
@@ -1857,6 +1864,7 @@ export default function App() {
 
   const handlePlayPlanetAdventure = () => {
     energyExpeditionRef.current=null;
+    planetCompletionConsumedRef.current=false;
     SFX.boost();
     setPlanetSummary(null);
     setShowGameRoom(false);
