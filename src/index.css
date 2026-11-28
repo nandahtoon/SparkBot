@@ -121,8 +121,14 @@ input:focus-visible {
 }
 
 @keyframes flameFlicker {
-  0%, 100% { transform: scale(1) rotate(-4deg); }
-  50% { transform: scale(1.12) rotate(4deg); }
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 2px rgba(251, 146, 60, 0.35));
+  }
+  50% {
+    transform: scale(1.12);
+    filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8));
+  }
 }
 
 @keyframes rewardHop {
@@ -247,7 +253,8 @@ input:focus-visible {
 }
 
 .anim-flame-flicker {
-  animation: none;
+  animation: flameFlicker 2.2s ease-in-out infinite;
+  will-change: transform, filter;
 }
 
 .anim-reward-hop {

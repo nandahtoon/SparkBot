@@ -367,7 +367,11 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
                 aria-label={`Streak ${streak}`}
                 className="inline-flex items-center gap-0.5 text-xs font-black text-orange-300 tabular"
               >
-                <Flame className="h-3.5 w-3.5 fill-orange-400 text-orange-400" />
+                <Flame
+                  className={`h-3.5 w-3.5 fill-orange-400 text-orange-400 ${
+                    streak > 0 ? 'anim-flame-flicker' : ''
+                  }`}
+                />
                 {streak}
               </span>
               <span>Daily</span>
