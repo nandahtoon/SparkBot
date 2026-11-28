@@ -43,10 +43,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_ENERGY_EXPEDITION",
+    "stage": "MAIN_GAME_RESCUE_EXPEDITION",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "MAIN_GAME_SPATIAL_MISSION_VARIETY",
-    "nextGate": "Exact CI and owner testing merge; physical validation of Level 17 route-to-crater-to-victory, abort/restart, touch/keyboard, low-end performance. No production or experimental PR merge.",
+    "next": "MAIN_GAME_SPATIAL_SUPPLY_DELIVERY",
+    "nextGate": "Exact CI before main testing merge. Physical Level 13 and 17 lifecycle, touch, interaction and return, low-end performance pending. Rescue reuses crater terrain, carried robot is not independent pathfinding AI. Production HOLD.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -217,7 +217,16 @@
           "scope": "Level 17 existing campaign: verified supply route then reuse existing 3D crater renderer for five cores and exit; one campaign reward, no arcade reward or new save fields",
           "physical": "NOT_RUN",
           "production": "HOLD",
-          "rollback": "revert this scoped PR"
+          "rollback": "revert this scoped PR",
+          "mainSha": "59636583e3571480266a1e39d3e1cae76a5cbb59",
+          "pr": 50,
+          "ciRun": 46192663597
+        },
+        "rescueExpedition": {
+          "scope": "Level 13 timing route then 3D tool/relay/robot/home ordered spatial interactions, proximity checks, visible carried robot, no arcade reward",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "revert this PR"
         }
       }
     }

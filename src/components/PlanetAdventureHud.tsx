@@ -15,10 +15,12 @@ import {
 } from 'lucide-react';
 import { PLANET_EQUIPMENT_META, type PlanetAdventureMetrics } from '../game/planetAdventure';
 import { PartIcon } from './Icons';
+import {rescueTarget} from '../game/spatialRescue';
 
 interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
   campaignTitle?: string;
+  onRescueInteract?:()=>void;
   onMoveInput: (forward: number, strafe: number) => void;
   onJump: () => void;
   onBoost: () => void;
@@ -36,6 +38,7 @@ function formatSec(sec: number): string {
 export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   metrics,
   campaignTitle,
+  onRescueInteract,
   onMoveInput,
   onJump,
   onBoost,
@@ -107,8 +110,8 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
     >
       {/* Top Expedition Stats & Waypoint Compass */}
       <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
-        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle} · 2/2</p><p>{metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
-        <div
+        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle} · 2/2</p><p>{metrics.rescuePhase?'Find '+metrics.objectiveLabel+' · '+rescueTarget(metrics.rescuePhase).action:metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
+        {!metrics.rescuePhase&&<div
           data-testid="planet-cores-counter"
           aria-label={`Energy Cores ${metrics.coresCollected} of ${metrics.totalCores}`}
           className={`flex h-8 items-center gap-1 rounded-xl border px-2 tabular-nums text-xs font-black shadow-lg backdrop-blur-sm sm:h-9 sm:px-2.5 sm:text-sm ${
@@ -121,9 +124,9 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           <span>
             {metrics.coresCollected}/{metrics.totalCores}
           </span>
-        </div>
+        </div>}
 
-        <div
+        {!metrics.rescuePhase&&<div
           data-testid="planet-gate-status"
           aria-label={metrics.gateUnlocked ? 'Gate Open' : 'Gate Locked'}
           className={`flex h-9 w-9 items-center justify-center rounded-xl border-2 shadow-lg ${
@@ -137,7 +140,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           ) : (
             <Lock className="h-4.5 w-4.5 text-amber-300" />
           )}
-        </div>
+        </div>}
 
         <div
           data-testid="planet-waypoint-compass"
@@ -154,13 +157,13 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           <span className="text-teal-300">{metrics.objectiveDistance}m</span>
         </div>
 
-        <div
+        {!metrics.rescuePhase&&<div
           aria-label={`Scrap Bolts ${metrics.boltsCollected}`}
           className="flex h-9 items-center gap-1 rounded-xl border-2 border-amber-400/80 bg-slate-900/95 px-2.5 tabular-nums text-xs font-black text-amber-300 shadow-lg"
         >
           <Zap className="h-4 w-4 fill-amber-400 text-amber-400" />
           <span>{metrics.boltsCollected}</span>
-        </div>
+        </div>}
 
         <div
           aria-label={`Time ${formatSec(metrics.elapsedSeconds)}`}
@@ -213,6 +216,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           })}
         </div>
 
+        {metrics.rescuePhase&&<button type="button" disabled={!metrics.rescueReady} onClick={onRescueInteract} className="pointer-events-auto mx-auto min-h-12 w-full max-w-xs rounded-xl bg-emerald-400 px-3 text-sm font-black text-slate-950 disabled:bg-slate-800 disabled:text-slate-400">{rescueTarget(metrics.rescuePhase).action}{metrics.rescueReady?" (R)":" · Move closer"}</button>}
         {/* Touch & Action Controls (>= 48px Commercial Tactile Targets) */}
         <div className="flex items-end justify-between gap-2">
           {/* Directional Pad (3D Planet Ground Steering) */}

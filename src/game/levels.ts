@@ -405,7 +405,7 @@ export const BONUS_LEVELS: LevelDef[] = [
     functionUnlocked: false,
     name: 'Rhythm Crossing',
     ageLabel: 'Ch. 4 · Ages 9–11',
-    brief: "Deliver the rescue supplies through the timed gates. Wait when a signal is closed and reach the station.",
+    brief: "Deliver rescue supplies through the timed gates. Then find the tool, repair the relay and bring a lost robot home.",
     objective: {kind:'delivery'},
     budget: 95,
     parBudget: 60,

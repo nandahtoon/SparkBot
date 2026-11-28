@@ -21,7 +21,7 @@ export const MISSION_LEARNING_GOALS: Readonly<Record<number, MissionLearningGoal
   10: {skill:'Mud sensors', goal:'Choose an action when mud is ahead.', reflect:'What should happen when there is no mud?'},
   11: {skill:'Ramp sensors', goal:'React when a ramp is ahead.', reflect:'Why check the track before using a booster?'},
   12: {skill:'Conditional choices', goal:'Combine sensor checks with movement.', reflect:'How could you handle two different obstacles?'},
-  13: {skill:'Timing and IF/ELSE', goal:'Deliver supplies by waiting for safe signals.', reflect:'Why can waiting help you reach the goal?'},
+  13: {skill:'Timing and IF/ELSE', goal:'Deliver supplies by timing signals, then repair a relay and rescue a lost robot.', reflect:'Why can waiting help you reach the goal?'},
   14: {skill:'Reusable functions', goal:'Collect all three supplies using reusable commands.', reflect:'What makes MY BLOCK useful?'},
   15: {skill:'Combining strategies', goal:'Plan for changing hazards and terrain.', reflect:'Which part of your code could you reuse?'},
   16: {skill:'Systems thinking', goal:'Combine timing, movement and light.', reflect:'Which strategy helped you solve the rescue mission?'},
