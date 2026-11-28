@@ -3133,7 +3133,7 @@ export default function App() {
         <PlanetAdventureHud
           metrics={planetMetrics}
           campaignTitle={energyExpeditionRef.current?(requiresRescueExpedition(currentLevel)?'Level 13 · Robot Rescue':'Level 17 · Energy Expedition'):undefined}
-          onRescueInteract={()=>worldRef.current?.interactPlanetRescue()}
+          onRescueInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetRescue();}}
           onMoveInput={(forward, strafe) => worldRef.current?.setPlanetMoveInput(forward, strafe)}
           onJump={() => {
             HAPTICS.trigger('jump');
