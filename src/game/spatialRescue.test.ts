@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {RESCUE_SITES,interactRescue,rescueGuide,type RescuePhase} from './spatialRescue';
+import {getLevelById} from './levels';
+import {createEmptyChassis,simulateProgram,findShortestTrackPlan,computeChassisInfo} from './simulator';
+import {createInitialPlanetMetrics,derivePlanetCapabilities,getPlanetGroundY,PLANET_BOUNDS} from './planetAdventure';
+import {requiresRescueExpedition,beginEnergyExpedition,canFinishEnergyExpedition} from './energyExpedition';
+const point=(p:keyof typeof RESCUE_SITES)=>({...RESCUE_SITES[p],y:0});
+test('rescue requires tool, relay repair, robot pickup and home delivery in order',()=>{
+ let phase:RescuePhase='tool';
+ assert.equal(interactRescue(phase,point('rescue')),'tool');
+ assert.equal(interactRescue(phase,point('return')),'tool');
+ assert.equal(interactRescue(phase,{...point('tool'),y:3}),'tool');
+ phase=interactRescue(phase,point('tool'));assert.equal(phase,'repair');
+ assert.equal(interactRescue(phase,point('rescue')),'repair');
+ phase=interactRescue(phase,point('repair'));assert.equal(phase,'rescue');
+ phase=interactRescue(phase,point('rescue'));assert.equal(phase,'return');
+ assert.equal(interactRescue(phase,point('rescue')),'return');
+ assert.equal(interactRescue(phase,point('return')),'complete');
+ assert.equal(interactRescue('complete',point('return')),'complete');
+});
+test('all rescue targets lie on traversable ground and compass tracks next interaction',()=>{
+ for(const [phase,p] of Object.entries(RESCUE_SITES)){
+  assert.ok(p.x>=PLANET_BOUNDS.minX&&p.x<=PLANET_BOUNDS.maxX&&p.z>=PLANET_BOUNDS.minZ&&p.z<=PLANET_BOUNDS.maxZ);
+  assert.equal(getPlanetGroundY(p.x,p.z),0);
+  const guide=rescueGuide(phase as RescuePhase,{...p,y:0});assert.equal(guide.ready,true);assert.equal(guide.distance,0);
+ }
+ assert.equal(rescueGuide('tool',point('return')).ready,false);
+});
+test('Level 13 requires real route plus completed rescue, not energy-core completion',()=>{
+ const l=getLevelById(13)!;
+ assert.deepEqual(Array.from({length:24},(_,i)=>i+1).filter(i=>requiresRescueExpedition(getLevelById(i)!)),[13]);
+ const plan=findShortestTrackPlan(l)!;assert.ok(plan);
+ const c=createEmptyChassis();c[2][1]=plan.profile.treads?'treads':'wheels';c[1][2]='laser';
+ if(plan.profile.thrusters)c[1][0]='thrusters';if(plan.profile.booster)c[0][1]='booster';
+ const route=simulateProgram(l,c,plan.sequence.map((type,i)=>({id:'r'+i,type})));
+ assert.equal(route.status,'win');
+ assert.equal(beginEnergyExpedition(l,simulateProgram(l,c,[])),null);
+ const session=beginEnergyExpedition(l,route)!;
+ const metrics=createInitialPlanetMetrics(derivePlanetCapabilities(computeChassisInfo(c)));
+ const won={...metrics,status:'won' as const,gateUnlocked:true,coresCollected:5};
+ assert.equal(canFinishEnergyExpedition(l,session,won),false);
+ assert.equal(canFinishEnergyExpedition(l,session,{...won,rescuePhase:'return'}),false);
+ assert.equal(canFinishEnergyExpedition(l,session,{...won,rescuePhase:'complete',status:'exited'}),false);
+ assert.equal(canFinishEnergyExpedition(l,session,{...won,rescuePhase:'complete'}),true);
+ assert.equal(canFinishEnergyExpedition(getLevelById(17)!,session,{...won,rescuePhase:'complete'}),false);
+});
+test('real world updates physical proximity and carries the rescued robot to base',()=>{
+ const world=fs.readFileSync('src/three/worldScene.ts','utf8'),app=fs.readFileSync('src/App.tsx','utf8'),hud=fs.readFileSync('src/components/PlanetAdventureHud.tsx','utf8');
+ assert.match(world,/interactRescue\(m.rescuePhase,\{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ\}\)/);
+ assert.match(world,/if\(next==='complete'\)\{m.status='won'/);
+ assert.match(world,/core.active=false;core.group.visible=false/);
+ assert.match(app,/requiresSpatialExpedition\(cur.currentLevel\)/);
+ assert.match(hud,/disabled=\{!metrics.rescueReady\}/);
+});
