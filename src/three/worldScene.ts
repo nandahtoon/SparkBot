@@ -357,6 +357,7 @@ export class UnifiedWorldController {
   private botTrackY = 0;
   private botTrackPitchX = 0;
   private simFromZ = 0;
+  private simTravelYaw = 0;
   private simToZ = 0;
   private simScanMatch: boolean | null = null;
   private simFailResetTimer = 0;
@@ -2245,6 +2246,7 @@ export class UnifiedWorldController {
   }
 
   public resetBotToTrackStart() {
+    this.simTravelYaw = 0;
     this.simFailResetTimer = 0;
     this.botTrackZ = TRACK_START_Z;
     this.botTrackY = 0;
@@ -2531,6 +2533,7 @@ export class UnifiedWorldController {
     const ev = step.ev;
     this.simFromZ = getTrackBotStopZ(this.level?.track, ev.fromPos);
     this.simToZ = getTrackBotStopZ(this.level?.track, ev.toPos);
+    if(ev.fromPos!==ev.toPos)this.simTravelYaw=ev.toPos<ev.fromPos?Math.PI:0;
     this.simScanMatch = ev.scanMatch ?? null;
 
     this.cb.onSimProgress(this.simIndex, ev);
@@ -3884,7 +3887,7 @@ export class UnifiedWorldController {
     } else if (this.mode === 'CODE_3D' && this.botMood === 'boost') {
       this.rig.root.rotation.y = THREE.MathUtils.damp(this.rig.root.rotation.y, -0.75, 7, dt);
     } else {
-      this.rig.root.rotation.y = THREE.MathUtils.damp(this.rig.root.rotation.y, 0, 8, dt);
+      this.rig.root.rotation.y = THREE.MathUtils.damp(this.rig.root.rotation.y, this.mode==='SIMULATING'?this.simTravelYaw:0, 8, dt);
     }
 
     // Contact shadow height offset (fed directly into articulated RobotRig)
