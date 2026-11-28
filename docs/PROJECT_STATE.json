@@ -43,10 +43,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_DIRECT_DRIVE",
+    "stage": "MAIN_GAME_BACKTRACKING",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "MAIN_GAME_ADVENTURE_MOVEMENT",
-    "nextGate": "Exact CI then main testing merge, physical QA pending. Direct drive is a discrete track interaction, not free roaming. Preserve coding missions and production HOLD.",
+    "next": "MAIN_GAME_SPATIAL_ROUTE",
+    "nextGate": "Exact CI then owner testing merge. Backtracking and keyboard are real discrete track movement, not a spatial route engine; physical QA pending. Production HOLD.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -181,7 +181,16 @@
           "scope": "existing Three.js world, same simulator, one action animation at a time, route as code, original victory logic",
           "physical": "NOT_RUN",
           "production": "HOLD",
-          "rollback": "revert scoped PR"
+          "rollback": "revert scoped PR",
+          "mainSha": "264c14db8b5e9c3367ef4d6c72468d5bda1558f8",
+          "pr": 46,
+          "ciRun": 46188625948
+        },
+        "backtracking": {
+          "scope": "seven existing direct-drive missions; reverse MOVE/JUMP, keyboard, route overview, code/prediction direction, unchanged mission rules",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "revert this scoped PR"
         }
       }
     }
