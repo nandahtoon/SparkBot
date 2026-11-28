@@ -1,3 +1,4 @@
+import type {SupplyState,SupplyAction} from './spatialSupply';
 import type { RescuePhase } from './spatialRescue';
 import type { ChassisInfo, PartId } from './engine';
 
@@ -404,6 +405,8 @@ export function computePlanetObjectiveGuide(
 }
 
 export interface PlanetAdventureMetrics {
+  supply?: SupplyState;
+  supplyActions?: SupplyAction[];
   rescuePhase?: RescuePhase;
   rescueReady?: boolean;
   coresCollected: number;

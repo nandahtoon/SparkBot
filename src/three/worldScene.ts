@@ -119,6 +119,8 @@ import {
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
 import {createRescueScene, type RescueScene} from './rescueScene';
 import {interactRescue,rescueGuide} from '../game/spatialRescue';
+import {startSupply,interactSupply,supplyGuide,type SupplyAction} from '../game/spatialSupply';
+import {createSupplyScene} from './supplyScene';
 import { createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
   createDefaultLoadout,
@@ -382,6 +384,7 @@ export class UnifiedWorldController {
   // Alien Planet Adventure State
   private planetWorld: AlienPlanetWorldHandles | null = null;
   private rescueScene: RescueScene|null=null;
+  private supplyScene: ReturnType<typeof createSupplyScene>|null=null;
   private planetMetrics: PlanetAdventureMetrics | null = null;
   private planetBotX: number = PLANET_SPAWN.x;
   private planetBotY = 0;
@@ -1908,7 +1911,7 @@ export class UnifiedWorldController {
     }
   }
 
-  public startPlanetAdventure(gentle: boolean, rescue=false) {
+  public startPlanetAdventure(gentle: boolean, rescue=false,supply=false) {
     this.gentleSpeed = gentle;
     this.mode = 'PLANET_ADVENTURE_3D';
 
@@ -1918,7 +1921,13 @@ export class UnifiedWorldController {
     }
     this.planetWorld.resetCollectibles();
     if(this.rescueScene)this.rescueScene.group.visible=false;
-    if(rescue){
+    if(this.supplyScene)this.supplyScene.group.visible=false;
+    if(supply){
+      if(!this.supplyScene){this.supplyScene=createSupplyScene();this.planetWorld.planetGroup.add(this.supplyScene.group);}
+      this.supplyScene.group.visible=true;
+      for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
+      for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
+    }else if(rescue){
       if(!this.rescueScene){this.rescueScene=createRescueScene();this.planetWorld.planetGroup.add(this.rescueScene.group);}
       this.rescueScene.group.visible=true;
       for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
@@ -1939,7 +1948,10 @@ export class UnifiedWorldController {
     const info = computeChassisInfo(this.chassis);
     const caps = derivePlanetCapabilities(info);
     this.planetMetrics = createInitialPlanetMetrics(caps);
-    if(rescue){
+    if(supply){
+      this.planetMetrics.supply=startSupply();this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
+      this.supplyScene?.update(this.planetMetrics.supply,PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
+    }else if(rescue){
       this.planetMetrics.rescuePhase='tool';this.planetMetrics.rescueReady=false;
       this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
       this.rescueScene?.update('tool',PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
@@ -1954,7 +1966,7 @@ export class UnifiedWorldController {
     this.planetMoveStrafe = 0;
     this.planetLaserFlashTimer = 0;
     this.planetMetricTimer = 0;
-    if(rescue)this.updateRescueGuide();
+    if(supply)this.updateSupplyGuide();else if(rescue)this.updateRescueGuide();
 
     this.planetWorld.magnetAuraMesh.visible = caps.hasMagnet;
     this.planetWorld.magnetAuraMesh.position.set(this.planetBotX, this.planetBotY + 0.14, this.planetBotZ);
@@ -1971,6 +1983,20 @@ export class UnifiedWorldController {
     this.cb.onPlanetMetrics?.({ ...this.planetMetrics });
   }
 
+  private updateSupplyGuide(){
+    const m=this.planetMetrics;if(!m?.supply)return;
+    const g=supplyGuide(m.supply,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
+    m.objectiveLabel=g.label;m.objectiveDistance=g.distance;m.objectiveAngleRad=g.angle;m.supplyActions=g.actions;
+  }
+  public interactPlanetSupply(action:SupplyAction){
+    const m=this.planetMetrics;if(this.mode!=='PLANET_ADVENTURE_3D'||m?.status!=='playing'||!m.supply)return;
+    const next=interactSupply(m.supply,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ},action);
+    if(next===m.supply)return;
+    m.supply=next;this.updateSupplyGuide();this.supplyScene?.update(next,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
+    SFX.crystal();this.setMood('happy',1.2);
+    if(next.delivered.length===2){m.status='won';this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
+    else this.cb.onPlanetMetrics?.({...m});
+  }
   private updateRescueGuide(){
     const m=this.planetMetrics;if(!m?.rescuePhase)return;
     const g=rescueGuide(m.rescuePhase,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
@@ -3828,7 +3854,10 @@ export class UnifiedWorldController {
           }
         }
 
-        if(m.rescuePhase){
+        if(m.supply){
+          this.updateSupplyGuide();
+          this.supplyScene?.update(m.supply,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
+        }else if(m.rescuePhase){
           this.updateRescueGuide();
           this.rescueScene?.update(m.rescuePhase,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
         }else{
@@ -4140,6 +4169,7 @@ export class UnifiedWorldController {
     this.renderPipeline?.dispose();
     this.renderPipeline = null;
     this.env.dispose();
+    this.supplyScene?.dispose();
     this.rescueScene?.dispose();
     this.planetWorld?.dispose();
     this.companionDrone.dispose();

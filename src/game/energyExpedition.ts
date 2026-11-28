@@ -10,7 +10,10 @@ export function requiresEnergyExpedition(level:LevelDef):boolean{
 export function requiresRescueExpedition(level:LevelDef):boolean{
  return level.id===13&&level.isBonus===true&&level.objective?.kind==='delivery'&& !level.isPrototype&&!level.isDebug&&!level.isDaily&&!level.isSandbox&&!level.isClassCode;
 }
-export function requiresSpatialExpedition(level:LevelDef){return requiresEnergyExpedition(level)||requiresRescueExpedition(level);}
+export function requiresSupplyExpedition(level:LevelDef):boolean{
+ return level.id===18&&level.isBonus===true&&level.objective?.kind==='delivery'&&!level.isPrototype&&!level.isDebug&&!level.isDaily&&!level.isSandbox&&!level.isClassCode;
+}
+export function requiresSpatialExpedition(level:LevelDef){return requiresEnergyExpedition(level)||requiresRescueExpedition(level)||requiresSupplyExpedition(level);}
 export interface EnergyExpeditionSession {
  levelId:number;
  route:SimResult;
@@ -22,6 +25,7 @@ export function beginEnergyExpedition(level:LevelDef,route:SimResult,drivenComma
 }
 export function canFinishEnergyExpedition(level:LevelDef,session:EnergyExpeditionSession,metrics:PlanetAdventureMetrics):boolean{
  if(!requiresSpatialExpedition(level)||session.levelId!==level.id||!isMissionComplete(level,session.route)||metrics.status!=='won')return false;
- if(requiresRescueExpedition(level))return metrics.rescuePhase==='complete';
- return metrics.rescuePhase===undefined&&metrics.gateUnlocked&&metrics.totalCores===PLANET_CORES.length&&metrics.coresCollected===PLANET_CORES.length;
+ if(requiresRescueExpedition(level))return metrics.rescuePhase==='complete'&&!metrics.supply;
+ if(requiresSupplyExpedition(level))return !metrics.rescuePhase&&metrics.supply?.cargo===null&&metrics.supply.delivered.length===2&&metrics.supply.delivered.includes('medicine')&&metrics.supply.delivered.includes('tools');
+ return metrics.supply===undefined&&metrics.rescuePhase===undefined&&metrics.gateUnlocked&&metrics.totalCores===PLANET_CORES.length&&metrics.coresCollected===PLANET_CORES.length;
 }

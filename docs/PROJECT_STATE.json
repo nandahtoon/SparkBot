@@ -43,10 +43,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_RESCUE_EXPEDITION",
+    "stage": "MAIN_GAME_SUPPLY_DELIVERY",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "MAIN_GAME_SPATIAL_SUPPLY_DELIVERY",
-    "nextGate": "Exact CI before main testing merge. Physical Level 13 and 17 lifecycle, touch, interaction and return, low-end performance pending. Rescue reuses crater terrain, carried robot is not independent pathfinding AI. Production HOLD.",
+    "next": "MAIN_GAME_OCEAN_SPATIAL_EXPLORATION",
+    "nextGate": "Exact CI then main testing merge. Physical Levels 13/17/18, cargo choice, wrong destination, reset/exit and touch QA pending. Terrain reused; distinct 3D destination props and rules, no underwater or transformation yet. Production HOLD.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -224,6 +224,15 @@
         },
         "rescueExpedition": {
           "scope": "Level 13 timing route then 3D tool/relay/robot/home ordered spatial interactions, proximity checks, visible carried robot, no arcade reward",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "revert this PR",
+          "mainSha": "4d70b70708bf2432f4a6330be2eb3789cf2f6fb0",
+          "pr": 51,
+          "ciRun": 46193329999
+        },
+        "supplyExpedition": {
+          "scope": "Level 18 route then actual free-steering 3D supply depot, two cargo types, matching clinic/workshop delivery in either order, visible cargo, unloading/recovery, single campaign completion",
           "physical": "NOT_RUN",
           "production": "HOLD",
           "rollback": "revert this PR"

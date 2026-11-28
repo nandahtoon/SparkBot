@@ -35,7 +35,7 @@ test('campaign expedition starts before reward, uses real renderer and excludes 
  const start=app.indexOf('const finalizeMissionVictory');
  const gate=app.indexOf('beginEnergyExpedition(cur.currentLevel,sim,drivenCommands)',start);
  assert.ok(gate>start&&gate<app.indexOf('setSave((prev)',gate));
- assert.match(app,/world.startPlanetAdventure\(cur.save.gentleSpeed,requiresRescueExpedition\(cur.currentLevel\)\)/);
+ assert.match(app,/world.startPlanetAdventure\(cur.save.gentleSpeed,requiresRescueExpedition\(cur.currentLevel\),requiresSupplyExpedition\(cur.currentLevel\)\)/);
  assert.match(app,/finalizeMissionVictory\(campaign.route,undefined,campaign.drivenCommands,\{session:campaign,metrics\}\)/);
  assert.match(app,/return; \/\/ Never grant arcade rewards for the campaign phase/);
  assert.match(app,/planetCompletionConsumedRef.current=true/);

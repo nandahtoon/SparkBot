@@ -26,7 +26,7 @@ export const MISSION_LEARNING_GOALS: Readonly<Record<number, MissionLearningGoal
   15: {skill:'Combining strategies', goal:'Plan for changing hazards and terrain.', reflect:'Which part of your code could you reuse?'},
   16: {skill:'Systems thinking', goal:'Combine timing, movement and light.', reflect:'Which strategy helped you solve the rescue mission?'},
   17: {"skill":"Efficient construction","goal":"Plan an efficient supply route, then explore the crater and recover its five cores.","reflect":"Which parts did you not need?"},
-  18: {"skill":"Resource trade-offs","goal":"Deliver supplies across mud and gaps within the budget.","reflect":"Why is the cheapest robot not always the best?"},
+  18: {"skill":"Resource trade-offs","goal":"Cross mud and gaps, then choose cargo and deliver it to the matching village.","reflect":"Why is the cheapest robot not always the best?"},
   19: {"skill":"Reusable optimization","goal":"Reuse a route pattern across ramps.","reflect":"How does repeating a command group help?"},
   20: {"skill":"Timing and resource planning","goal":"Deliver energy with safe, timed steps.","reflect":"Why might waiting save resources?"},
   21: {"skill":"Complete sampling","goal":"Collect every sample before returning.","reflect":"Why might the fastest route miss a sample?"},
