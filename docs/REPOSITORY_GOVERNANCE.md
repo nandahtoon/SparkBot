@@ -1,44 +1,21 @@
-# SB-08R — Repository reconciliation & engineering governance
-Date: 2026-11-27 US Eastern. Scope only nandahtoon/SparkBot (ID 1467911889).
-## Verified baseline and ancestry
-- main: 7028aaa5aab718aff4cdbcfaea6cc4d11818ff33, V0.3 Stable Family Edition. Exact CI 46093521397. Archive/v0.3-family same SHA; archive/v0.3-rc1-accepted cfac0d3c4a1b33790367ad2cba3f0c849d621758; archive/v0.2-family e12bcd23d7fffd25fa59909ffebcba5e93905538.
-- Vercel project sparkbot prj_CsXzZlJrvsICytVHib1t17K7KrmR. Latest production record READY dpl_3c2mf43dqLG3uaPnYFm4ES1qvBkd, metadata nandahtoon/SparkBot main exact SHA above; prior V0.2 READY rollback dpl_4MjwLBof5bRPD8YuGwLQQ6KcghwQ. This is deployment metadata, not a live device/alias HTTP proof. No production changes requested.
-- Latest pre-governance head #28 179f485e6a160335fa01f8e069e65d30cf322c24, CI 46103652601 PASS. Compare main...head: 19 ahead, 0 behind, 67 changed files. Full history contains all #15–28 heads. All earlier stable history verified via main commits API.
-## PR reconciliation ledger (24 open drafts at audit)
-| PR | Head SHA prefix | Disposition |
+# SparkBot — Repository governance
+Canonical: https://github.com/nandahtoon/SparkBot (ID 1467911889). Cleanup requested by owner on 2026-11-28.
+
+## One active baseline
+- main is the owner-testing branch used by AI Studio. The last gameplay baseline at cleanup is 44d97cedff7b7df1267911642d95cb4108e5fa24, merged PR #53, verified PR-head CI 46195707158. Merged tree identical; physical acceptance is NOT complete.
+- archive/v0.3-family at 7028aaa5aab718aff4cdbcfaea6cc4d11818ff33 remains accepted V0.3. Keep all archive, release and historical refs; never force push.
+- integration/sb-08r is historical only. At audit main is 118 commits ahead and 0 behind. No active work or new PRs against that old branch.
+- Use one short-lived sb-* topic branch from live main at a time; target main. Exact head CI and review before owner-testing merge; never infer release approval. Production, native and commercial HOLD; main Vercel auto-deploy disabled. Current Vercel rate limit blocks new preview. No deployment as part of cleanup.
+
+## Disposition of pending PRs
+| PR | Decision | Retained exact source |
 |---|---|---|
-| #1 | f8061b1 | sole added file already in main, same blob ab6f012a9a39753720aced7351129127e39345a8; content-equivalent, not ancestor |
-| #3 | 2024b45 | exact ancestor of main |
-| #4 | 02750ee | exact ancestor of main |
-| #5 | 75a1a9f | exact ancestor of main |
-| #6 | 6fcb0c9 | exact ancestor of main |
-| #7 | 34c5381 | exact ancestor of main |
-| #10 | fb696dd | exact ancestor of main |
-| #11 | 4e6b53e | exact ancestor of main |
-| #12 | dcc5ed8 | exact ancestor of main |
-| #13 | 0496f2d | exact ancestor of main |
-| #15 | 6002f07 | contained in consolidated candidate |
-| #16 | 18dcc4a | contained in consolidated candidate |
-| #17 | 7aeb176 | contained in consolidated candidate |
-| #18 | 466e355 | contained in consolidated candidate |
-| #19 | 54ca657 | contained in consolidated candidate |
-| #20 | 5cab96e | contained in consolidated candidate |
-| #21 | 6ae4cfe | contained in consolidated candidate |
-| #22 | 7c793ab | contained in consolidated candidate |
-| #23 | 02403d4 | RC1 family preview checkpoint; retain review gate |
-| #24 | c5613a8 | contained in consolidated candidate |
-| #25 | 94a3552 | contained in consolidated candidate |
-| #26 | 41dffac | contained in consolidated candidate |
-| #27 | 5b67ebe | contained in consolidated candidate |
-| #28 | 179f485 | contained in consolidated candidate |
-Old PRs already in main can close as reconciled (not falsely mark merged). Candidate-contained drafts can close as superseded after consolidated exact-head CI; retain #23 for unfinished RC1 acceptance. Keep every source branch and PR discussion/history. Do not independently merge these PRs. No tag verification claim; archive branch refs verified.
-## Branch policy
-main = accepted stable source, potential auto-production deploy. archive/* = protected by policy (no force updates/deletes). integration/sb-08r = single consolidated testing baseline, never production; draft PR to main for review only. topic sb-* = one scoped increment, target integration, retain exact CI and review. Never rebase/rewrite published history; preserve sources and saves. No claim that repository server-side rules enforce this policy; branch protection setup requires separate owner review.
-## Release and evidence gates
-V0.3.1 family feedback PASS: visual quiz, robot voice, music/environment sound, portrait/landscape 20-minute stability, save/offline, minimal adult help. Not confirmed: differentiated worlds, clubhouse/mini-games, map/next mission, transition animation. SB-08A2 family trial not yet run. Automated CI is not acceptance. Verify exact candidate preview SHA, device and orientation, accessibility, offline and prior progress, rescue direct/code separately. Record no child PII. Do not merge main or promote release until owner acceptance, independent review, current exact CI and rollback check. No commercial/native release.
-## Safe next work
-A2 family acceptance → A3 spatial 3D renderer reusing rule model → A4 connected Ocean slice → A5 campaign redesign → A6 consolidated RC. No chapter expansion or premature production migration. Keep existing 24 missions/7 mini-games and current stack. For independent technical tasks, use topic PRs; do not duplicate open implementations.
+| #38 | Closed, deferred experimental rescue/arcade runtime; no bulk merge | 463be9e22af160682f571a7cca3a1a523afdfd0e |
+| #40 | Closed, deferred standalone Galactic experiment | 619637d4f8da1ce9f8588e7f5fa939bc11d96b3d |
+| #42 | Closed, superseded by main #44/#49 | e966fd555876ff72506d38d466d4dae042ea7fa0 |
+| #43 | Closed, superseded 2D preview; keep design table and rules as reference | 735b5deefd481473283993ed11deb8b179f412cc |
+#39 deferred, not completed. #31 remains the single active acceptance/backlog issue. Do not reopen old implementation PRs simply because a historical document suggests doing so. Recover specific useful code only after reviewing it against current main in a new scoped PR. Never merge an experimental entrypoint. Prior governance ledger and test evidence remain in Git history at 44d97cedff7b7df1267911642d95cb4108e5fa24 and original PRs; historical documents remain reference, not instructions.
+Branch list audit: 63 refs before cleanup (archive/release/old integration/topic/test refs). Branch deletion is not exposed by the current connector; no branches deleted. Do not falsely claim branch cleanup. Unmerged experimental branch tips retained as above.
 
-
-## Owner-approved experimental exception (2026-11-28)
-See docs/SB-08A3_EXPERIMENTAL_GATE.md. Isolated experimental SB-08A3 development is authorized while A2 remains pending. This is not acceptance, integration authorization for experimental runtime, or release approval. Preserve the pinned family candidate and stable main. Read live experiment PR and branch before continuing.
+## Current actual work
+Level 18 screenshot confirms spatial movement and medicine cargo in AI Studio, but owner reports Levels 13 and 18 reuse the same map. Not a full pass. Next only: make 13 rescue, 18 delivery and 17 energy visually and structurally distinct in the existing main renderer, starting with Level 18. Distinct terrain/layout, destinations, recognizable props, remove irrelevant portal/energy props from delivery/rescue; validate actual scene and full mission on device, entry, reset/exit, save/reload, portrait/landscape. Do not expand to ocean/new IDs/arcade until the map defect and acceptance are addressed. Keep 24 IDs, seven existing games, voice, offline and save compatibility. No fake learning mastery, no new tracking.

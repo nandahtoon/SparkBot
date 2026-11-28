@@ -15,7 +15,9 @@
       "archive/v0.3-family"
     ],
     "mainRole": "OWNER_TESTING_AI_STUDIO",
-    "acceptedStableRef": "archive/v0.3-family"
+    "acceptedStableRef": "archive/v0.3-family",
+    "activeWorkRef": "main",
+    "integrationRole": "HISTORICAL_ONLY"
   },
   "stable": {
     "version": "V0.3",
@@ -43,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
-    "status": "OWNER_TEST_CANDIDATE",
-    "next": "PHYSICAL_ADVENTURE_ENTRY_ACCEPTANCE",
-    "nextGate": "Owner screenshot showed legacy assembly before spatial adventure. Verify direct entry and completion on actual device before expanding further. Exact CI before main merge; production HOLD. No new features until entry acceptance.",
+    "stage": "MAIN_GAME_REPOSITORY_CLEANUP",
+    "status": "CONSOLIDATED_OWNER_TESTING",
+    "next": "DISTINCT_LEVEL_18_MAP",
+    "nextGate": "One main game: fix Level 18 village map identity versus Level 13 rescue and Level 17 energy. Verify actual device entry, navigation, objectives, reset, save and offline before more levels. No new features or production.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -94,44 +96,37 @@
       }
     },
     "pending": [
-      "Differentiated worlds",
-      "Single Arcade catalog follow-up retest (previous seven-game and navigation checks passed; duplicate cards not confirmed)",
-      "Map and next mission",
-      "Mission transition animation",
-      "Rescue family playtest"
+      "Distinct Level 18 village terrain, route and landmark identity; remove unrelated crater props",
+      "Physical acceptance of Levels 13/17/18 including entry, completion, exit/reset, save/reload",
+      "Remaining 21 mission redesign and robot transformation deferred until map acceptance",
+      "Historical A2 regression/physical acceptance in issue #31"
     ],
     "preparation": {
-      "stage": "SB-08A3",
-      "status": "EXPERIMENTAL_IMPLEMENTATION_APPROVED",
-      "document": "docs/SB-08A3_SPATIAL_ADVENTURE_ARCHITECTURE.md",
-      "implementation": "ISOLATED_BRANCH_ONLY",
-      "branch": "sb-08a3-spatial-experiment",
-      "baseSha": "128a99e72e830764cab803068bcde317a2522dd9",
-      "familyCandidateSha": "b3c1013c57d2b13984b35736f55c59232092406a",
-      "familyAcceptance": "PENDING",
-      "integrationOfExperiment": "BLOCKED_PENDING_A2_REVIEW",
-      "nextPackage": "A3-1 spatial mapping, isolated scene and renderer lifecycle"
+      "status": "DEFERRED_CLOSED",
+      "referencePrs": [
+        38,
+        40
+      ],
+      "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "SB-08A2-code-error-recovery",
-      "status": "PROPOSED_PHYSICAL_RETEST_REQUIRED",
-      "document": "docs/SB-08A2_CODE_ERROR_RECOVERY.md"
+      "id": "MAIN_GAME_REPOSITORY_CLEANUP",
+      "status": "REVIEWED_BY_OWNER_SCOPE"
     },
     "previousStage": {
-      "stage": "SB-08A2",
-      "status": "AWAITING_FAMILY_ACCEPTANCE",
-      "next": "SB-08A3",
-      "nextGate": "A2 family acceptance remains required for integration of experimental 3D gameplay and release; isolated SB-08A3 development is owner-approved."
+      "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
+      "sha": "44d97cedff7b7df1267911642d95cb4108e5fa24",
+      "pr": 53,
+      "ciRun": 46195707158,
+      "physical": "PARTIAL_OBSERVATION_ONLY",
+      "feedback": "Owner screenshot Level 18 spatial cargo; reports same map as 13. No full acceptance."
     },
     "mainGame": {
       "document": "docs/SB-M01_MAIN_GAME_FOUNDATION.md",
       "baseSha": "a176a7f54ab8b30540a7b62e2baa4e694f3ad197",
       "rc1Pr": 23,
       "integrationPr": 29,
-      "isolatedExperimentPrs": [
-        38,
-        40
-      ],
+      "isolatedExperimentPrs": [],
       "miniGameExpansion": "HOLD",
       "experimentalIntegration": "HOLD",
       "physical": "NOT_RUN",
@@ -145,12 +140,7 @@
       "directImprovements": {
         "baseSha": "dfe6aa10823b4fcba9a8b8a824e95d2cb98cb255",
         "scope": "existing 3D campaign: compact title, differentiated goals 13/14/17/18, longer tracks 13/17",
-        "pausedPrs": [
-          42,
-          43,
-          38,
-          40
-        ],
+        "pausedPrs": [],
         "physical": "NOT_RUN",
         "production": "HOLD",
         "previous": {
@@ -242,11 +232,43 @@
         },
         "adventureEntry": {
           "scope": "13/17/18 start in actual spatial world, equipped chassis; optional legacy coding challenge; objective verified first-clear reward, no fake code mastery, existing save schema",
-          "physical": "NOT_RUN",
+          "physical": "PARTIAL_OBSERVATION_ONLY",
           "production": "HOLD",
-          "rollback": "revert this PR"
+          "rollback": "revert this PR",
+          "mainSha": "44d97cedff7b7df1267911642d95cb4108e5fa24",
+          "pr": 53,
+          "ciRun": 46195707158
         }
       }
+    },
+    "cleanup": {
+      "baseline": "44d97cedff7b7df1267911642d95cb4108e5fa24",
+      "closedPrs": [
+        {
+          "id": 38,
+          "sha": "463be9e22af160682f571a7cca3a1a523afdfd0e",
+          "reason": "deferred experiment"
+        },
+        {
+          "id": 40,
+          "sha": "619637d4f8da1ce9f8588e7f5fa939bc11d96b3d",
+          "reason": "deferred experiment"
+        },
+        {
+          "id": 42,
+          "sha": "e966fd555876ff72506d38d466d4dae042ea7fa0",
+          "reason": "superseded #44/#49"
+        },
+        {
+          "id": 43,
+          "sha": "735b5deefd481473283993ed11deb8b179f412cc",
+          "reason": "superseded isolated prototype; design reference retained"
+        }
+      ],
+      "deferredIssue": 39,
+      "activeIssue": 31,
+      "branchDeletion": "NOT_AVAILABLE",
+      "production": "HOLD"
     }
   },
   "requiredReads": [
@@ -254,10 +276,7 @@
     "docs/START_HERE.md",
     "docs/REPOSITORY_GOVERNANCE.md",
     "docs/AI_HANDOFF_PROTOCOL.md",
-    "docs/SB-08A_ADVENTURE_FIRST_REDESIGN.md",
-    "docs/SB-08A2_CHILD_PLAYTEST_READINESS.md",
-    "docs/SB-08A3_SPATIAL_ADVENTURE_ARCHITECTURE.md",
-    "docs/SB-08A3_EXPERIMENTAL_GATE.md",
-    "docs/SB-M01_MAIN_GAME_FOUNDATION.md"
+    "docs/AI_START_PROMPT.md",
+    "docs/PROJECT_STATE.json"
   ]
 }
