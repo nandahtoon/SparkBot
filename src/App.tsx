@@ -3001,7 +3001,7 @@ export default function App() {
       {/* Stage 2: 3D Track Visual Coding */}
       {(mode === 'CODE_3D' || mode === 'SIMULATING') && !pendingPredictQuiz && !drive && (
         <CodeDock
-          objectiveLabel={getMissionObjectiveLabel(currentLevel)}
+          objectiveLabel={getMissionObjectiveLabel(currentLevel,true)}
           objectiveTarget={currentLevel.objective ? getCollectionRequirement(currentLevel) : null}
           surveyTarget={getSurveyStations(currentLevel)?.length ?? null}
           surveyStations={getSurveyStations(currentLevel)??[]}
