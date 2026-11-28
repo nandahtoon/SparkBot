@@ -975,7 +975,7 @@ export function defaultSaveProfile(): SaveProfile {
     streakShields: 0,
     unlockedFactIds: [],
     adaptiveHintsEnabled: true,
-    predictQuizEnabled: true,
+    predictQuizEnabled: false,
     sandbox: {
       name: 'My Custom Lab',
       budget: 120,

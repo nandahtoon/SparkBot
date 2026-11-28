@@ -42,7 +42,7 @@ export const ParentDashboardModal: React.FC<ParentDashboardModalProps> = ({
   save,
   adaptiveHintsEnabled,
   challengeTimerEnabled,
-  predictQuizEnabled = true,
+  predictQuizEnabled = false,
   onToggleAdaptiveHints,
   onToggleChallengeTimer,
   onTogglePredictQuiz,

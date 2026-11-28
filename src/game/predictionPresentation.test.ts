@@ -41,3 +41,11 @@ test('playful speech follows cancellation and mute, with gentle cues after narra
  assert.match(card,/playful:true,mood:correct\?'celebrate':'encourage',onFinished:cue/);
  assert.match(card,/autoReadAloud&&!muted/);
 });
+
+test('predict-before-run quiz defaults off for direct Run play unless explicitly enabled',async()=>{
+ const {defaultSaveProfile}=await import('./engine');
+ const {normalizeSaveProfileData}=await import('./profileStorage');
+ assert.equal(defaultSaveProfile().predictQuizEnabled,false);
+ assert.equal(normalizeSaveProfileData({predictQuizEnabled:true}).predictQuizEnabled,false);
+ assert.equal(normalizeSaveProfileData({predictQuizEnabled:true,predictQuizUserSet:true}).predictQuizEnabled,true);
+});

@@ -447,6 +447,7 @@ export interface SaveProfile {
   unlockedFactIds?: string[];
   adaptiveHintsEnabled?: boolean;
   predictQuizEnabled?: boolean;
+  predictQuizUserSet?: boolean;
   learningTelemetry?: import('./educationStrategy').LearningTelemetry;
   loadout?: import('./shopAndQuests').PlayerLoadout;
   debugCompleted?: Record<string, boolean>;

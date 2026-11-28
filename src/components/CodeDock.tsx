@@ -299,7 +299,7 @@ export const CodeDock: React.FC<CodeDockProps> = ({
   canRedo = false,
   showPathPreview = true,
   pathPreview = null,
-  predictQuizEnabled = true,
+  predictQuizEnabled = false,
   onChangeProgram,
   onChangeFunctionBody,
   onUndo,
