@@ -2,7 +2,7 @@ export type Cargo='medicine'|'tools';
 export type SupplyState={cargo:Cargo|null;delivered:readonly Cargo[]};
 export type SupplyAction='medicine'|'tools'|'deliver'|'unload';
 export const SUPPLY_DEPOT={x:0,z:3.5};
-export const SUPPLY_VILLAGES={medicine:{x:-10,z:-6,label:'West clinic'},tools:{x:8,z:-8,label:'East workshop'}} as const;
+export const SUPPLY_VILLAGES={medicine:{x:-14,z:-5,label:'West clinic'},tools:{x:8,z:-8,label:'East workshop'}} as const;
 export type SupplyPosition={x:number;y:number;z:number};
 export const startSupply=():SupplyState=>({cargo:null,delivered:[]});
 const near=(p:SupplyPosition,t:{x:number;z:number})=>Math.hypot(p.x-t.x,p.z-t.z)<=2&&Math.abs(p.y)<=.8;
