@@ -1943,7 +1943,6 @@ export class UnifiedWorldController {
       this.planetMetrics.rescuePhase='tool';this.planetMetrics.rescueReady=false;
       this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
       this.rescueScene?.update('tool',PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
-      this.updateRescueGuide();
     }
     this.planetBotX = PLANET_SPAWN.x;
     this.planetBotZ = PLANET_SPAWN.z;
@@ -1955,6 +1954,7 @@ export class UnifiedWorldController {
     this.planetMoveStrafe = 0;
     this.planetLaserFlashTimer = 0;
     this.planetMetricTimer = 0;
+    if(rescue)this.updateRescueGuide();
 
     this.planetWorld.magnetAuraMesh.visible = caps.hasMagnet;
     this.planetWorld.magnetAuraMesh.position.set(this.planetBotX, this.planetBotY + 0.14, this.planetBotZ);
