@@ -373,7 +373,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           <button
             type="button"
             onClick={onOpenMap}
-            aria-label="Level Map"
+            aria-label="Campaign Journey"
             className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-slate-600 bg-slate-800 text-sky-300 hover:border-sky-400 active:scale-95"
           >
             <LayoutGrid className="h-7 w-7" />
@@ -489,7 +489,7 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
       <div className="anim-pop touch-pan-y flex max-h-[92dvh] w-full max-w-2xl flex-col gap-3.5 overflow-y-auto rounded-3xl border-2 border-slate-600 bg-slate-900 p-4 shadow-2xl sm:gap-4 sm:p-5">
         <div className="flex flex-col gap-2" data-testid="map-compact-header">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="flex min-w-0 items-center gap-2 text-base font-black text-white"><LayoutGrid className="h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" /> Missions</h2>
+            <h2 className="flex min-w-0 items-center gap-2 text-base font-black text-white"><LayoutGrid className="h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" /> Journey</h2>
           <button
             type="button"
             onClick={() => {
@@ -652,6 +652,12 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
           </section>
         )}
 
+        {/* Story Campaign — overview by default; full original cards remain available. */}
+        {mapTab==='story'&&<>
+          <div className="flex items-center justify-between gap-2"><span className="text-sm font-black text-white">{detailedMap?'Mission list':'Journey'}</span><button type="button" aria-pressed={detailedMap} onClick={()=>setDetailedMap(v=>!v)} className="min-h-11 rounded-xl border border-slate-600 bg-slate-800 px-3 text-xs font-bold text-sky-100">{detailedMap?'Journey':'Mission List'}</button></div>
+          {!detailedMap&&<AdventureMap save={save} currentLevelId={currentLevelId} onSelectLevel={onSelectLevel} muted={save.muted}/>}
+        </>}
+        {mapTab==='story' && <details className="rounded-xl border border-slate-700 p-2"><summary className="cursor-pointer text-xs font-bold text-slate-200">Extra practice</summary><div className="mt-2 space-y-2">
         {mapTab==='story' && <section className="rounded-2xl border border-emerald-500/60 bg-emerald-950/30 p-3" data-testid="adventure-first-practice">
           <button type="button" aria-expanded={rescueOpen} onClick={()=>setRescueOpen(v=>!v)} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl bg-emerald-800 px-3 text-left font-black text-white"><span>🛟 Rescue Adventure · Try it</span><span aria-hidden="true">{rescueOpen?'−':'▶'}</span></button>
           {rescueOpen&&<RescueAdventure muted={save.muted}/>}
@@ -671,12 +677,7 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
             </div>
           </section>
         )}
-        {mapTab==='story' && (()=>{const level=allLevelsById.get(currentLevelId);const next=level?getJourneyPreview(level):null;return next?<JourneyCard next={next} locked={next.id<=LEVELS.length && next.id>save.unlockedLevel}/>:null;})()}
-        {/* Story Campaign — overview by default; full original cards remain available. */}
-        {mapTab==='story'&&<>
-          <div className="flex items-center justify-between gap-2"><span className="text-sm font-black text-white">{detailedMap?'Mission list':'Explore worlds'}</span><button type="button" aria-pressed={detailedMap} onClick={()=>setDetailedMap(v=>!v)} className="min-h-11 rounded-xl border border-slate-600 bg-slate-800 px-3 text-xs font-bold text-sky-100">{detailedMap?'World Map':'Mission List'}</button></div>
-          {!detailedMap&&<AdventureMap save={save} currentLevelId={currentLevelId} onSelectLevel={onSelectLevel} muted={save.muted}/>}
-        </>}
+        </div></details>}
         {mapTab === 'story' && detailedMap && (
         <div className="flex flex-col gap-3">
           {STORY_CHAPTERS.map((chapter) => {

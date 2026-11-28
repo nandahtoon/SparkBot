@@ -538,9 +538,9 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               </span>
             </button>
 
-            <button type="button" id="titleAdventureMapBtn" onClick={onOpenLevelMap} aria-label="Adventure Map"
+            <button type="button" id="titleAdventureMapBtn" onClick={onOpenLevelMap} aria-label="Adventure Journey"
               className="flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl border border-sky-400 bg-slate-900 px-3 text-sm font-bold text-sky-100">
-              <Map className="h-5 w-5" aria-hidden="true"/> Map
+              <Map className="h-5 w-5" aria-hidden="true"/> Journey
             </button>
           </div>
         </section>

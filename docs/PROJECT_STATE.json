@@ -43,10 +43,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_AI_STUDIO_RECONCILIATION",
+    "stage": "MAIN_GAME_JOURNEY",
     "status": "OWNER_TEST_CANDIDATE",
     "next": "MAIN_GAME_SPATIAL_ROUTE",
-    "nextGate": "Restore main gameplay wiring removed by voice commit, preserve voice features; exact CI then main merge. AI Studio local sync and physical QA pending; production HOLD.",
+    "nextGate": "Exact CI then owner testing main merge. Journey is campaign progression and actual track preview, not free roaming or geographic map; physical QA pending. Production HOLD.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -198,6 +198,14 @@
         "reconciliation": {
           "voiceHead": "e9b1860c9b91541bc76c8cf17a45dc2cb658af6c",
           "scope": "restore DirectDrive integration, objective display and victory copy while retaining character voice, mood and idle settings",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "mainSha": "c3f84300b5b37e9138bcece113d2a1497d1018c9",
+          "pr": 48,
+          "ciRun": 46189622131
+        },
+        "journey": {
+          "scope": "connected six chapter destinations, selected mission preview, actual progress and eligibility, explicit start, home recommended mission",
           "physical": "NOT_RUN",
           "production": "HOLD"
         }

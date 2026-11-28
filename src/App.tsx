@@ -3448,7 +3448,7 @@ export default function App() {
       <LevelMapModal
         visible={showMap}
         save={save}
-        currentLevelId={currentLevel.id}
+        currentLevelId={mode==='TITLE'?getRecommendedCampaignLevel(save).id:currentLevel.id}
         initialTab={mapInitialTab}
         onSelectLevel={(id) => {
           SFX.click();
