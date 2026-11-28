@@ -36,7 +36,7 @@ test('main entry selects actual spatial renderer before legacy build/code; codin
  const app=fs.readFileSync('src/App.tsx','utf8'),hud=fs.readFileSync('src/components/PlanetAdventureHud.tsx','utf8');
  assert.match(app,/const spatialEntry=!codingChallenge&&!junior&&worldRef.current\?createSpatialEntry\(lvl\):null/);
  assert.match(app,/const initialMode: WorldMode = spatialEntry\?'PLANET_ADVENTURE_3D'/);
- assert.match(app,/worldRef.current.startPlanetAdventure\(save.gentleSpeed,requiresRescueExpedition\(lvl\),requiresSupplyExpedition\(lvl\)\)/);
+ assert.match(app,/worldRef.current.startPlanetAdventure\(save.gentleSpeed,getSpatialMissionKind\(lvl\)\)/);
  assert.match(app,/onCodingChallenge=\{spatialVictory\?\(\)=>beginLevel\(currentLevel,false,false,true\)/);
  assert.match(app,/if\(energyExpeditionRef.current\)beginLevel\(currentLevel,false,juniorSession\);else handlePlayPlanetAdventure/);
  assert.match(hud,/directEntry\?'':' · 2\/2'/);
