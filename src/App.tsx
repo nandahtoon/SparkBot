@@ -1501,6 +1501,17 @@ export default function App() {
     syncDrive(next);SFX.unlock();
     world.playSimulation(next.result,{directFrom:session.result?.events.length??0});
   };
+  useEffect(()=>{
+    if(!drive||mode!=='SIMULATING'||paused||showMap||showProfile||showSettings)return;
+    const onKey=(e:KeyboardEvent)=>{
+      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&(e.target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))))return;
+      const keys:Record<string,DriveAction>={ArrowUp:'MOVE',ArrowDown:'BACK',j:'JUMP',k:'BACK_JUMP',b:'BOOST',w:'WAIT'};
+      const action=keys[e.key]??keys[e.key.toLowerCase()];
+      if(action){e.preventDefault();handleDriveAction(action);}
+    };
+    window.addEventListener('keydown',onKey);
+    return ()=>window.removeEventListener('keydown',onKey);
+  },[drive,mode,paused,showMap,showProfile,showSettings,currentLevel,chassis]);
   const handleRestartDrive=()=>{
     if(!driveRef.current||driveRef.current.busy||!worldRef.current)return;
     worldRef.current.stopSimulation();worldRef.current.setMode('SIMULATING');syncDrive(startDirectDrive());
@@ -1508,7 +1519,7 @@ export default function App() {
   const handleExitDrive=(useCode=false)=>{
     const session=driveRef.current;
     if(!session||session.busy)return;
-    if(useCode){applyProgramChange(session.commands);setFunctionBody([]);}
+    if(useCode){applyProgramChange(session.commands);}
     cancelDrive();setMode('CODE_3D');
   };
 
