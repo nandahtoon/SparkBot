@@ -18,6 +18,7 @@ import { PartIcon } from './Icons';
 
 interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
+  campaignTitle?: string;
   onMoveInput: (forward: number, strafe: number) => void;
   onJump: () => void;
   onBoost: () => void;
@@ -34,6 +35,7 @@ function formatSec(sec: number): string {
 
 export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   metrics,
+  campaignTitle,
   onMoveInput,
   onJump,
   onBoost,
@@ -52,6 +54,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   const bindDir = (dir: 'up' | 'down' | 'left' | 'right') => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
       heldDirsRef.current[dir] = true;
       syncDpad();
     },
@@ -64,6 +67,10 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
         heldDirsRef.current[dir] = false;
         syncDpad();
       }
+    },
+    onLostPointerCapture: () => {
+      heldDirsRef.current[dir] = false;
+      syncDpad();
     },
     onPointerCancel: () => {
       heldDirsRef.current[dir] = false;
@@ -100,6 +107,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
     >
       {/* Top Expedition Stats & Waypoint Compass */}
       <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle} · 2/2</p><p>{metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
         <div
           data-testid="planet-cores-counter"
           aria-label={`Energy Cores ${metrics.coresCollected} of ${metrics.totalCores}`}
@@ -165,7 +173,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           type="button"
           data-testid="planet-exit-btn"
           onClick={onExit}
-          aria-label="Exit to Game Room"
+          aria-label={campaignTitle?"Return to mission code":"Exit to Game Room"}
           className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl border-2 border-slate-600 bg-slate-900/95 text-rose-300 shadow-lg hover:border-rose-400 active:scale-95"
         >
           <LogOut className="h-4.5 w-4.5" />

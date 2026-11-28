@@ -43,10 +43,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_JOURNEY",
+    "stage": "MAIN_GAME_ENERGY_EXPEDITION",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "MAIN_GAME_SPATIAL_ROUTE",
-    "nextGate": "Exact CI then owner testing main merge. Journey is campaign progression and actual track preview, not free roaming or geographic map; physical QA pending. Production HOLD.",
+    "next": "MAIN_GAME_SPATIAL_MISSION_VARIETY",
+    "nextGate": "Exact CI and owner testing merge; physical validation of Level 17 route-to-crater-to-victory, abort/restart, touch/keyboard, low-end performance. No production or experimental PR merge.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -207,7 +207,17 @@
         "journey": {
           "scope": "connected six chapter destinations, selected mission preview, actual progress and eligibility, explicit start, home recommended mission",
           "physical": "NOT_RUN",
-          "production": "HOLD"
+          "production": "HOLD",
+          "mainSha": "e40dbf31affbfdefa206fb6aaa6a20e86ad2da89",
+          "pr": 49,
+          "ciRun": 46190293283
+        },
+        "energyExpedition": {
+          "base": "6ec7cfc1900bc992ef1600c4be28eef0328f13ce",
+          "scope": "Level 17 existing campaign: verified supply route then reuse existing 3D crater renderer for five cores and exit; one campaign reward, no arcade reward or new save fields",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "revert this scoped PR"
         }
       }
     }

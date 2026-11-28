@@ -579,7 +579,7 @@ export const BONUS_LEVELS: LevelDef[] = [
   },
   {
     id: 17, name: "Lightweight Delivery", ageLabel: 'Ch. 5 · Ages 8–12',
-    brief: "Collect all five energy cells along the longer supply route. Choose efficient parts and reuse a short program.",
+    brief: "Collect five supply cells along the route. Then explore the energy crater, recover five cores and reach its exit.",
     objective: {kind:'collect',requiredCrystals:5},
     isBonus: true, loopUnlocked: true, ifUnlocked: true, elseUnlocked: true,
     functionUnlocked: true, waitUnlocked: false,
