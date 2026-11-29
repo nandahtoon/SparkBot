@@ -27,6 +27,7 @@ import {
 import type { WorldMode } from '../three/worldScene';
 import { HazardIcon, PartIcon, SparkBotEmblem } from './Icons';
 import { MuteIndicator, useMuteFlash } from './MuteIndicator';
+import { OfflineIndicator } from './OfflineIndicator';
 import { CharacterVoiceButton } from './CharacterVoiceButton';
 
 export interface MoodCue {
@@ -268,6 +269,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             </div>
           </div>
 
+          <OfflineIndicator compact />
           {showTimerControl && (
             <button
               id="challengeTimerBtn"

@@ -45,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_RUNTIME_REFACTOR",
+    "stage": "MAIN_GAME_OFFLINE_STATUS_FIX",
     "status": "OWNER_TEST_CANDIDATE",
     "next": "DISTINCT_LEVEL_18_MAP",
-    "nextGate": "Owner-requested code cleanup only. Keep map differentiation and physical acceptance as next gate; no new levels, prototypes or production.",
+    "nextGate": "Verify offline status does not cover gameplay and physical disconnect/reconnect, then distinct Level 18 map. Existing PWA cold start and offline persistence still need device acceptance. No production.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -110,7 +110,7 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_RUNTIME_REFACTOR",
+      "id": "MAIN_GAME_OFFLINE_STATUS_FIX",
       "status": "EXACT_CI_REQUIRED"
     },
     "previousStage": {
@@ -275,6 +275,13 @@
       "scope": "Single typed spatial mission policy for eligibility, UI goals/title/victory and renderer mode; remove repeated campaign conditions and collectible initialization. Existing behavior and save schema preserved by design.",
       "physical": "NOT_RUN",
       "production": "HOLD",
+      "rollback": "Revert scoped PR"
+    },
+    "offlineStatusFix": {
+      "base": "9f5336179991bc80a7593f908f292ea42dad4243",
+      "scope": "Owner screenshot: persistent bottom offline banner obscures coding controls. Move status inline into existing title/HUD; refresh browser network state on resume. No service worker, save or gameplay rule changes.",
+      "physical": "NOT_RUN",
+      "offlineColdStart": "NOT_RUN",
       "rollback": "Revert scoped PR"
     }
   },
