@@ -22,6 +22,7 @@ interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
   campaignTitle?: string;
   directEntry?: boolean;
+  onCurrentDeliver?:()=>void;
   onAquaInteract?:()=>void;
   onAquaDepth?:(dir:-1|1)=>void;
   onTideInteract?:()=>void;
@@ -45,6 +46,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   metrics,
   campaignTitle,
   directEntry=false,
+  onCurrentDeliver,
   onAquaInteract,
   onAquaDepth,
   onTideInteract,
@@ -121,8 +123,8 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
     >
       {/* Top Expedition Stats & Waypoint Compass */}
       <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
-        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle}{directEntry?'':' · 2/2'}</p><p>{metrics.aqua?(!metrics.aqua.active?'Deploy Aqua Form at the research dock':metrics.aqua.recorded.length===6?'Return to dock at seabed height and upload':'Observe three stations and collect three samples'):metrics.tide?(metrics.tide.scanned.length===5?'Return to the research dock and upload':'Explore the reef · scan five samples'):metrics.supply?(metrics.supply.cargo?'Deliver '+metrics.supply.cargo+' to '+metrics.objectiveLabel:'Return to depot and choose cargo'):metrics.rescuePhase?'Find '+metrics.objectiveLabel+' · '+rescueTarget(metrics.rescuePhase).action:metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
-        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&!metrics.aqua&&<div
+        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle}{directEntry?'':' · 2/2'}</p><p>{metrics.current?(metrics.current.crossed.length===3?'Deliver supplies at the station':'Wait on the safe deck, cross when the gate opens'):metrics.aqua?(!metrics.aqua.active?'Deploy Aqua Form at the research dock':metrics.aqua.recorded.length===6?'Return to dock at seabed height and upload':'Observe three stations and collect three samples'):metrics.tide?(metrics.tide.scanned.length===5?'Return to the research dock and upload':'Explore the reef · scan five samples'):metrics.supply?(metrics.supply.cargo?'Deliver '+metrics.supply.cargo+' to '+metrics.objectiveLabel:'Return to depot and choose cargo'):metrics.rescuePhase?'Find '+metrics.objectiveLabel+' · '+rescueTarget(metrics.rescuePhase).action:metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
+        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&!metrics.aqua&&!metrics.current&&<div
           data-testid="planet-cores-counter"
           aria-label={`Energy Cores ${metrics.coresCollected} of ${metrics.totalCores}`}
           className={`flex h-8 items-center gap-1 rounded-xl border px-2 tabular-nums text-xs font-black shadow-lg backdrop-blur-sm sm:h-9 sm:px-2.5 sm:text-sm ${
@@ -137,7 +139,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           </span>
         </div>}
 
-        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&!metrics.aqua&&<div
+        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&!metrics.aqua&&!metrics.current&&<div
           data-testid="planet-gate-status"
           aria-label={metrics.gateUnlocked ? 'Gate Open' : 'Gate Locked'}
           className={`flex h-9 w-9 items-center justify-center rounded-xl border-2 shadow-lg ${
@@ -153,6 +155,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           )}
         </div>}
 
+        {metrics.current&&<div className="rounded-xl border border-cyan-400 bg-slate-900 px-2 py-2 text-xs font-bold text-cyan-100">Gates {metrics.current.crossed.length}/3 · {metrics.current.crossed.length===3?'Deliver':metrics.currentOpen?'GO · '+Math.ceil(metrics.currentSeconds??0)+'s':'WAIT · '+Math.ceil(metrics.currentSeconds??0)+'s'}</div>}
         {metrics.aqua&&<div aria-live="polite" className="rounded-xl border border-cyan-400 bg-slate-900 px-2 py-2 text-xs font-bold text-cyan-100">{metrics.aqua.active?'Aqua Form':'Ground Form'} · {metrics.aqua.recorded.filter(id=>id.startsWith('observe')).length}/3 observations · {metrics.aqua.recorded.filter(id=>id.startsWith('sample')).length}/3 samples</div>}
         {metrics.tide&&<div aria-live="polite" className="rounded-xl border border-cyan-400 bg-slate-900 px-2 py-2 text-xs font-bold text-cyan-100">Samples {metrics.tide.scanned.length}/5</div>}
         {metrics.supply&&<div aria-live="polite" className="rounded-xl border border-sky-400 bg-slate-900 px-2 py-2 text-xs font-bold text-sky-100">Deliveries {metrics.supply.delivered.length}/2 · Cargo: {metrics.supply.cargo??"None"}</div>}
@@ -171,7 +174,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           <span className="text-teal-300">{metrics.objectiveDistance}m</span>
         </div>
 
-        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&!metrics.aqua&&<div
+        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&!metrics.aqua&&!metrics.current&&<div
           aria-label={`Scrap Bolts ${metrics.boltsCollected}`}
           className="flex h-9 items-center gap-1 rounded-xl border-2 border-amber-400/80 bg-slate-900/95 px-2.5 tabular-nums text-xs font-black text-amber-300 shadow-lg"
         >
@@ -230,6 +233,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           })}
         </div>
 
+        {metrics.current&&<button type="button" onClick={onCurrentDeliver} disabled={!metrics.currentReady} className="pointer-events-auto mx-auto min-h-12 w-full max-w-xs rounded-xl bg-cyan-300 px-3 text-sm font-black text-slate-950 disabled:bg-slate-800 disabled:text-slate-400">{metrics.currentReady?'Deliver supplies':metrics.current.crossed.length===3?'Find supply station':metrics.currentOpen?'GO — Cross gate':'WAIT — Watch signal'}</button>}
         {metrics.aqua&&<div className="mx-auto flex max-w-sm flex-col gap-1 text-center"><span className="rounded-lg bg-slate-950/90 px-2 py-1 text-xs text-cyan-100">Height {(metrics.aquaHeight??0).toFixed(1)}m · Target {metrics.aquaTargetHeight??0}m</span><button type="button" onClick={onAquaInteract} disabled={!metrics.aquaReady} className="pointer-events-auto min-h-12 rounded-xl bg-cyan-300 px-3 text-sm font-black text-slate-950 disabled:bg-slate-800 disabled:text-slate-400">{metrics.aquaReady?metrics.aquaAction:'Find '+metrics.objectiveLabel}</button></div>}
         {metrics.tide&&<button type="button" onClick={onTideInteract} disabled={!metrics.tideReady} className="pointer-events-auto mx-auto min-h-12 w-full max-w-xs rounded-xl bg-cyan-300 px-3 text-sm font-black text-slate-950 disabled:bg-slate-800 disabled:text-slate-400">{metrics.tideReady?metrics.tideAction:'Find '+metrics.objectiveLabel}</button>}
         {metrics.supply&&<div className="mx-auto flex max-w-sm flex-wrap justify-center gap-1">{(metrics.supplyActions??[]).map(action=><button key={action} type="button" onClick={()=>onSupplyInteract?.(action)} className="pointer-events-auto min-h-12 flex-1 rounded-xl bg-emerald-400 px-2 text-sm font-black text-slate-950">{action==='medicine'?'Load medicine':action==='tools'?'Load tools':action==='unload'?'Unload':'Deliver cargo'}</button>)}{!metrics.supplyActions?.length&&<span className="rounded-lg bg-slate-950/90 px-2 py-1 text-xs text-slate-100">Follow the compass to {metrics.objectiveLabel}</span>}</div>}
@@ -276,7 +280,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
 
           {/* Right-Side Tactile 3D Equipment Ability & Jump Buttons */}
           <div className="pointer-events-auto flex shrink-0 items-end gap-2">
-            {metrics.aqua?<><button type="button" disabled={!metrics.aqua.active||metrics.aqua.heightIndex===0} onClick={()=>onAquaDepth?.(-1)} aria-label="Dive lower" className="flex min-h-12 w-14 flex-col items-center justify-center rounded-xl bg-cyan-700 text-white disabled:opacity-40"><ArrowDown className="h-5 w-5"/><span className="text-xs font-bold">Dive</span></button><button type="button" disabled={!metrics.aqua.active||metrics.aqua.heightIndex===2} onClick={()=>onAquaDepth?.(1)} aria-label="Swim higher" className="flex min-h-12 w-14 flex-col items-center justify-center rounded-xl bg-cyan-700 text-white disabled:opacity-40"><ArrowUp className="h-5 w-5"/><span className="text-xs font-bold">Rise</span></button></>:<>
+            {metrics.current?null:metrics.aqua?<><button type="button" disabled={!metrics.aqua.active||metrics.aqua.heightIndex===0} onClick={()=>onAquaDepth?.(-1)} aria-label="Dive lower" className="flex min-h-12 w-14 flex-col items-center justify-center rounded-xl bg-cyan-700 text-white disabled:opacity-40"><ArrowDown className="h-5 w-5"/><span className="text-xs font-bold">Dive</span></button><button type="button" disabled={!metrics.aqua.active||metrics.aqua.heightIndex===2} onClick={()=>onAquaDepth?.(1)} aria-label="Swim higher" className="flex min-h-12 w-14 flex-col items-center justify-center rounded-xl bg-cyan-700 text-white disabled:opacity-40"><ArrowUp className="h-5 w-5"/><span className="text-xs font-bold">Rise</span></button></>:<>
             <button
               type="button"
               data-testid="planet-laser-btn"
