@@ -14,7 +14,7 @@
 <label>Loadout <select id="loadout"><option value="bare">Bare / boots</option><option value="wheels">Wheels</option><option value="treads">Treads</option><option value="jump">Jump</option><option value="boost">Boost</option><option value="mega">Mega equipped</option><option value="aqua">Aqua</option><option value="aero">Aero (jump + boost pose)</option><option value="space">Space (SparkBot prototype)</option></select></label>
 <label>Accessory <select id="accessory"><option value="">None</option><option value="explorer_cap">Explorer cap</option><option value="holo_visor">Holo visor</option><option value="antenna_halo">Orbital halo</option><option value="star_crown">Star crown</option></select></label>
 <label>Pose <select id="pose"><option value="neutral">Idle</option><option value="happy">Happy</option><option value="boost">Boost</option><option value="scan">Scan</option></select></label>
-<label>Rotate <input type="checkbox" id="spin"></label>
+<label>Geometry <select id="geometry"><option value="detail">Detail</option><option value="eco">Eco</option></select></label><label>Rotate <input type="checkbox" id="spin"></label>
 </fieldset>
 <fieldset><legend>Turnaround</legend><button data-angle="0">Front</button><button data-angle="45">3/4 front</button><button data-angle="90">Side</button><button data-angle="135">3/4 back</button><button data-angle="180">Back</button><button id="capture">Save PNG</button></fieldset>
 <div id="stage" aria-label="3D character preview"></div><p id="metrics" aria-live="off">Starting renderer…</p><p id="error" role="alert"></p>
@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createRobotRig } from '../src/three/robotRig.ts';
+import { ECO_GRAPHICS_BUDGET, ULTRA_GRAPHICS_BUDGET } from '../src/game/graphicsConfig.ts';
 import { createAquaForm } from '../src/three/aquaForm.ts';
 import { createSpaceForm } from '../src/three/spaceForm.ts';
 import { createProceduralTextures } from '../src/three/materials.ts';
@@ -46,6 +47,7 @@ const aquaForm=createAquaForm(rig.visual), spaceForm=createSpaceForm(rig.visual)
 const loadouts={space:[],aero:[[1,0,'thrusters'],[0,0,'booster']],aqua:[],bare:[],wheels:[[2,0,'wheels']],treads:[[2,0,'treads']],jump:[[2,0,'wheels'],[1,0,'thrusters']],boost:[[2,0,'wheels'],[0,0,'booster']],mega:[[2,0,'treads'],[1,0,'thrusters'],[0,0,'booster'],[1,2,'laser'],[2,1,'magnet']]};
 function apply(){if(loadout.value==='space'){character.value='sparkbot';accessory.value='';}character.disabled=accessory.disabled=loadout.value==='space';rig.setCharacter(character.value);rig.applyPaintConfig(createDefaultPaintConfig('amber',character.value));const grid=createEmptyChassis();for(const [r,c,p] of loadouts[loadout.value])grid[r][c]=p;rig.applyChassis(grid);rig.setAccessory(accessory.value||null);}
 for(const el of [character,loadout,accessory])el.addEventListener('change',apply);
+get('geometry').addEventListener('change',()=>rig.setQualityBudget(get('geometry').value==='eco'?ECO_GRAPHICS_BUDGET:ULTRA_GRAPHICS_BUDGET));
 let angle=0;for(const btn of document.querySelectorAll('[data-angle]'))btn.addEventListener('click',()=>{spin.checked=false;angle=Number(btn.dataset.angle)*Math.PI/180;});
 const resize=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
 const observer=new ResizeObserver(resize);observer.observe(stage);resize();apply();
