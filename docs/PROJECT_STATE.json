@@ -45,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_TIDE_SURVEY",
+    "stage": "MAIN_GAME_TIDE_RESTORE",
     "status": "OWNER_TEST_CANDIDATE",
     "next": "PHYSICAL_TIDE_SURVEY_ACCEPTANCE",
-    "nextGate": "Verify Level 21 actual distinct reef map, five scans, dock upload, optional coding, reset/exit and save, and retest 13/17/18. No feature expansion or production until acceptance.",
+    "nextGate": "Owner requests next and main merge. Restore lost Level 21 integration first. Physical 21 acceptance remains unverified; Level 22 Aqua next, not yet implemented. No production.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -136,7 +136,7 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_TIDE_SURVEY",
+      "id": "MAIN_GAME_TIDE_RESTORE",
       "status": "EXACT_CI_REQUIRED"
     },
     "previousStage": {
@@ -329,6 +329,12 @@
       "mainSha": "8612edffeea5069131382c0f8c1a3c667f998cbe",
       "pr": 58,
       "ciRun": 46206793864
+    },
+    "tideRestore": {
+      "regressionHead": "837276879aad34a954d2c6109ea596ed2945474a",
+      "verifiedSource": "fba7d251376f71dc900f5aa4ccc39034719f02eb",
+      "scope": "Restore 16 files whose blob hashes matched pre-Level-21 revision. Keep all other live content and history. Original PR #59 CI 46207737368 PASS; restore CI required. Physical Level 21 NOT_RUN; owner-reported 13/17/18 PASS retained.",
+      "rollback": "Revert scoped PR only if necessary."
     }
   },
   "requiredReads": [
