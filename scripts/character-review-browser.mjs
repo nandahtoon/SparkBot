@@ -53,6 +53,14 @@ try {
     results.push({name,metrics:await check()});
     await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
   }
+  await page.selectOption('#loadout','aero');
+  for(const angle of ['0','90','180']){
+    await page.locator('[data-angle="'+angle+'"]').click();
+    await page.waitForTimeout(1500);
+    const name='sparkbot-aero-'+angle;
+    results.push({name,metrics:await check()});
+    await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
+  }
   await page.selectOption('#loadout','mega');
   await page.setViewportSize({width:390,height:844});
   await page.locator('[data-angle="0"]').click();
