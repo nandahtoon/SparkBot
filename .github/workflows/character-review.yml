@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'src/three/robotRig.ts'
+      - 'src/three/aquaForm.ts'
+      - 'src/three/aquaScene.ts'
+      - 'src/three/spaceForm.ts'
+      - 'src/three/worldScene.ts'
+      - 'tests/sparkbot.test.ts'
+      - 'src/game/spatialAqua.test.ts'
+      - 'docs/CHARACTER_V2_REVIEW.md'
       - 'tools/character-review.html'
       - 'scripts/character-review-browser.mjs'
       - '.github/workflows/character-review.yml'
