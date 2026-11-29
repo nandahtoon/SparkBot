@@ -1085,3 +1085,146 @@ test('Bot Painter provides 3 curated chassis color themes, normalizes safely, pe
   assert.match(appSrc, /handleChangeBotTheme/);
   assert.match(appSrc, /onChangeBotTheme=\{handleChangeBotTheme\}/);
 });
+
+
+test('Character Collection V2 uses the shared rig and resets character-only meshes on selection', async () => {
+  const THREE = await import('three');
+  const { createRobotRig } = await import('../src/three/robotRig');
+  const tex = new THREE.CanvasTexture({} as HTMLCanvasElement);
+  const textures = {
+    hazard: tex, floorDeck: tex, floorBump: tex, magWall: tex, metalBump: tex,
+    ceramicNormal: tex, ceramicRoughness: tex, brushedMetalNormal: tex,
+    chassisPanel: tex, solarCells: tex, mudTex: tex, rampTex: tex,
+    shadowBlob: tex, skyDome: tex, turntableGlow: tex, chibiIris: tex, chestCore: tex,
+    decals: { none: tex, stripes: tex, stars: tex, lightning: tex, flames: tex, leaf: tex, hearts: tex, checker: tex },
+    dispose: () => tex.dispose()
+  };
+  const rig = createRobotRig(textures, true);
+  const get = (name: string) => {
+    const obj = rig.root.getObjectByName(name);
+    assert.ok(obj, name);
+    return obj;
+  };
+  const visible = (name: string) => {
+    let node: import('three').Object3D | null = get(name);
+    while (node) {
+      if (!node.visible) return false;
+      node = node.parent;
+    }
+    return true;
+  };
+  const markers = ['v2-sprout-crest', 'v2-nova-owl-mask', 'v2-learn-star-pupil--1', 'v2-learn-star-pupil-1', 'v2-learn-orbit', 'v2-explorer-pack'];
+  try {
+    for (const id of ['sparkbot', 'sprout', 'nova', 'robobuddy', 'learnbot', 'sparkbot'] as const) {
+      rig.setCharacter(id);
+      const expected = [id === 'sprout', id === 'nova', id === 'learnbot', id === 'learnbot', id === 'learnbot', id === 'sprout' || id === 'robobuddy'];
+      assert.deepEqual(markers.map(visible), expected, id);
+      if (id === 'sprout' || id === 'robobuddy') {
+        const roll = get('v2-explorer-roll') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshStandardMaterial>;
+        assert.equal(roll.material.color.getHex(), id === 'sprout' ? 0x65a30d : 0x2563eb);
+      }
+    }
+    // Preserve every track hardware transform while reducing repeated draw submissions.
+    const trackGrid = E.createEmptyChassis();
+    trackGrid[2][0] = 'treads';
+    rig.applyChassis(trackGrid);
+    const batches: import('three').InstancedMesh[] = [];
+    rig.root.traverse(obj => {
+      if (obj instanceof THREE.InstancedMesh && (obj.name === 'v2-track-cleats' || obj.name === 'v2-sprocket-teeth')) batches.push(obj);
+    });
+    assert.equal(batches.length, 8);
+    assert.equal(batches.filter(b => b.name === 'v2-track-cleats').reduce((sum,b) => sum + b.count, 0), 30);
+    assert.equal(batches.filter(b => b.name === 'v2-sprocket-teeth').reduce((sum,b) => sum + b.count, 0), 48);
+    for (const batch of batches) {
+      assert.ok(visible(batch.name));
+      const matrix = new THREE.Matrix4();
+      for(let i=0;i<batch.count;i++){
+        batch.getMatrixAt(i,matrix);
+        assert.ok(matrix.elements.every(Number.isFinite));
+      }
+    }
+    rig.applyChassis(E.createEmptyChassis());
+    assert.equal(visible('v2-track-cleats'), false);
+    // Exercise the actual wing hinges through boost and idle; no gameplay changes.
+    const boostGrid = E.createEmptyChassis();
+    boostGrid[0][0] = 'booster';
+    rig.applyChassis(boostGrid);
+    const wing = get('v2-booster-wing-1');
+    const frame = {dt: 1/60, time: 0, mood: 'neutral' as const, speed: 0, isMoving: false, isAirborne: false, tiltPitch: 0, tiltRoll: 0, lookX: 0, lookY: 0, buildTargetSlot: null, buildTimer: 0, celebrateTimer: 0, touchTimer: 0, scanMatch: null, shieldActive: false, turboActive: false};
+    for (let i = 0; i < 90; i++) rig.update({...frame, time: i/60, mood: 'boost', turboActive: true});
+    assert.ok(Math.abs(wing.rotation.y + 0.06) < 0.01);
+    for (let i = 90; i < 180; i++) rig.update({...frame, time: i/60});
+    assert.ok(Math.abs(wing.rotation.y + 0.55) < 0.01);
+    rig.applyChassis(E.createEmptyChassis());
+    // Real rig: cosmetics must never compete with rear equipment, in either order.
+    for (const id of ['sprout', 'robobuddy', 'nova'] as const) {
+      const cosmetic = id === 'nova' ? 'v2-nova-wing-1' : 'v2-explorer-pack';
+      for (const part of ['thrusters', 'booster'] as const) {
+        const empty = E.createEmptyChassis();
+        const equipped = E.createEmptyChassis();
+        equipped[1][0] = part;
+        rig.applyChassis(empty);
+        rig.setCharacter(id);
+        assert.equal(visible(cosmetic), true);
+        rig.applyChassis(equipped);
+        assert.equal(visible(cosmetic), false);
+        if (id === 'sprout') assert.equal(visible('v2-sprout-scarf-tail'), false);
+        rig.setCharacter('sparkbot');
+        rig.setCharacter(id);
+        assert.equal(visible(cosmetic), false);
+        rig.applyChassis(empty);
+        assert.equal(visible(cosmetic), true);
+        if (id === 'sprout') assert.equal(visible('v2-sprout-scarf-tail'), true);
+      }
+    }
+  } finally {
+    rig.dispose();
+    tex.dispose();
+  }
+});
+
+test('V2 Aqua attachment deploys, hides, resets and releases its parent', async () => {
+  const THREE = await import('three');
+  const { createAquaForm } = await import('../src/three/aquaForm');
+  const parent = new THREE.Group();
+  const aqua = createAquaForm(parent);
+  const left = aqua.group.getObjectByName('v2-aqua-hinge--1')!;
+  const right = aqua.group.getObjectByName('v2-aqua-hinge-1')!;
+  assert.equal(aqua.group.visible,false);
+  aqua.update(true,10);
+  assert.equal(aqua.group.visible,true);
+  assert.ok(Math.abs(right.rotation.z-1.32)<.001);
+  assert.ok(Math.abs(left.rotation.z+right.rotation.z)<.001);
+  aqua.update(true,10.7);
+  assert.ok(Math.abs(right.rotation.z)<.21);
+  assert.ok(Math.abs(right.rotation.y)<.001);
+  aqua.hide();
+  assert.equal(aqua.group.visible,false);
+  aqua.update(true,40);
+  assert.ok(Math.abs(right.rotation.z-1.32)<.001);
+  aqua.update(false,41);
+  assert.equal(aqua.group.visible,false);
+  aqua.dispose();
+  assert.equal(parent.children.length,0);
+});
+
+test('V2 Space studio prototype retains mirrored deployment and cleans up', async () => {
+  const THREE = await import('three');
+  const { createSpaceForm } = await import('../src/three/spaceForm');
+  const parent = new THREE.Group(), space = createSpaceForm(parent);
+  const left = space.group.getObjectByName('v2-space-panel--1')!;
+  const right = space.group.getObjectByName('v2-space-panel-1')!;
+  assert.equal(space.group.visible,false);
+  space.update(true,2);
+  assert.equal(space.group.visible,true);
+  assert.ok(Math.abs(right.rotation.z-1.42)<.001);
+  space.update(true,2.8);
+  assert.ok(Math.abs(right.rotation.z-.08)<.001);
+  assert.ok(Math.abs(left.rotation.z+right.rotation.z)<.001);
+  space.update(false,3);
+  assert.equal(space.group.visible,false);
+  space.update(true,20);
+  assert.ok(Math.abs(right.rotation.z-1.42)<.001);
+  space.dispose();
+  assert.equal(parent.children.length,0);
+});
