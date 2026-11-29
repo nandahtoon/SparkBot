@@ -1,5 +1,5 @@
 // Original authored loft geometry, deterministic; no external packages or textures.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 function authorArmor(){
  const bytes=[];const bufferViews=[],accessors=[],meshes=[],nodes=[];
  const append=(values,kind,type,count,min,max)=>{
@@ -38,6 +38,25 @@ function authorArmor(){
  return {asset:{version:"2.0",generator:"SparkBot V3 original loft authoring v1"},scene:0,scenes:[{nodes:nodes.map((_,i)=>i)}],nodes,meshes,materials:[{name:"Paintable ceramic",pbrMetallicRoughness:{baseColorFactor:[.85,.86,.88,1],metallicFactor:.15,roughnessFactor:.35}}],accessors,bufferViews,buffers:[{byteLength:bytes.length,uri:"data:application/octet-stream;base64,"+encoded}]};
 }
 const asset=authorArmor();
-const json=JSON.stringify(asset);
-writeFileSync(new URL('../src/three/assets/characterArmor.v3.json',import.meta.url),json+'\n');
-if(process.argv.includes('--export'))writeFileSync('sparkbot-v3-armor.gltf',json+'\n');
+const json=JSON.stringify(asset)+'\n';
+const target=new URL('../src/three/assets/characterArmor.v3.json',import.meta.url);
+if(process.argv.includes('--check')){
+ if(readFileSync(target,'utf8')!==json)throw Error('Armor source and generated asset differ');
+ console.log('Armor source reproducibility PASS:',asset.meshes.length,'meshes');
+}else{
+ writeFileSync(target,json);
+}
+if(process.argv.includes('--export')){
+ writeFileSync('sparkbot-v3-armor.gltf',json);
+ const binary=Buffer.from(asset.buffers[0].uri.split(',')[1],'base64');
+ delete asset.buffers[0].uri;
+ const j=Buffer.from(JSON.stringify(asset));
+ const jl=(j.length+3)&~3,bl=(binary.length+3)&~3;
+ const glb=Buffer.alloc(12+8+jl+8+bl);
+ glb.writeUInt32LE(0x46546c67,0);glb.writeUInt32LE(2,4);glb.writeUInt32LE(glb.length,8);
+ glb.writeUInt32LE(jl,12);glb.writeUInt32LE(0x4e4f534a,16);
+ glb.fill(0x20,20,20+jl);j.copy(glb,20);
+ glb.writeUInt32LE(bl,20+jl);glb.writeUInt32LE(0x004e4942,24+jl);binary.copy(glb,28+jl);
+ writeFileSync('sparkbot-v3-armor.glb',glb);
+ console.log('Exported glTF and GLB; library meshes overlap at origin by design, import and select by name.');
+}
