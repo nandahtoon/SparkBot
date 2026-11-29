@@ -1978,10 +1978,14 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     return g;
   };
 
+  const boosterWingHinges: Array<{ side: number; wing: THREE.Group }> = [];
   [-1, 1].forEach((side) => {
     const wingAssembly = new THREE.Group();
+    wingAssembly.name = `v2-booster-wing-${side}`;
     wingAssembly.position.set(side * 0.12, 0.04, 0.02);
     wingAssembly.rotation.z = side * 0.2;
+    wingAssembly.rotation.y = -side * 0.55;
+    boosterWingHinges.push({ side, wing: wingAssembly });
 
     const wingMesh = new THREE.Mesh(makeSweptWingGeo(side), mats.boosterPink);
     wingMesh.castShadow = !isSoftwareGl;
@@ -3039,6 +3043,12 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       boostFlame.scale.set(1.04, 0.94 + Math.sin(p.time * 38) * 0.3, 1.04);
     }
     if (boosterGroup.visible) {
+      // Sweep rearward at rest, deploy outwards when the actual booster fires.
+      // Rotation is visual-only and does not change chassis or movement logic.
+      for (const { side, wing } of boosterWingHinges) {
+        wing.rotation.y = THREE.MathUtils.damp(wing.rotation.y, -side * (fireBooster ? 0.06 : 0.55), 9, dt);
+        wing.rotation.z = THREE.MathUtils.damp(wing.rotation.z, side * (fireBooster ? 0.13 : 0.32), 9, dt);
+      }
       for (let i = 0; i < boosterPetals.length; i++) {
         const bp = boosterPetals[i];
         bp.mesh.rotation.x = -0.14 + nozzleFlare * 0.28;
