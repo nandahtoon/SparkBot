@@ -17,7 +17,7 @@ import {
 import {getLevelById} from './levels';
 import {createEmptyChassis,simulateProgram,findShortestTrackPlan,computeChassisInfo} from './simulator';
 import type {CodeBlock} from './types';
-import {createInitialPlanetMetrics,derivePlanetCapabilities,getPlanetGroundY} from './planetAdventure';
+import {createInitialPlanetMetrics,derivePlanetCapabilities} from './planetAdventure';
 import {requiresSupplyExpedition,beginEnergyExpedition,canFinishEnergyExpedition} from './energyExpedition';
 const depot={...SUPPLY_DEPOT,y:0};
 const village=(c:Cargo)=>({...SUPPLY_VILLAGES[c],y:0});
@@ -44,7 +44,7 @@ test('both delivery orders valid; no duplicate rewards, compass points at matchi
   }
   assert.equal(s.delivered.length,2);assert.deepEqual(supplyActions(s,depot),[]);
  }
- for(const p of [depot,village('medicine'),village('tools')])assert.equal(getPlanetGroundY(p.x,p.z),0);
+ for(const p of [depot,village('medicine'),village('tools')])assert.equal(getVillageGroundY(p.x,p.z),0);
 });
 test('Level 18 requires verified route and both different deliveries, not rescue or energy completion',()=>{
  const l=getLevelById(18)!;
@@ -66,7 +66,7 @@ test('world uses real player position and completion requires both deliveries',(
  const w=fs.readFileSync('src/three/worldScene.ts','utf8'),a=fs.readFileSync('src/App.tsx','utf8'),h=fs.readFileSync('src/components/PlanetAdventureHud.tsx','utf8');
  assert.match(w,/interactSupply\(m\.supply,\{x:this\.planetBotX,y:this\.planetBotY,z:this\.planetBotZ\},action\)/);
  assert.match(w,/if\(next\.delivered\.length===2\)\{m\.status='won'/);
- assert.match(a,/requiresSupplyExpedition\(cur\.currentLevel\)/);
+ assert.match(a,/getSpatialMissionKind\(cur\.currentLevel\)/);
  assert.match(h,/onSupplyInteract\?\.\(action\)/);
 });
 test('Level 18 uses distinct sunlit valley village terrain, roads, landmarks, and isolates alien crater world',()=>{
@@ -92,4 +92,20 @@ test('Level 18 uses distinct sunlit valley village terrain, roads, landmarks, an
  assert.match(worldSrc,/0x87ceeb/);
  assert.match(worldSrc,/isPointBlockedInVillage/);
  assert.match(worldSrc,/getVillageGroundY/);
+});
+
+test('Studio village renderer retains typed dispatch for rescue, energy, supply and arcade',()=>{
+ const w=fs.readFileSync('src/three/worldScene.ts','utf8');
+ const start=w.slice(w.indexOf('public startPlanetAdventure('),w.indexOf('private updateSupplyGuide()'));
+ assert.match(start,/startPlanetAdventure\(gentle: boolean, mission\?: SpatialMissionKind\)/);
+ assert.match(start,/const rescue = mission === 'rescue'/);
+ assert.match(start,/const supply = mission === 'supply'/);
+ assert.match(start,/if\(supply\)\{[\s\S]*?this.planetWorld.planetGroup.visible = false[\s\S]*?createSupplyScene\(this.isSoftwareGl\)/);
+ assert.match(start,/if\(rescue\)\{[\s\S]*?createRescueScene\(\)/);
+ assert.match(start,/this.supplyScene.group.visible=false/);
+ assert.match(start,/this.planetWorld.resetCollectibles\(\)/);
+ const app=fs.readFileSync('src/App.tsx','utf8');
+ assert.match(app,/startPlanetAdventure\(save.gentleSpeed,getSpatialMissionKind\(lvl\)\)/);
+ assert.match(app,/startPlanetAdventure\(cur.save.gentleSpeed,getSpatialMissionKind\(cur.currentLevel\)\)/);
+ assert.match(app,/startPlanetAdventure\(save.gentleSpeed\);/);
 });
