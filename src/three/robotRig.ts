@@ -968,6 +968,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   scarfCollar.position.set(0, 1.24, -0.01);
 
   const scarfTailPivot = new THREE.Group();
+  scarfTailPivot.name = 'v2-sprout-scarf-tail';
   scarfTailPivot.position.set(-0.28, 1.22, 0.18);
   const scarfTail1 = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.08, 0.42, 4, 0.035), redScarfMat);
   scarfTail1.position.set(-0.1, -0.02, 0.18);
@@ -1048,6 +1049,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   });
   [-1, 1].forEach((side) => {
     const wPivot = new THREE.Group();
+    wPivot.name = `v2-nova-wing-${side}`;
     wPivot.position.set(side * 0.48, 0.98, 0.22);
     for (let f = 0; f < 5; f++) {
       const len = 0.62 - f * 0.075;
@@ -2258,6 +2260,14 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   };
 
   let activeCharacter: BotCharacterId = 'sparkbot';
+  // Reserve the rear mounting envelope for functional equipment. Cosmetic parts
+  // return automatically when the equipment is removed, regardless of update order.
+  function syncCharacterEquipmentFit() {
+    const rearOccupied = thrustersGroup.visible || boosterGroup.visible;
+    backpackGroup.visible = !rearOccupied && (activeCharacter === 'sprout' || activeCharacter === 'robobuddy');
+    scarfTailPivot.visible = !rearOccupied;
+    for (const wing of wingPivots) wing.visible = !rearOccupied;
+  }
   let currentEyeXSpan = 0.24;
 
   const popScales: Record<PartId, number> = {
@@ -2332,7 +2342,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     novaWingsGroup.visible = norm === 'nova';
     roboBuddyHatGroup.visible = norm === 'robobuddy';
     roboBuddyBodyGroup.visible = norm === 'robobuddy';
-    backpackGroup.visible = norm === 'sprout' || norm === 'robobuddy';
+    syncCharacterEquipmentFit();
     learnBotHeadGroup.visible = isLearn;
     learnBotBodyGroup.visible = isLearn;
     sparkBotChestGroup.visible = norm === 'sparkbot';
@@ -2404,6 +2414,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       }
       prevVisible[pid] = vis;
     });
+    syncCharacterEquipmentFit();
 
     if (hoverSlot) {
       const off = CHASSIS_SLOT_OFFSETS[`${hoverSlot.r},${hoverSlot.c}`] || [0, 0.85, 0];
