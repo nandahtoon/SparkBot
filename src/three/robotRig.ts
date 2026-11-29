@@ -475,7 +475,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   const torsoGroup = new THREE.Group();
   visual.add(torsoGroup);
 
-  const chassisMesh = new THREE.Mesh(
+  const chassisMesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>(
     new RoundedBoxGeometry(0.94, 0.78, 0.82, 6, 0.25),
     mats.body
   );
