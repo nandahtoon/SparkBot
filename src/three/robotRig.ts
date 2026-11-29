@@ -27,6 +27,7 @@ import {
   type ChibiEyeHandle
 } from './botChibiCraft';
 import { disposeObject3D } from './disposeUtils';
+import { createCharacterArmorLibrary } from './characterArmorAssets';
 import { RobotKinematicsController } from '../game/springPhysics';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
 import { createEnergyShieldMaterial, createPlasmaPlumeMaterial } from './plasmaShaders';
@@ -468,6 +469,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   // ---------------------------------------------------------
   // 1. Sculpted Pillowy Toy-Ceramic Torso & Rounded Waist
   // ---------------------------------------------------------
+  const armorLibrary = createCharacterArmorLibrary();
+  let armorTier: 'detail' | 'eco' = isSoftwareGl ? 'eco' : 'detail';
+  const armorMounts: Array<{mesh: THREE.Mesh; kind: 'shoulder' | 'forearm'; fallback: THREE.BufferGeometry}> = [];
   const torsoGroup = new THREE.Group();
   visual.add(torsoGroup);
 
@@ -483,6 +487,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   visual.userData.touchZone = 'body' as RobotTouchZone;
   visual.userData.paintPart = 'chassis' as PaintPartKey;
   torsoGroup.add(chassisMesh);
+  chassisMesh.name = 'v3-torso';
+  const fallbackTorso = chassisMesh.geometry;
 
   // Soft sculpted waist belt + chrome buckle + rounded pelvis connector
   const waistBelt = new THREE.Mesh(
@@ -576,6 +582,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     shoulder.add(pauldron);
     const armor = new THREE.Mesh(shoulderArmorGeo, shoulderArmorMat);
     armor.position.set(side * 0.045, 0.116, 0);
+    armor.name = `v3-shoulder-${side}`;
+    armorMounts.push({mesh:armor,kind:'shoulder',fallback:armor.geometry});
     shoulder.add(armor);
 
     const pauldronTrim = new THREE.Mesh(
@@ -608,6 +616,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     const foreArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.084, 0.15, 10, 18), mats.armPaint);
     foreArm.rotation.x = Math.PI / 2;
     foreArm.position.set(0, 0, -0.13);
+    foreArm.name = `v3-forearm-${side}`;
+    armorMounts.push({mesh:foreArm,kind:'forearm',fallback:foreArm.geometry});
     elbow.add(foreArm);
 
     const cuffRing = new THREE.Mesh(new THREE.TorusGeometry(0.084, 0.02, 10, 22), mats.chromeTrim);
@@ -2284,6 +2294,10 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   };
 
   let activeCharacter: BotCharacterId = 'sparkbot';
+  function syncArmorGeometry() {
+    chassisMesh.geometry = armorLibrary.get(`${activeCharacter}-torso-${armorTier}`) ?? fallbackTorso;
+    for (const mount of armorMounts) mount.mesh.geometry = armorLibrary.get(`${mount.kind}-${armorTier}`) ?? mount.fallback;
+  }
   // Reserve the rear mounting envelope for functional equipment. Cosmetic parts
   // return automatically when the equipment is removed, regardless of update order.
   function syncCharacterEquipmentFit() {
@@ -2323,6 +2337,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   }
 
   function setQualityBudget(budget: GraphicsQualityBudget) {
+    const tier = budget.lowGraphics || isSoftwareGl ? 'eco' : 'detail';
+    if (tier !== armorTier) { armorTier = tier; syncArmorGeometry(); }
     dynamicBotLightAllowed = !isSoftwareGl && budget.dynamicBotLightEnabled;
     botUnderGlow.visible = dynamicBotLightAllowed;
   }
@@ -2353,6 +2369,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   function setCharacter(charId: BotCharacterId) {
     const norm = normalizeBotCharacter(charId);
     activeCharacter = norm;
+    syncArmorGeometry();
     const isVisor = norm === 'sprout' || norm === 'nova' || norm === 'robobuddy';
     const isLearn = norm === 'learnbot';
 
@@ -3212,6 +3229,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   }
 
   function dispose() {
+    const active = new Set<THREE.BufferGeometry>([chassisMesh.geometry, ...armorMounts.map(m=>m.mesh.geometry)]);
+    armorLibrary.disposeUnused(active);
+    for (const g of new Set([fallbackTorso,...armorMounts.map(m=>m.fallback)])) if(!active.has(g))g.dispose();
     for (const batch of trackInstanceBatches) batch.dispose();
     disposeObject3D(root, getSharedTextureSet(tex));
   }
