@@ -45,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_TIDE_RESTORE",
+    "stage": "MAIN_GAME_AQUA_REEF",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "PHYSICAL_TIDE_SURVEY_ACCEPTANCE",
-    "nextGate": "Owner requests next and main merge. Restore lost Level 21 integration first. Physical 21 acceptance remains unverified; Level 22 Aqua next, not yet implemented. No production.",
+    "next": "PHYSICAL_TIDE_AND_AQUA_ACCEPTANCE",
+    "nextGate": "Owner requested continuation and merge; Level 21 physical NOT_RUN remains. Level 22 Aqua Form, 3D depth control, six distinct targets, dock upload, optional code, reset and prior levels require device QA. No production.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -123,9 +123,9 @@
       }
     },
     "pending": [
-      "Physical acceptance of new Level 21 reef sampling world",
-      "Remaining 20 mission redesign and robot transformation after acceptance",
-      "Historical A2 acceptance/regression in issue #31; detailed reset/exit, orientation and offline cold-start/reconnect checks not independently confirmed"
+      "Physical Level 21 and 22 acceptance and 13/17/18 regression",
+      "Remaining 19 existing campaign missions; further transformation forms deferred",
+      "Historical A2 checks not independently confirmed"
     ],
     "preparation": {
       "status": "DEFERRED_CLOSED",
@@ -136,7 +136,7 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_TIDE_RESTORE",
+      "id": "MAIN_GAME_AQUA_REEF",
       "status": "EXACT_CI_REQUIRED"
     },
     "previousStage": {
@@ -271,6 +271,13 @@
           "physical": "NOT_RUN",
           "production": "HOLD",
           "rollback": "Revert scoped PR"
+        },
+        "aqua": {
+          "base": "044f169cb001b49acc0fe206df321e33bb67f9b4",
+          "scope": "Existing Level 22 in main renderer: deploy attached fins/pods at dock, three bounded height bands, 3 observations and 3 samples gated by 3D proximity, current speed effect and collision columns, dock upload, optional original coding. No full fluid simulation or cave interiors.",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "Revert scoped PR"
         }
       }
     },
@@ -334,7 +341,10 @@
       "regressionHead": "837276879aad34a954d2c6109ea596ed2945474a",
       "verifiedSource": "fba7d251376f71dc900f5aa4ccc39034719f02eb",
       "scope": "Restore 16 files whose blob hashes matched pre-Level-21 revision. Keep all other live content and history. Original PR #59 CI 46207737368 PASS; restore CI required. Physical Level 21 NOT_RUN; owner-reported 13/17/18 PASS retained.",
-      "rollback": "Revert scoped PR only if necessary."
+      "rollback": "Revert scoped PR only if necessary.",
+      "mainSha": "044f169cb001b49acc0fe206df321e33bb67f9b4",
+      "pr": 60,
+      "ciRun": 46208420284
     }
   },
   "requiredReads": [
