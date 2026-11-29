@@ -697,7 +697,7 @@ export const BONUS_LEVELS: LevelDef[] = [
     circuit:makeCircuit([])
   },
   {
-    id:22,name:"Reef Survey",ageLabel:'Ch. 6',brief:"Record observations at all three clock decks AND collect three reef samples before reaching the research station.",
+    id:22,name:"Reef Survey",ageLabel:'Ch. 6',brief:"Deploy Aqua Form, explore three depths, observe three stations and collect three reef samples before returning to the dock.",
     isBonus:true,objective:{"kind":"survey","stations":[1,4,7],"requiredCrystals":3},budget:80,parBudget:80,parBlocks:11,loopUnlocked:true,waitUnlocked:true,
     starterChassis:[[null,null,null],['thrusters',null,'laser'],['wheels',null,null]],
     track:[{"type":"start","crystal":false},{"type":"normal","crystal":false},{"type":"normal","crystal":true},{"type":"gap","crystal":false},{"type":"normal","crystal":true},{"type":"normal","crystal":false},{"type":"gap","crystal":false},{"type":"normal","crystal":false},{"type":"normal","crystal":true},{"type":"normal","crystal":false},{"type":"gate","crystal":false}],
