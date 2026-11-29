@@ -11,7 +11,7 @@
 <p>Developer-only studio lighting. Uses the live game robot rig, not concept artwork. No save data or mission state is read or written.</p>
 <fieldset><legend>Model and pose</legend>
 <label>Character <select id="character"></select></label>
-<label>Loadout <select id="loadout"><option value="bare">Bare / boots</option><option value="wheels">Wheels</option><option value="treads">Treads</option><option value="jump">Jump</option><option value="boost">Boost</option><option value="mega">Mega equipped</option><option value="aqua">Aqua</option><option value="aero">Aero (jump + boost pose)</option></select></label>
+<label>Loadout <select id="loadout"><option value="bare">Bare / boots</option><option value="wheels">Wheels</option><option value="treads">Treads</option><option value="jump">Jump</option><option value="boost">Boost</option><option value="mega">Mega equipped</option><option value="aqua">Aqua</option><option value="aero">Aero (jump + boost pose)</option><option value="space">Space (SparkBot prototype)</option></select></label>
 <label>Accessory <select id="accessory"><option value="">None</option><option value="explorer_cap">Explorer cap</option><option value="holo_visor">Holo visor</option><option value="antenna_halo">Orbital halo</option><option value="star_crown">Star crown</option></select></label>
 <label>Pose <select id="pose"><option value="neutral">Idle</option><option value="happy">Happy</option><option value="boost">Boost</option><option value="scan">Scan</option></select></label>
 <label>Rotate <input type="checkbox" id="spin"></label>
@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createRobotRig } from '../src/three/robotRig.ts';
 import { createAquaForm } from '../src/three/aquaForm.ts';
+import { createSpaceForm } from '../src/three/spaceForm.ts';
 import { createProceduralTextures } from '../src/three/materials.ts';
 import { BOT_CHARACTERS, BOT_CHARACTER_ORDER, createDefaultPaintConfig } from '../src/game/customization.ts';
 import { createEmptyChassis } from '../src/game/engine.ts';
@@ -41,16 +42,16 @@ scene.add(new THREE.HemisphereLight(0xe0f2fe,0x334155,1.2));
 for(const [color,intensity,x,y,z] of [[0xfff3da,2.4,-3,5,-4],[0x7dd3fc,1.8,3,3,3]]){const light=new THREE.DirectionalLight(color,intensity);light.position.set(x,y,z);scene.add(light);}
 const floor=new THREE.Mesh(new THREE.CircleGeometry(2.8,48),new THREE.MeshStandardMaterial({color:0x263a50,roughness:.65}));floor.rotation.x=-Math.PI/2;floor.position.y=-.01;scene.add(floor);
 const tex=createProceduralTextures(Math.min(4,renderer.capabilities.getMaxAnisotropy())), rig=createRobotRig(tex,false);scene.add(rig.root);
-const aquaForm=createAquaForm(rig.visual);
-const loadouts={aero:[[1,0,'thrusters'],[0,0,'booster']],aqua:[],bare:[],wheels:[[2,0,'wheels']],treads:[[2,0,'treads']],jump:[[2,0,'wheels'],[1,0,'thrusters']],boost:[[2,0,'wheels'],[0,0,'booster']],mega:[[2,0,'treads'],[1,0,'thrusters'],[0,0,'booster'],[1,2,'laser'],[2,1,'magnet']]};
-function apply(){rig.setCharacter(character.value);rig.applyPaintConfig(createDefaultPaintConfig('amber',character.value));const grid=createEmptyChassis();for(const [r,c,p] of loadouts[loadout.value])grid[r][c]=p;rig.applyChassis(grid);rig.setAccessory(accessory.value||null);}
+const aquaForm=createAquaForm(rig.visual), spaceForm=createSpaceForm(rig.visual);
+const loadouts={space:[],aero:[[1,0,'thrusters'],[0,0,'booster']],aqua:[],bare:[],wheels:[[2,0,'wheels']],treads:[[2,0,'treads']],jump:[[2,0,'wheels'],[1,0,'thrusters']],boost:[[2,0,'wheels'],[0,0,'booster']],mega:[[2,0,'treads'],[1,0,'thrusters'],[0,0,'booster'],[1,2,'laser'],[2,1,'magnet']]};
+function apply(){if(loadout.value==='space'){character.value='sparkbot';accessory.value='';}character.disabled=accessory.disabled=loadout.value==='space';rig.setCharacter(character.value);rig.applyPaintConfig(createDefaultPaintConfig('amber',character.value));const grid=createEmptyChassis();for(const [r,c,p] of loadouts[loadout.value])grid[r][c]=p;rig.applyChassis(grid);rig.setAccessory(accessory.value||null);}
 for(const el of [character,loadout,accessory])el.addEventListener('change',apply);
 let angle=0;for(const btn of document.querySelectorAll('[data-angle]'))btn.addEventListener('click',()=>{spin.checked=false;angle=Number(btn.dataset.angle)*Math.PI/180;});
 const resize=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
 const observer=new ResizeObserver(resize);observer.observe(stage);resize();apply();
 let last=performance.now(),sample=last,frames=0;
-renderer.setAnimationLoop(now=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const t=now/1000;if(spin.checked)angle+=dt*.65;const d=4.7*Math.max(1,.82/camera.aspect);camera.position.set(Math.sin(angle)*d,2.05,-Math.cos(angle)*d);camera.lookAt(0,1.18,0);rig.update({dt,time:t,mood:pose.value,speed:0,isMoving:false,isAirborne:pose.value==='boost'||loadout.value==='aero',tiltPitch:0,tiltRoll:0,lookX:0,lookY:0,buildTargetSlot:null,buildTimer:0,celebrateTimer:0,touchTimer:0,scanMatch:null,shieldActive:false,turboActive:pose.value==='boost'||loadout.value==='aero'});aquaForm.update(loadout.value==='aqua',t);renderer.render(scene,camera);frames++;if(now-sample>=1000){get('metrics').textContent='Studio FPS: '+Math.round(frames*1000/(now-sample))+' · Draw calls: '+renderer.info.render.calls+' · Triangles: '+renderer.info.render.triangles+' (not gameplay performance)';sample=now;frames=0;}});
+renderer.setAnimationLoop(now=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const t=now/1000;if(spin.checked)angle+=dt*.65;const d=4.7*Math.max(1,.82/camera.aspect);camera.position.set(Math.sin(angle)*d,2.05,-Math.cos(angle)*d);camera.lookAt(0,1.18,0);rig.update({dt,time:t,mood:pose.value,speed:0,isMoving:false,isAirborne:pose.value==='boost'||loadout.value==='aero',tiltPitch:0,tiltRoll:0,lookX:0,lookY:0,buildTargetSlot:null,buildTimer:0,celebrateTimer:0,touchTimer:0,scanMatch:null,shieldActive:false,turboActive:pose.value==='boost'||loadout.value==='aero'});aquaForm.update(loadout.value==='aqua',t);spaceForm.update(loadout.value==='space',t);renderer.render(scene,camera);frames++;if(now-sample>=1000){get('metrics').textContent='Studio FPS: '+Math.round(frames*1000/(now-sample))+' · Draw calls: '+renderer.info.render.calls+' · Triangles: '+renderer.info.render.triangles+' (not gameplay performance)';sample=now;frames=0;}});
 get('capture').addEventListener('click',()=>{const link=document.createElement('a');link.download='sparkbot-'+character.value+'-'+loadout.value+'-'+Math.round(angle*180/Math.PI)+'.png';link.href=renderer.domElement.toDataURL('image/png');link.click();});
-window.addEventListener('pagehide',e=>{if(e.persisted)return;renderer.setAnimationLoop(null);observer.disconnect();aquaForm.dispose();rig.dispose();tex.dispose();floor.geometry.dispose();floor.material.dispose();env.dispose();renderer.dispose();},{once:false});
+window.addEventListener('pagehide',e=>{if(e.persisted)return;renderer.setAnimationLoop(null);observer.disconnect();aquaForm.dispose();spaceForm.dispose();rig.dispose();tex.dispose();floor.geometry.dispose();floor.material.dispose();env.dispose();renderer.dispose();},{once:false});
 }catch(e){get('error').textContent='3D preview could not start: '+String(e);}
 </script></body></html>
