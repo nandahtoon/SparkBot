@@ -22,3 +22,10 @@ Aqua is an existing mission form, now animated on the robot visual body. Aero is
 ## Release boundary
 
 Verify exact-head Core CI and visual review, inspect screenshots, then test a review build on physical tablet before main merge or production promotion. Check all characters, equipped and unequipped forms, Level 22 dock/depth/sample/upload, jump/boost controls, paint/accessories, 15–20 minute session, save and offline. Keep space gameplay/physics outside this PR. Coordinate via #31 and #63.
+
+## V2-G release-candidate verification
+
+- RC1 candidate: `da11c371306b1da6568f868162740dd12da1bd08`; core CI 46214829420 and studio visual QA 46214829400 PASS. Artifact 15291601527 contains the 31 studio captures and metrics.
+- Vercel testing-only deployment: https://sparkbot-3z5hb9jen-btk10.vercel.app/ (READY, HTTP 200 through authorized access; preview protection retained). Production and main unchanged.
+- Added `scripts/character-game-smoke.mjs` to test the real app title/profile flow, all five character selections, selected character persistence across reload, Mission 1 entry, portrait/landscape screenshots and uncaught page errors. This is a fresh browser profile on the dev server, not a physical tablet or production offline test. Exact new CI results are required.
+- Physical-device report has not been provided. Main merge and production promotion remain HOLD. Do not infer PASS from a continuation message. Space remains studio-only; no new campaign mechanics.
