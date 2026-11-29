@@ -553,6 +553,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     side: number;
   }
   const arms: ArmRig[] = [];
+  const shoulderArmorGeo = new RoundedBoxGeometry(0.25, 0.105, 0.26, 3, 0.045);
+  const shoulderArmorMat = new THREE.MeshStandardMaterial({color: 0xf59e0b, roughness: 0.35, metalness: 0.18});
   [-1, 1].forEach((side) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.52, 0.98, -0.02);
@@ -572,6 +574,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     pauldron.position.set(side * 0.045, 0.03, 0);
     pauldron.castShadow = !isSoftwareGl;
     shoulder.add(pauldron);
+    const armor = new THREE.Mesh(shoulderArmorGeo, shoulderArmorMat);
+    armor.position.set(side * 0.045, 0.116, 0);
+    shoulder.add(armor);
 
     const pauldronTrim = new THREE.Mesh(
       new THREE.TorusGeometry(0.118, 0.016, 10, 22),
@@ -720,15 +725,20 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   podsGroup.add(eyeBridge, bridgeTrim);
 
   const brows: THREE.Mesh[] = [];
+  // Dedicated optical materials: dark pupil and subdued reflections preserve cyan contrast.
+  const pupilBlack = new THREE.MeshBasicMaterial({color: 0x030914});
+  const eyeGlass = mats.glassLens.clone();
+  eyeGlass.opacity = 0.08;
+  eyeGlass.depthWrite = false;
+  const podShellGeo = new RoundedBoxGeometry(0.455, 0.46, 0.36, 4, 0.15);
   // V2: cream ceramic eye pods with a wider gold ear cap and recessed dark inset.
   [-1, 1].forEach((side) => {
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.195, 0.36, 32), mats.headShell);
-    pod.rotation.x = Math.PI / 2;
+    const pod = new THREE.Mesh(podShellGeo, mats.headShell);
     pod.position.set(side * 0.24, 0.04, -0.06);
     pod.castShadow = !isSoftwareGl;
     podsGroup.add(pod);
 
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 14, 32), mats.accent);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 14, 32), mats.headShell);
     rim.position.set(side * 0.24, 0.04, -0.24);
     podsGroup.add(rim);
 
@@ -751,7 +761,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
     const glassCap = new THREE.Mesh(
       new THREE.SphereGeometry(0.186, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.38),
-      mats.glassLens
+      eyeGlass
     );
     glassCap.rotation.x = -Math.PI / 2;
     glassCap.position.set(side * 0.24, 0.04, -0.17);
@@ -824,10 +834,10 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   [-1, 1].forEach((side) => {
     const eye = buildChibiEyeAssembly({
       irisMat: mats.eyeGlow,
-      pupilMat: mats.eyeDeep,
+      pupilMat: pupilBlack,
       catchlightMat: mats.catchlight,
       lidMat: mats.eyelidMat,
-      corneaMat: mats.glassLens
+      corneaMat: eyeGlass
     });
     eye.group.position.set(side * 0.24, 0.05, -0.258);
     headGroup.add(eye.group);
@@ -2363,7 +2373,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     // Clean non-Z-fighting front Z clearance for eyes, rosy cheeks, and mouth
     const eyeZ = norm === 'nova' ? -0.473 : isVisor ? -0.442 : isLearn ? -0.305 : -0.258;
     const eyeXSpan = norm === 'nova' ? 0.23 : isVisor ? 0.195 : isLearn ? 0.29 : 0.24;
-    const eyeScale = isLearn ? 1.36 : norm === 'nova' ? 1.08 : isVisor ? 0.96 : 1.06;
+    const eyeScale = isLearn ? 1.36 : norm === 'nova' ? 1.08 : isVisor ? 0.96 : 1.25;
     eyePupilGroups.forEach((pupil, i) => {
       for (const child of pupil.children) child.visible = child === learnStarPupils[i] ? isLearn : !isLearn;
     });
@@ -2393,6 +2403,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
     const def = BOT_CHARACTERS[norm];
     mats.accent.color.set(def.defaultAccentHex);
+    const identityTrim = norm === 'sprout' ? 0xb45309 : norm === 'robobuddy' ? 0x2563eb : norm === 'learnbot' ? 0x0ea5e9 : 0xf59e0b;
+    shoulderArmorMat.color.setHex(identityTrim);
+    mats.bootTrim.color.setHex(identityTrim);
   }
 
   function applyChassis(
@@ -2771,7 +2784,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       saccadeY = Math.cos(p.time * 5.9) * 0.008;
     }
 
-    const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.06 : activeCharacter === 'nova' ? 1.08 : 0.96;
+    const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.25 : activeCharacter === 'nova' ? 1.08 : 0.96;
     eyeGroups.forEach((eg, idx) => {
       eg.visible = !showHappy;
       happyArcs[idx].visible = showHappy;
