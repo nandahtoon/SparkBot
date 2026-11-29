@@ -1085,3 +1085,47 @@ test('Bot Painter provides 3 curated chassis color themes, normalizes safely, pe
   assert.match(appSrc, /handleChangeBotTheme/);
   assert.match(appSrc, /onChangeBotTheme=\{handleChangeBotTheme\}/);
 });
+
+
+test('Character Collection V2 uses the shared rig and resets character-only meshes on selection', async () => {
+  const THREE = await import('three');
+  const { createRobotRig } = await import('../src/three/robotRig');
+  const tex = new THREE.CanvasTexture({} as HTMLCanvasElement);
+  const textures = {
+    hazard: tex, floorDeck: tex, floorBump: tex, magWall: tex, metalBump: tex,
+    ceramicNormal: tex, ceramicRoughness: tex, brushedMetalNormal: tex,
+    chassisPanel: tex, solarCells: tex, mudTex: tex, rampTex: tex,
+    shadowBlob: tex, skyDome: tex, turntableGlow: tex, chibiIris: tex, chestCore: tex,
+    decals: { none: tex, stripes: tex, stars: tex, lightning: tex, flames: tex, leaf: tex, hearts: tex, checker: tex },
+    dispose: () => tex.dispose()
+  };
+  const rig = createRobotRig(textures, true);
+  const get = (name: string) => {
+    const obj = rig.root.getObjectByName(name);
+    assert.ok(obj, name);
+    return obj;
+  };
+  const visible = (name: string) => {
+    let node: import('three').Object3D | null = get(name);
+    while (node) {
+      if (!node.visible) return false;
+      node = node.parent;
+    }
+    return true;
+  };
+  const markers = ['v2-sprout-crest', 'v2-nova-owl-mask', 'v2-learn-star-pupil--1', 'v2-learn-star-pupil-1', 'v2-learn-orbit', 'v2-explorer-pack'];
+  try {
+    for (const id of ['sparkbot', 'sprout', 'nova', 'robobuddy', 'learnbot', 'sparkbot'] as const) {
+      rig.setCharacter(id);
+      const expected = [id === 'sprout', id === 'nova', id === 'learnbot', id === 'learnbot', id === 'learnbot', id === 'sprout' || id === 'robobuddy'];
+      assert.deepEqual(markers.map(visible), expected, id);
+      if (id === 'sprout' || id === 'robobuddy') {
+        const roll = get('v2-explorer-roll') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshStandardMaterial>;
+        assert.equal(roll.material.color.getHex(), id === 'sprout' ? 0x65a30d : 0x2563eb);
+      }
+    }
+  } finally {
+    rig.dispose();
+    tex.dispose();
+  }
+});
