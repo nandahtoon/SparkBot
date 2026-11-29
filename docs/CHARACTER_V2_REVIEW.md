@@ -14,3 +14,11 @@ Checkout `design/character-collection-v2`, install locked dependencies using the
 - Physical tablet portrait/landscape, 15–20 minute play, save/offline, prior accepted maps and pending reef missions. No production release until accepted.
 
 No new gameplay IDs, capabilities, map content, dependency, or production deploy in this workstream.
+
+## Transformation review scope
+
+Aqua is an existing mission form, now animated on the robot visual body. Aero is an airborne visual pose using existing jump/boost equipment, not a new flight capability. Space is a studio-only SparkBot suit prototype, deliberately excluded from production mission/loadout IDs; character and shop accessory selection is locked while inspecting it and restored on exit. Select Aqua/Aero/Space in the studio, inspect front/side/rear and deployment, and check return to the normal rig. Browser workflow captures 31 views including five Space views; successful capture does not establish concept fidelity or physical performance.
+
+## Release boundary
+
+Verify exact-head Core CI and visual review, inspect screenshots, then test a review build on physical tablet before main merge or production promotion. Check all characters, equipped and unequipped forms, Level 22 dock/depth/sample/upload, jump/boost controls, paint/accessories, 15–20 minute session, save and offline. Keep space gameplay/physics outside this PR. Coordinate via #31 and #63.
