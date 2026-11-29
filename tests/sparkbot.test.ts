@@ -1124,6 +1124,27 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
         assert.equal(roll.material.color.getHex(), id === 'sprout' ? 0x65a30d : 0x2563eb);
       }
     }
+    // Real rig: cosmetics must never compete with rear equipment, in either order.
+    for (const id of ['sprout', 'robobuddy', 'nova'] as const) {
+      const cosmetic = id === 'nova' ? 'v2-nova-wing-1' : 'v2-explorer-pack';
+      for (const part of ['thrusters', 'booster'] as const) {
+        const empty = E.createEmptyChassis();
+        const equipped = E.createEmptyChassis();
+        equipped[1][0] = part;
+        rig.applyChassis(empty);
+        rig.setCharacter(id);
+        assert.equal(visible(cosmetic), true);
+        rig.applyChassis(equipped);
+        assert.equal(visible(cosmetic), false);
+        if (id === 'sprout') assert.equal(visible('v2-sprout-scarf-tail'), false);
+        rig.setCharacter('sparkbot');
+        rig.setCharacter(id);
+        assert.equal(visible(cosmetic), false);
+        rig.applyChassis(empty);
+        assert.equal(visible(cosmetic), true);
+        if (id === 'sprout') assert.equal(visible('v2-sprout-scarf-tail'), true);
+      }
+    }
   } finally {
     rig.dispose();
     tex.dispose();
