@@ -45,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_OFFLINE_STATUS_FIX",
+    "stage": "MAIN_GAME_STUDIO_RECONCILIATION",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "DISTINCT_LEVEL_18_MAP",
-    "nextGate": "Verify offline status does not cover gameplay and physical disconnect/reconnect, then distinct Level 18 map. Existing PWA cold start and offline persistence still need device acceptance. No production.",
+    "next": "PHYSICAL_DISTINCT_MAP_ACCEPTANCE",
+    "nextGate": "Confirm actual Level 18 sunlit village vs Level 13 rescue and Level 17 energy on device; entry, interaction, completion, reset/exit, saves and offline reconnect. No feature expansion until this is accepted.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -110,7 +110,7 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_OFFLINE_STATUS_FIX",
+      "id": "MAIN_GAME_STUDIO_RECONCILIATION",
       "status": "EXACT_CI_REQUIRED"
     },
     "previousStage": {
@@ -282,7 +282,17 @@
       "scope": "Owner screenshot: persistent bottom offline banner obscures coding controls. Move status inline into existing title/HUD; refresh browser network state on resume. No service worker, save or gameplay rule changes.",
       "physical": "NOT_RUN",
       "offlineColdStart": "NOT_RUN",
-      "rollback": "Revert scoped PR"
+      "rollback": "Revert scoped PR",
+      "mainSha": "b78ed421aa6cce474717ed5be13790bd9a5b76a6",
+      "pr": 57,
+      "ciRun": 46205717263
+    },
+    "studioReconciliation": {
+      "base": "25d7c29e989535dcf2ece73b29a67fa98c3c9f1e",
+      "scope": "Restore typed spatial mission dispatch overwritten by Studio village changes. Preserve unique sunlit village terrain, collision rules, emotes, travel UI and offline status. Correct stale test assertions and add renderer contract regression.",
+      "physical": "NOT_RUN",
+      "studioLocalSync": "NOT_VERIFIED",
+      "production": "HOLD"
     }
   },
   "requiredReads": [
