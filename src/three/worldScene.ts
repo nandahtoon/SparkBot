@@ -117,6 +117,7 @@ import {
   type PlanetAdventureMetrics
 } from '../game/planetAdventure';
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
+import type { SpatialMissionKind } from '../game/spatialMissionPolicy';
 import {createRescueScene, type RescueScene} from './rescueScene';
 import {interactRescue,rescueGuide} from '../game/spatialRescue';
 import {
@@ -1918,7 +1919,9 @@ export class UnifiedWorldController {
     }
   }
 
-  public startPlanetAdventure(gentle: boolean, rescue=false,supply=false) {
+  public startPlanetAdventure(gentle: boolean, mission?: SpatialMissionKind) {
+    const rescue = mission === 'rescue';
+    const supply = mission === 'supply';
     this.gentleSpeed = gentle;
     this.mode = 'PLANET_ADVENTURE_3D';
 
