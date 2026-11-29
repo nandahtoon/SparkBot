@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { createAquaForm } from './aquaForm';
 import { AQUA_DOCK,AQUA_TARGETS,AQUA_COLUMNS,type AquaState } from '../game/spatialAqua';
 
 export function createAquaScene(robotRoot:THREE.Group){
  const group=new THREE.Group();group.visible=false;
- const form=new THREE.Group();form.visible=false;robotRoot.add(form);
+ const aquaForm=createAquaForm(robotRoot);
+ const form=aquaForm.group;
  const resources:{dispose:()=>void}[]=[];
  const track=<T extends {dispose:()=>void}>(v:T)=>{resources.push(v);return v;};
  const mat=(color:number,glow=0)=>track(new THREE.MeshStandardMaterial({color,roughness:.65,emissive:glow,emissiveIntensity:glow?.45:0}));
@@ -31,18 +33,9 @@ export function createAquaScene(robotRoot:THREE.Group){
   if(t.y>0)mesh(group,cylinder(.045,.045,t.y),white,t.x,t.y/2,t.z);
   return {id:t.id,kind:t.kind,halo,marker};
  });
- // Attached to the existing robot, not a substitute vehicle. Deploy two side fins and twin propulsion pods.
- const finGeo=box(.95,.15,.75),podGeo=cylinder(.19,.24,.75);
- const fins=[-1,1].map(sign=>{
-  const hinge=new THREE.Group();hinge.position.set(sign*.55,1.05,.18);form.add(hinge);
-  mesh(hinge,finGeo,teal,sign*.42,0,.15);
-  const pod=mesh(hinge,podGeo,white,sign*.35,-.12,.52);pod.rotation.x=Math.PI/2;
-  return {sign,hinge};
- });
  return {group,form,update(s:AquaState,time:number){
-  form.visible=group.visible&&s.active;
-  for(const f of fins)f.hinge.rotation.z=f.sign*(.18+Math.sin(time*3)*.08);
+  aquaForm.update(group.visible&&s.active,time);
   for(const t of sites){const complete=s.recorded.includes(t.id);t.halo.material=complete?green:t.kind==='observe'?teal:yellow;t.marker.visible=!complete||t.kind==='observe';t.marker.rotation.y=time*.7;}
   dockRing.material=s.recorded.length===AQUA_TARGETS.length?green:yellow;
- },hide(){group.visible=false;form.visible=false;},dispose(){form.removeFromParent();group.removeFromParent();for(const r of resources)r.dispose();}};
+ },hide(){group.visible=false;aquaForm.hide();},dispose(){aquaForm.dispose();group.removeFromParent();for(const r of resources)r.dispose();}};
 }
