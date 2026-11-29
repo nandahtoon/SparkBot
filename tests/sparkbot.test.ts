@@ -1099,7 +1099,8 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
     decals: { none: tex, stripes: tex, stars: tex, lightning: tex, flames: tex, leaf: tex, hearts: tex, checker: tex },
     dispose: () => tex.dispose()
   };
-  const rig = createRobotRig(textures, true);
+  const rig = createRobotRig(textures, false);
+  const {ECO_GRAPHICS_BUDGET,ULTRA_GRAPHICS_BUDGET}=await import('../src/game/graphicsConfig');
   const get = (name: string) => {
     const obj = rig.root.getObjectByName(name);
     assert.ok(obj, name);
@@ -1117,6 +1118,21 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
   try {
     for (const id of ['sparkbot', 'sprout', 'nova', 'robobuddy', 'learnbot', 'sparkbot'] as const) {
       rig.setCharacter(id);
+      const torso = get('v3-torso') as import('three').Mesh;
+      const shoulder = get('v3-shoulder-1') as import('three').Mesh;
+      const forearm = get('v3-forearm-1') as import('three').Mesh;
+      rig.setQualityBudget(ULTRA_GRAPHICS_BUDGET);
+      assert.equal(torso.geometry.name,id+'-torso-detail');
+      assert.equal(torso.geometry.index!.count/3,336);
+      assert.equal(shoulder.geometry.name,'shoulder-detail');
+      assert.equal(forearm.geometry.name,'forearm-detail');
+      const material=torso.material;
+      rig.setQualityBudget(ECO_GRAPHICS_BUDGET);
+      assert.equal(torso.geometry.name,id+'-torso-eco');
+      assert.equal(torso.geometry.index!.count/3,168);
+      assert.equal(shoulder.geometry.name,'shoulder-eco');
+      assert.equal(forearm.geometry.name,'forearm-eco');
+      assert.equal(torso.material,material);
       const expected = [id === 'sprout', id === 'nova', id === 'learnbot', id === 'learnbot', id === 'learnbot', id === 'sprout' || id === 'robobuddy'];
       assert.deepEqual(markers.map(visible), expected, id);
       if (id === 'sprout' || id === 'robobuddy') {
@@ -1227,4 +1243,22 @@ test('V2 Space studio prototype retains mirrored deployment and cleans up', asyn
   assert.ok(Math.abs(right.rotation.z-1.42)<.001);
   space.dispose();
   assert.equal(parent.children.length,0);
+});
+
+test('V3 embedded glTF library validates all 14 original meshes and releases unused geometry',async()=>{
+ const {createCharacterArmorLibrary}=await import('../src/three/characterArmorAssets');
+ const lib=createCharacterArmorLibrary();
+ assert.equal(lib.count,14);
+ const names=['sparkbot','sprout','nova','robobuddy','learnbot'].flatMap(id=>['detail','eco'].map(t=>id+'-torso-'+t)).concat(['shoulder-detail','shoulder-eco','forearm-detail','forearm-eco']);
+ let released=0;
+ for(const name of names){
+  const g=lib.get(name)!;assert.ok(g,name);
+  assert.ok(g.boundingBox && g.boundingSphere);
+  assert.ok(g.boundingSphere.radius>0 && g.boundingSphere.radius<.75,name);
+  const normal=g.getAttribute('normal');
+  for(let i=0;i<normal.count;i++)assert.ok(Math.abs(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))-1)<.0001,name);
+  g.addEventListener('dispose',()=>released++);
+ }
+ lib.disposeUnused(new Set());
+ assert.equal(released,14);
 });
