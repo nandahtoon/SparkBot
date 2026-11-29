@@ -175,7 +175,7 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
           if(!e.repeat)worldRef.current?.changePlanetAquaHeight(-1);
         } else if (k === 'r') {
           e.preventDefault();
-          if(!e.repeat){worldRef.current?.interactPlanetRescue();worldRef.current?.interactPlanetTide();worldRef.current?.interactPlanetAqua();}
+          if(!e.repeat){worldRef.current?.interactPlanetRescue();worldRef.current?.interactPlanetTide();worldRef.current?.interactPlanetAqua();worldRef.current?.deliverPlanetCurrent();}
         } else if (k === 'e' || k === 'f') {
           e.preventDefault();
           worldRef.current?.firePlanetLaser();

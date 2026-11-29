@@ -1,3 +1,4 @@
+import type { CurrentState } from './spatialCurrent';
 import type { AquaState } from './spatialAqua';
 import type { TideSurveyState } from './spatialTideSurvey';
 import type {SupplyState,SupplyAction} from './spatialSupply';
@@ -407,6 +408,10 @@ export function computePlanetObjectiveGuide(
 }
 
 export interface PlanetAdventureMetrics {
+  current?: CurrentState;
+  currentOpen?: boolean;
+  currentSeconds?: number;
+  currentReady?: boolean;
   aqua?: AquaState;
   aquaReady?: boolean;
   aquaAction?: string;

@@ -45,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_AQUA_REEF",
+    "stage": "MAIN_GAME_TIDAL_CURRENT",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "PHYSICAL_TIDE_AND_AQUA_ACCEPTANCE",
-    "nextGate": "Owner requested continuation and merge; Level 21 physical NOT_RUN remains. Level 22 Aqua Form, 3D depth control, six distinct targets, dock upload, optional code, reset and prior levels require device QA. No production.",
+    "next": "PHYSICAL_OCEAN_ACCEPTANCE",
+    "nextGate": "Owner asked Next after Level 22; Level 23 current channel testing increment. Physical QA 21/22/23 remains NOT_RUN. Verify gate timing, touch, visual distinction, reset, exit, progression, save/offline and prior 13/17/18 regression. No production.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -123,8 +123,8 @@
       }
     },
     "pending": [
-      "Physical Level 21 and 22 acceptance and 13/17/18 regression",
-      "Remaining 19 existing campaign missions; further transformation forms deferred",
+      "Physical Level 21/22/23 acceptance and 13/17/18 regression",
+      "Remaining 18 campaign mission redesigns and further forms",
       "Historical A2 checks not independently confirmed"
     ],
     "preparation": {
@@ -136,7 +136,7 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_AQUA_REEF",
+      "id": "MAIN_GAME_TIDAL_CURRENT",
       "status": "EXACT_CI_REQUIRED"
     },
     "previousStage": {
@@ -275,6 +275,16 @@
         "aqua": {
           "base": "044f169cb001b49acc0fe206df321e33bb67f9b4",
           "scope": "Existing Level 22 in main renderer: deploy attached fins/pods at dock, three bounded height bands, 3 observations and 3 samples gated by 3D proximity, current speed effect and collision columns, dock upload, optional original coding. No full fluid simulation or cave interiors.",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "Revert scoped PR",
+          "mainSha": "ef66e5cdfafb43d85c4164a47872adba1b06cd7b",
+          "pr": 61,
+          "ciRun": 46210182956
+        },
+        "current": {
+          "base": "ef66e5cdfafb43d85c4164a47872adba1b06cd7b",
+          "scope": "Existing Level 23: separate 3D channel; three ordered gate crossings timed against live visual signal; side walls, no jump bypass, directional speed modulation and final supply delivery. Original optional coding remains. Not fluid simulation.",
           "physical": "NOT_RUN",
           "production": "HOLD",
           "rollback": "Revert scoped PR"
