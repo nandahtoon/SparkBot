@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SparkBot Character V2 — Developer Review</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#0b1222;color:#e2e8f0}body{margin:0;padding:16px;max-width:1100px;margin-inline:auto}h1{font-size:1.35rem;margin:0 0 8px}p{margin:8px 0;color:#b7c8df}fieldset{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:1px solid #334155;border-radius:12px;margin:12px 0;padding:12px}label{display:flex;gap:6px;align-items:center}button,select{font:inherit;padding:8px;background:#172945;color:#e2e8f0;border:1px solid #56708d;border-radius:6px}button:focus-visible,select:focus-visible{outline:3px solid #38bdf8}#stage{height:clamp(300px,58vh,680px);border:1px solid #334155;border-radius:12px;overflow:hidden}canvas{display:block;width:100%;height:100%}#metrics{font-variant-numeric:tabular-nums}#error{color:#fca5a5}
+</style>
+</head><body>
+<h1>Character Collection V2 — real rig review</h1>
+<p>Developer-only studio lighting. Uses the live game robot rig, not concept artwork. No save data or mission state is read or written.</p>
+<fieldset><legend>Model and pose</legend>
+<label>Character <select id="character"></select></label>
+<label>Loadout <select id="loadout"><option value="bare">Bare / boots</option><option value="wheels">Wheels</option><option value="treads">Treads</option><option value="jump">Jump</option><option value="boost">Boost</option><option value="mega">Mega equipped</option></select></label>
+<label>Accessory <select id="accessory"><option value="">None</option><option value="explorer_cap">Explorer cap</option><option value="holo_visor">Holo visor</option><option value="antenna_halo">Orbital halo</option><option value="star_crown">Star crown</option></select></label>
+<label>Pose <select id="pose"><option value="neutral">Idle</option><option value="happy">Happy</option><option value="boost">Boost</option><option value="scan">Scan</option></select></label>
+<label>Rotate <input type="checkbox" id="spin"></label>
+</fieldset>
+<fieldset><legend>Turnaround</legend><button data-angle="0">Front</button><button data-angle="45">3/4 front</button><button data-angle="90">Side</button><button data-angle="135">3/4 back</button><button data-angle="180">Back</button><button id="capture">Save PNG</button></fieldset>
+<div id="stage" aria-label="3D character preview"></div><p id="metrics" aria-live="off">Starting renderer…</p><p id="error" role="alert"></p>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createRobotRig } from '../src/three/robotRig.ts';
+import { createProceduralTextures } from '../src/three/materials.ts';
+import { BOT_CHARACTERS, BOT_CHARACTER_ORDER, createDefaultPaintConfig } from '../src/game/customization.ts';
+import { createEmptyChassis } from '../src/game/engine.ts';
+const get = id => document.getElementById(id);
+try {
+const stage=get('stage'), character=get('character'), loadout=get('loadout'), pose=get('pose'), accessory=get('accessory'), spin=get('spin');
+for (const id of BOT_CHARACTER_ORDER) character.add(new Option(BOT_CHARACTERS[id].name,id));
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+stage.append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x10243d);
+const camera=new THREE.PerspectiveCamera(36,1,.1,50);
+const pmrem=new THREE.PMREMGenerator(renderer), room=new RoomEnvironment(), env=pmrem.fromScene(room,.04);
+scene.environment=env.texture;room.dispose();pmrem.dispose();
+scene.add(new THREE.HemisphereLight(0xe0f2fe,0x334155,2));
+for(const [color,intensity,x,y,z] of [[0xfff3da,3,-3,5,-4],[0x7dd3fc,2,3,3,3]]){const light=new THREE.DirectionalLight(color,intensity);light.position.set(x,y,z);scene.add(light);}
+const floor=new THREE.Mesh(new THREE.CircleGeometry(2.8,48),new THREE.MeshStandardMaterial({color:0x263a50,roughness:.65}));floor.rotation.x=-Math.PI/2;floor.position.y=-.01;scene.add(floor);
+const tex=createProceduralTextures(Math.min(4,renderer.capabilities.getMaxAnisotropy())), rig=createRobotRig(tex,false);scene.add(rig.root);
+const loadouts={bare:[],wheels:[[2,0,'wheels']],treads:[[2,0,'treads']],jump:[[2,0,'wheels'],[1,0,'thrusters']],boost:[[2,0,'wheels'],[0,0,'booster']],mega:[[2,0,'treads'],[1,0,'thrusters'],[0,0,'booster'],[1,2,'laser'],[2,1,'magnet']]};
+function apply(){rig.setCharacter(character.value);rig.applyPaintConfig(createDefaultPaintConfig('amber',character.value));const grid=createEmptyChassis();for(const [r,c,p] of loadouts[loadout.value])grid[r][c]=p;rig.applyChassis(grid);rig.setAccessory(accessory.value||null);}
+for(const el of [character,loadout,accessory])el.addEventListener('change',apply);
+let angle=0;for(const btn of document.querySelectorAll('[data-angle]'))btn.addEventListener('click',()=>{spin.checked=false;angle=Number(btn.dataset.angle)*Math.PI/180;});
+const resize=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
+const observer=new ResizeObserver(resize);observer.observe(stage);resize();apply();
+let last=performance.now(),sample=last,frames=0;
+renderer.setAnimationLoop(now=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const t=now/1000;if(spin.checked)angle+=dt*.65;const d=5.5*Math.max(1,.75/camera.aspect);camera.position.set(Math.sin(angle)*d,2.05,-Math.cos(angle)*d);camera.lookAt(0,1.18,0);rig.update({dt,time:t,mood:pose.value,speed:0,isMoving:false,isAirborne:pose.value==='boost',tiltPitch:0,tiltRoll:0,lookX:0,lookY:0,buildTargetSlot:null,buildTimer:0,celebrateTimer:0,touchTimer:0,scanMatch:null,shieldActive:false,turboActive:pose.value==='boost'});renderer.render(scene,camera);frames++;if(now-sample>=1000){get('metrics').textContent='Studio FPS: '+Math.round(frames*1000/(now-sample))+' · Draw calls: '+renderer.info.render.calls+' · Triangles: '+renderer.info.render.triangles+' (not gameplay performance)';sample=now;frames=0;}});
+get('capture').addEventListener('click',()=>{const link=document.createElement('a');link.download='sparkbot-'+character.value+'-'+loadout.value+'-'+Math.round(angle*180/Math.PI)+'.png';link.href=renderer.domElement.toDataURL('image/png');link.click();});
+window.addEventListener('pagehide',e=>{if(e.persisted)return;renderer.setAnimationLoop(null);observer.disconnect();rig.dispose();tex.dispose();floor.geometry.dispose();floor.material.dispose();env.dispose();renderer.dispose();},{once:false});
+}catch(e){get('error').textContent='3D preview could not start: '+String(e);}
+</script></body></html>
