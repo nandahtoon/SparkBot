@@ -2883,11 +2883,15 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       });
     }
 
+    // Aero pose uses existing airborne/boost state; it never grants flight or changes physics.
+    const aeroPose = p.isAirborne && (thrustersGroup.visible || boosterGroup.visible);
     // Articulated Cute Walking/Hopping Legs when wearing Explorer Boots
     if (bootsGroup.visible) {
       legPivots.forEach((leg, idx) => {
         let legPitch = 0;
-        if (p.isMoving) {
+        if (aeroPose) {
+          legPitch = -0.48 + Math.sin(p.time * 5 + idx * Math.PI) * 0.06;
+        } else if (p.isMoving) {
           legPitch = Math.sin(p.time * Math.max(8, p.speed * 1.05) + idx * Math.PI) * 0.52;
         } else if (isCelebrating || isTouched || showHappy) {
           legPitch = Math.sin(p.time * 10 + idx * Math.PI) * 0.26;
@@ -2983,6 +2987,11 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
           shZ = -0.45;
           elX = 0.4;
         }
+      } else if (aeroPose) {
+        shX = -0.78;
+        shY = s * 0.10;
+        shZ = s * 0.28;
+        elX = 0.24;
       } else if (p.isMoving) {
         const swing = Math.sin(p.time * Math.max(8, p.speed * 0.95) + idx * Math.PI);
         shX = swing * 0.52;
