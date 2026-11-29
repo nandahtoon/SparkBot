@@ -1,3 +1,4 @@
+import type { AquaState } from './spatialAqua';
 import type { TideSurveyState } from './spatialTideSurvey';
 import type {SupplyState,SupplyAction} from './spatialSupply';
 import type { RescuePhase } from './spatialRescue';
@@ -406,6 +407,11 @@ export function computePlanetObjectiveGuide(
 }
 
 export interface PlanetAdventureMetrics {
+  aqua?: AquaState;
+  aquaReady?: boolean;
+  aquaAction?: string;
+  aquaHeight?: number;
+  aquaTargetHeight?: number;
   tide?: TideSurveyState;
   tideReady?: boolean;
   tideAction?: string;
