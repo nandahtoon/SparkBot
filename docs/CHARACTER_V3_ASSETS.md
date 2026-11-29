@@ -1,0 +1,19 @@
+# Character V3-A — original mesh asset pipeline
+
+Baseline: accepted Character V2, main dd9a704721ef983b01e3ed28def9e6a6883cbe4c. Separate visual-only branch; no new mission IDs, capabilities, save schema, or dependencies.
+
+## Asset authoring and artist handoff
+
+- Source: `scripts/author-character-armor.mjs`. Original deterministic rounded loft meshes, authored mathematically rather than in Blender. No borrowed assets.
+- Runtime: `src/three/assets/characterArmor.v3.json`, standard glTF 2.0 JSON with one embedded buffer, indexed triangles, normals, UVs and PBR reference material. Five character-specific torso silhouettes and shared shoulder/forearm forms, each in detail and eco tiers (14 meshes total). The game preserves its own paint, decals, animated joints, accessories and existing equipment anchors. No extra draw calls for these geometry substitutions.
+- Reproduce: `node scripts/author-character-armor.mjs --check`. Regenerate: `node scripts/author-character-armor.mjs`. Export artist files: `node scripts/author-character-armor.mjs --export`. The .gltf and .glb library parts overlap at origin intentionally; import in Blender and select by mesh name. The export is a component library, not a complete skinned character or Blender-authored sculpt.
+- Runtime adapter accepts only this fixed embedded glTF layout and validates attributes, bounds and indices; invalid input retains V2 geometry. Arbitrary third-party/artist GLB assets need a separate standard GLTFLoader import and review.
+- Detail/eco substitution follows existing graphics budget, preserves touch/paint mesh identities and material instances, and disposes unused geometry. Software rendering uses eco. No network-dependent asset loading; production bundle includes data.
+
+## Review and acceptance
+
+Run existing 3D studio and production browser/offline workflow. Compare all five identities and equipment forms with accepted V2. Inspect both detail/eco, chest emblem placement, shoulders and cuffs, portrait/landscape, accessories, Aqua, Aero and Mega. Space remains studio-only. Automated tests validate geometry, LOD selection, paint material continuity and disposal. No exact concept-art parity, hand-sculpted full character, or numerical tablet FPS claim. Real-device visual/clipping and 20-minute performance acceptance required before merging visual changes; do not promote production.
+
+## Follow-on scope (not implemented here)
+
+Artist-sculpted full-body GLB meshes, texture baking, facial animation polish, full-body transformations and device-measured performance improvements require separate evidence-based work. Retain V2 as stable baseline and coordinate with issue #31.
