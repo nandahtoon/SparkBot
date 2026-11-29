@@ -1,0 +1,49 @@
+name: Character visual review
+on:
+  pull_request:
+    paths:
+      - 'src/three/robotRig.ts'
+      - 'tools/character-review.html'
+      - 'scripts/character-review-browser.mjs'
+      - '.github/workflows/character-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install locked game dependencies
+        run: |
+          npm install --global bun@1.4.4
+          bun install --frozen-lockfile
+      - name: Install isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sb-review" --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/sb-review/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Render real game rig
+        env:
+          REVIEW_NODE_MODULES: ${{ runner.temp }}/sb-review/node_modules
+        run: |
+          npm run dev > /tmp/sparkbot-review.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:3000/tools/character-review.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/character-review-browser.mjs
+      - name: Upload turnaround evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: character-turnaround
+          path: character-review-output/
+          retention-days: 14
+          if-no-files-found: warn
