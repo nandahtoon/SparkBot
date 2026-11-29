@@ -720,6 +720,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   podsGroup.add(eyeBridge, bridgeTrim);
 
   const brows: THREE.Mesh[] = [];
+  // V2: cream ceramic eye pods with a wider gold ear cap and visible cyan inner bezel.
   [-1, 1].forEach((side) => {
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.195, 0.36, 32), mats.headShell);
     pod.rotation.x = Math.PI / 2;
@@ -735,10 +736,13 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     chromeRing.position.set(side * 0.24, 0.04, -0.252);
     podsGroup.add(chromeRing);
 
-    const earBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.055, 16), mats.brass);
+    const earBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.078, 0.068, 20), mats.brass);
     earBolt.rotation.z = Math.PI / 2;
     earBolt.position.set(side * 0.455, 0.04, -0.06);
-    podsGroup.add(earBolt);
+    const earInset = new THREE.Mesh(new THREE.CylinderGeometry(0.051, 0.051, 0.018, 16), mats.darkFrame);
+    earInset.rotation.z = Math.PI / 2;
+    earInset.position.set(side * 0.493, 0.04, -0.06);
+    podsGroup.add(earBolt, earInset);
 
     const barrel = new THREE.Mesh(new THREE.CircleGeometry(0.18, 28), mats.eyeDeep);
     barrel.rotation.y = Math.PI;
@@ -811,6 +815,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   const eyeGroups: THREE.Group[] = [];
   const eyeIrisMeshes: THREE.Mesh[] = [];
   const eyePupilGroups: THREE.Group[] = [];
+  const learnStarPupils: THREE.Mesh[] = [];
+  const learnStarGeo = makeStarGeo(0.085, 0.039, 0.003);
   const happyArcs: THREE.Mesh[] = [];
   const cheekBlushes: THREE.Mesh[] = [];
   const tears: THREE.Mesh[] = [];
@@ -829,6 +835,12 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     eyeGroups.push(eye.group);
     eyeIrisMeshes.push(eye.irisMesh);
     eyePupilGroups.push(eye.pupilGroup);
+    // Follow the same gaze and remain behind the existing animated eyelids.
+    const starPupil = new THREE.Mesh(learnStarGeo, mats.amberGlow);
+    starPupil.position.z = -0.003;
+    starPupil.visible = false;
+    eye.pupilGroup.add(starPupil);
+    learnStarPupils.push(starPupil);
 
     // Smooth 3D glowing happy ^ ^ crescent arc (positioned cleanly proud of visor/pods)
     const happyArc = new THREE.Mesh(
@@ -882,15 +894,28 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     mats.leatherLight
   );
   packFlap.position.set(0, 1.04, 0.51);
+  const bedrollMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.72 });
   const bedroll = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.11, 0.58, 18),
-    new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.72 })
+    new THREE.CylinderGeometry(0.12, 0.12, 0.58, 18), bedrollMat
   );
   bedroll.rotation.z = Math.PI / 2;
   bedroll.position.set(0, 1.18, 0.5);
   const buckle = new THREE.Mesh(new RoundedBoxGeometry(0.12, 0.1, 0.06, 2, 0.02), mats.brass);
   buckle.position.set(0, 0.94, 0.67);
   backpackGroup.add(packBody, packFlap, bedroll, buckle);
+  const pouchGeo = new RoundedBoxGeometry(0.15, 0.28, 0.25, 3, 0.04);
+  const pouchFlapGeo = new RoundedBoxGeometry(0.16, 0.08, 0.26, 3, 0.025);
+  const rollRingGeo = new THREE.TorusGeometry(0.08, 0.017, 8, 16);
+  for (const side of [-1, 1]) {
+    const pouch = new THREE.Mesh(pouchGeo, mats.leatherLight);
+    pouch.position.set(side * 0.36, 0.78, 0.50);
+    const flap = new THREE.Mesh(pouchFlapGeo, mats.leather);
+    flap.position.set(side * 0.36, 0.89, 0.50);
+    const rollRing = new THREE.Mesh(rollRingGeo, mats.darkFrame);
+    rollRing.rotation.y = Math.PI / 2;
+    rollRing.position.set(side * 0.297, 1.18, 0.5);
+    backpackGroup.add(pouch, flap, rollRing);
+  }
   backpackGroup.visible = false;
   torsoGroup.add(backpackGroup);
 
@@ -921,6 +946,17 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   // 5c. Sprout Flowing Red Scarf + Glowing Eco Leaf Medallion
   const sproutExtrasGroup = new THREE.Group();
+  const sproutCrest = new THREE.Group();
+  const crestGeo = new THREE.SphereGeometry(0.10, 14, 10);
+  const crestMat = new THREE.MeshStandardMaterial({color: 0x84cc16, roughness: 0.43});
+  for (const side of [-1, 1]) {
+    const blade = new THREE.Mesh(crestGeo, crestMat);
+    blade.scale.set(0.48, 1.25, 0.28);
+    blade.rotation.z = -side * 0.66;
+    blade.position.set(-0.39 + side * 0.055, 0.52 + (side > 0 ? 0.04 : 0), 0.02);
+    sproutCrest.add(blade);
+  }
+  headGroup.add(sproutCrest);
   const redScarfMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.72, metalness: 0.04 });
   const scarfCollar = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.105, 14, 28), redScarfMat);
   scarfCollar.rotation.x = Math.PI / 2;
@@ -970,6 +1006,16 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   owlBeakBot.rotation.x = -Math.PI / 2 + 0.35;
   owlBeakBot.position.set(0, -0.065, -0.445);
   novaHeadGroup.add(owlBeakTop, owlBeakBot);
+  // V2 owl mask: individual round ivory/gold optical housings, not aviator goggles.
+  const owlRimGeo = new THREE.TorusGeometry(0.194, 0.035, 10, 24);
+  const owlInnerGeo = new THREE.TorusGeometry(0.158, 0.014, 8, 24);
+  for (const side of [-1, 1]) {
+    const rim = new THREE.Mesh(owlRimGeo, mats.headShell);
+    rim.position.set(side * 0.23, 0.055, -0.435);
+    const trim = new THREE.Mesh(owlInnerGeo, mats.brass);
+    trim.position.set(side * 0.23, 0.055, -0.464);
+    novaHeadGroup.add(rim, trim);
+  }
 
   // Cute sculpted owl ear-feather tufts
   [-1, 1].forEach((side) => {
@@ -1002,9 +1048,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       const len = 0.62 - f * 0.075;
       const feather = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.068 - f * 0.005, len, 8, 16),
-        f < 2 ? featherWhiteMat : featherTipGlowMat
+        f < 2 ? featherWhiteMat : f === 2 ? mats.brass : featherTipGlowMat
       );
-      feather.scale.set(1, 1, 0.45);
+      feather.scale.set(1.28, 1, 0.55);
       feather.rotation.z = side * (Math.PI / 2 - 0.35 + f * 0.22);
       feather.rotation.y = side * -0.25;
       feather.position.set(
@@ -1113,6 +1159,10 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   const antennaStar = new THREE.Mesh(makeStarGeo(0.18, 0.085, 0.055), starGoldMat);
   antennaStar.position.set(0, 0.64, 0.02);
   learnBotHeadGroup.add(antennaStar);
+  const learnOrbit = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.014, 8, 32), starGoldMat);
+  learnOrbit.rotation.x = Math.PI / 2.7;
+  learnOrbit.position.set(0, 0.64, 0.02);
+  learnBotHeadGroup.add(learnOrbit);
 
   // Soft pastel yellow eyebrow caps over LearnBot's big twin eyes
   [-1, 1].forEach((side) => {
@@ -1153,7 +1203,15 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   beltStarRing.position.set(0, 0.61, -0.425);
   const beltStar = new THREE.Mesh(makeStarGeo(0.105, 0.048, 0.04), starGoldMat);
   beltStar.position.set(0, 0.61, -0.445);
-  learnBotBodyGroup.add(smileScreen, smileArc, beltStarRing, beltStar);
+  const screenFrame = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.34, 0.07, 3, 0.055), mats.brass);
+  screenFrame.position.set(0, 0.92, -0.385);
+  const screenEyeGeo = new THREE.TorusGeometry(0.045, 0.012, 8, 16, Math.PI);
+  const screenEyes = [-1, 1].map(side => {
+    const eye = new THREE.Mesh(screenEyeGeo, mats.happyArc);
+    eye.position.set(side * 0.12, 0.99, -0.466);
+    return eye;
+  });
+  learnBotBodyGroup.add(screenFrame, smileScreen, smileArc, ...screenEyes, beltStarRing, beltStar);
   learnBotBodyGroup.visible = false;
   torsoGroup.add(learnBotBodyGroup);
 
@@ -2260,7 +2318,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
     podsGroup.visible = !isVisor;
     visorHelmetGroup.visible = isVisor;
-    gogglesGroup.visible = norm === 'sprout' || norm === 'nova';
+    gogglesGroup.visible = norm === 'sprout';
+    sproutCrest.visible = norm === 'sprout';
+    bedrollMat.color.setHex(norm === 'robobuddy' ? 0x2563eb : 0x65a30d);
     sproutExtrasGroup.visible = norm === 'sprout';
     novaHeadGroup.visible = norm === 'nova';
     novaWingsGroup.visible = norm === 'nova';
@@ -2281,9 +2341,12 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     podsGroup.scale.setScalar(isLearn ? 1.22 : 1.0);
 
     // Clean non-Z-fighting front Z clearance for eyes, rosy cheeks, and mouth
-    const eyeZ = isVisor ? -0.442 : isLearn ? -0.305 : -0.258;
-    const eyeXSpan = isVisor ? 0.195 : isLearn ? 0.29 : 0.24;
-    const eyeScale = isLearn ? 1.36 : isVisor ? 0.96 : 1.06;
+    const eyeZ = norm === 'nova' ? -0.473 : isVisor ? -0.442 : isLearn ? -0.305 : -0.258;
+    const eyeXSpan = norm === 'nova' ? 0.23 : isVisor ? 0.195 : isLearn ? 0.29 : 0.24;
+    const eyeScale = isLearn ? 1.36 : norm === 'nova' ? 1.08 : isVisor ? 0.96 : 1.06;
+    eyePupilGroups.forEach((pupil, i) => {
+      for (const child of pupil.children) child.visible = child === learnStarPupils[i] ? isLearn : !isLearn;
+    });
     currentEyeXSpan = eyeXSpan;
 
     eyeGroups.forEach((eg, idx) => {
@@ -2687,7 +2750,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       saccadeY = Math.cos(p.time * 5.9) * 0.008;
     }
 
-    const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.06 : 0.96;
+    const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.06 : activeCharacter === 'nova' ? 1.08 : 0.96;
     eyeGroups.forEach((eg, idx) => {
       eg.visible = !showHappy;
       happyArcs[idx].visible = showHappy;
@@ -3001,6 +3064,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       antennaStar.rotation.x = kin.antennaWhipX * 0.55;
       antennaStar.rotation.z = kin.antennaWhipZ * 0.55;
       antennaStar.position.y = 0.64 + Math.sin(p.time * 4.5) * 0.025;
+      learnOrbit.position.y = antennaStar.position.y;
+      learnOrbit.rotation.z = Math.sin(p.time * 1.2) * 0.18;
     }
     if (sproutExtrasGroup.visible) {
       scarfTailPivot.rotation.y = Math.sin(p.time * 4.2) * 0.18 + kin.antennaWhipZ * 0.5;
