@@ -1951,7 +1951,7 @@ export class UnifiedWorldController {
       this.scene.background=new THREE.Color(0x183d55);this.scene.fog=new THREE.FogExp2(0x183d55,0.019);
     }else if(aqua){
       if(this.planetWorld)this.planetWorld.planetGroup.visible=false;
-      if(!this.aquaScene){this.aquaScene=createAquaScene(this.rig.root);this.scene.add(this.aquaScene.group);}
+      if(!this.aquaScene){this.aquaScene=createAquaScene(this.rig.visual);this.scene.add(this.aquaScene.group);}
       this.aquaScene.group.visible=true;
       this.env.setVillageLighting(false);
       this.env.applyBiome(this.activeBiome);
