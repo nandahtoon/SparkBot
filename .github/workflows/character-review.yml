@@ -12,6 +12,10 @@ on:
       - 'docs/CHARACTER_V2_REVIEW.md'
       - 'tools/character-review.html'
       - 'scripts/character-review-browser.mjs'
+      - 'scripts/character-game-smoke.mjs'
+      - 'src/App.tsx'
+      - 'src/components/BotProfileModal.tsx'
+      - 'src/components/TitleOverlay.tsx'
       - '.github/workflows/character-review.yml'
   workflow_dispatch:
 permissions:
@@ -19,7 +23,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -46,6 +50,7 @@ jobs:
             sleep 1
           done
           node scripts/character-review-browser.mjs
+          node scripts/character-game-smoke.mjs
       - name: Upload turnaround evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
