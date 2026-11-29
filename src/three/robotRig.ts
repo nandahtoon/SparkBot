@@ -720,7 +720,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   podsGroup.add(eyeBridge, bridgeTrim);
 
   const brows: THREE.Mesh[] = [];
-  // V2: cream ceramic eye pods with a wider gold ear cap and visible cyan inner bezel.
+  // V2: cream ceramic eye pods with a wider gold ear cap and recessed dark inset.
   [-1, 1].forEach((side) => {
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.195, 0.36, 32), mats.headShell);
     pod.rotation.x = Math.PI / 2;
@@ -837,6 +837,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     eyePupilGroups.push(eye.pupilGroup);
     // Follow the same gaze and remain behind the existing animated eyelids.
     const starPupil = new THREE.Mesh(learnStarGeo, mats.amberGlow);
+    starPupil.name = `v2-learn-star-pupil-${side}`;
     starPupil.position.z = -0.003;
     starPupil.visible = false;
     eye.pupilGroup.add(starPupil);
@@ -883,6 +884,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   // 5a. Shared Warm Explorer Backpack with Rolled Bedroll (Sprout & RoboBuddy)
   const backpackGroup = new THREE.Group();
+  backpackGroup.name = 'v2-explorer-pack';
   const packBody = new THREE.Mesh(
     new RoundedBoxGeometry(0.62, 0.56, 0.32, 5, 0.1),
     mats.leather
@@ -898,6 +900,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   const bedroll = new THREE.Mesh(
     new THREE.CylinderGeometry(0.12, 0.12, 0.58, 18), bedrollMat
   );
+  bedroll.name = 'v2-explorer-roll';
   bedroll.rotation.z = Math.PI / 2;
   bedroll.position.set(0, 1.18, 0.5);
   const buckle = new THREE.Mesh(new RoundedBoxGeometry(0.12, 0.1, 0.06, 2, 0.02), mats.brass);
@@ -947,6 +950,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   // 5c. Sprout Flowing Red Scarf + Glowing Eco Leaf Medallion
   const sproutExtrasGroup = new THREE.Group();
   const sproutCrest = new THREE.Group();
+  sproutCrest.name = 'v2-sprout-crest';
   const crestGeo = new THREE.SphereGeometry(0.10, 14, 10);
   const crestMat = new THREE.MeshStandardMaterial({color: 0x84cc16, roughness: 0.43});
   for (const side of [-1, 1]) {
@@ -998,6 +1002,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   // 5d. Nova Owl-Bot Beak + Ear Tufts + 5-Feather Layered Glowing Wings + Brass Compass
   const novaHeadGroup = new THREE.Group();
+  novaHeadGroup.name = 'v2-nova-owl-mask';
   const beakMat = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.26, clearcoat: 0.6 });
   const owlBeakTop = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.14, 16), beakMat);
   owlBeakTop.rotation.x = -Math.PI / 2 - 0.18;
@@ -1160,6 +1165,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   antennaStar.position.set(0, 0.64, 0.02);
   learnBotHeadGroup.add(antennaStar);
   const learnOrbit = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.014, 8, 32), starGoldMat);
+  learnOrbit.name = 'v2-learn-orbit';
   learnOrbit.rotation.x = Math.PI / 2.7;
   learnOrbit.position.set(0, 0.64, 0.02);
   learnBotHeadGroup.add(learnOrbit);
