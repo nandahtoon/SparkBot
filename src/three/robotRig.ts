@@ -570,7 +570,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     shoulder.add(shoulderGimbal);
 
     const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.138, 22, 16), mats.armPaint);
-    pauldron.scale.set(1.06, 0.94, 1.06);
+    pauldron.scale.set(1.14, 1.0, 1.12);
     pauldron.position.set(side * 0.045, 0.03, 0);
     pauldron.castShadow = !isSoftwareGl;
     shoulder.add(pauldron);
@@ -620,16 +620,16 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     wrist.position.set(0, 0, -0.25);
     elbow.add(wrist);
 
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.076, 16, 14), mats.titaniumFrame);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 14), mats.titaniumFrame);
     wrist.add(palm);
 
     // Cute rounded smooth C-mitten fingers with glossy toy finish
-    const pincerL = new THREE.Mesh(new THREE.CapsuleGeometry(0.033, 0.078, 8, 14), mats.armPaint);
+    const pincerL = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.082, 8, 14), mats.armPaint);
     pincerL.rotation.x = Math.PI / 2;
     pincerL.position.set(0, 0.042, -0.07);
     wrist.add(pincerL);
 
-    const pincerR = new THREE.Mesh(new THREE.CapsuleGeometry(0.033, 0.078, 8, 14), mats.armPaint);
+    const pincerR = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.082, 8, 14), mats.armPaint);
     pincerR.rotation.x = Math.PI / 2;
     pincerR.position.set(0, -0.042, -0.07);
     wrist.add(pincerR);
@@ -1648,6 +1648,23 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   ];
 
   const treadSprockets: THREE.Object3D[] = [];
+  // Batch identical rigid hardware while retaining each animated sprocket parent.
+  const trackInstanceBatches: THREE.InstancedMesh[] = [];
+  const trackInstanceDummy = new THREE.Object3D();
+  function trackBatch(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, transforms: Array<[number,number,number,number]>) {
+    const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
+    mesh.name = name;
+    transforms.forEach(([x,y,z,rx], i) => {
+      trackInstanceDummy.position.set(x,y,z);
+      trackInstanceDummy.rotation.set(rx,0,0);
+      trackInstanceDummy.updateMatrix();
+      mesh.setMatrixAt(i,trackInstanceDummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    trackInstanceBatches.push(mesh);
+    return mesh;
+  }
   [-1, 1].forEach((side) => {
     const tx = side * 0.65;
     const tm = new THREE.Mesh(treadGeo, mats.rubber);
@@ -1657,12 +1674,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     treadsGroup.add(tm);
 
     // Molded perimeter rubber grouser cleats
-    cleatSamples.forEach(([cy, cz, rx]) => {
-      const cleat = new THREE.Mesh(cleatGeo, mats.machinedGunmetal);
-      cleat.position.set(tx, cy, cz);
-      cleat.rotation.x = rx;
-      treadsGroup.add(cleat);
-    });
+    treadsGroup.add(trackBatch('v2-track-cleats', cleatGeo, mats.machinedGunmetal, cleatSamples.map(([cy,cz,rx]) => [tx,cy,cz,rx])));
 
     // Top armored track rail + angled front/rear heavy mudguard bumpers
     const topRail = new THREE.Mesh(trackRailGeo, mats.titaniumFrame);
@@ -1715,13 +1727,11 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       const cap = new THREE.Mesh(sprocketBoltGeo, mats.brass);
       spGroup.add(body, rim, cap);
 
-      for (let t = 0; t < 8; t++) {
-        const ta = (t / 8) * Math.PI * 2;
-        const tooth = new THREE.Mesh(sprocketToothGeo, mats.machinedGunmetal);
-        tooth.position.set(0, Math.cos(ta) * 0.142, Math.sin(ta) * 0.142);
-        tooth.rotation.x = -ta;
-        spGroup.add(tooth);
-      }
+      spGroup.add(trackBatch('v2-sprocket-teeth', sprocketToothGeo, mats.machinedGunmetal,
+        Array.from({length:8}, (_,t): [number,number,number,number] => {
+          const ta = (t / 8) * Math.PI * 2;
+          return [0, Math.cos(ta) * 0.142, Math.sin(ta) * 0.142, -ta];
+        })));
       treadsGroup.add(spGroup);
       treadSprockets.push(spGroup);
     });
@@ -3193,6 +3203,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   }
 
   function dispose() {
+    for (const batch of trackInstanceBatches) batch.dispose();
     disposeObject3D(root, getSharedTextureSet(tex));
   }
 
