@@ -1124,6 +1124,27 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
         assert.equal(roll.material.color.getHex(), id === 'sprout' ? 0x65a30d : 0x2563eb);
       }
     }
+    // Preserve every track hardware transform while reducing repeated draw submissions.
+    const trackGrid = E.createEmptyChassis();
+    trackGrid[2][0] = 'treads';
+    rig.applyChassis(trackGrid);
+    const batches: import('three').InstancedMesh[] = [];
+    rig.root.traverse(obj => {
+      if (obj instanceof THREE.InstancedMesh && (obj.name === 'v2-track-cleats' || obj.name === 'v2-sprocket-teeth')) batches.push(obj);
+    });
+    assert.equal(batches.length, 8);
+    assert.equal(batches.filter(b => b.name === 'v2-track-cleats').reduce((sum,b) => sum + b.count, 0), 30);
+    assert.equal(batches.filter(b => b.name === 'v2-sprocket-teeth').reduce((sum,b) => sum + b.count, 0), 48);
+    for (const batch of batches) {
+      assert.ok(visible(batch.name));
+      const matrix = new THREE.Matrix4();
+      for(let i=0;i<batch.count;i++){
+        batch.getMatrixAt(i,matrix);
+        assert.ok(matrix.elements.every(Number.isFinite));
+      }
+    }
+    rig.applyChassis(E.createEmptyChassis());
+    assert.equal(visible('v2-track-cleats'), false);
     // Exercise the actual wing hinges through boost and idle; no gameplay changes.
     const boostGrid = E.createEmptyChassis();
     boostGrid[0][0] = 'booster';
