@@ -32,6 +32,18 @@ try {
  if(!(await profile.getAttribute('aria-label')).includes('LearnBot'))throw Error('Character selection was not persisted');
  results.push({check:'selected character survives reload',status:'PASS'});
  await page.screenshot({path:dir+'/title-learnbot.png'});
+ if(process.env.REVIEW_OFFLINE==='1'){
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/sw.js'),{},{timeout:90000});
+  await page.context().setOffline(true);
+  const response=await page.reload({waitUntil:'domcontentloaded'});
+  if(!response?.fromServiceWorker())throw Error('Offline navigation was not served by the production service worker');
+  await profile.waitFor({timeout:90000});
+  await page.waitForFunction(()=>!document.getElementById('app-splash')||document.getElementById('app-splash').classList.contains('is-hidden'),{},{timeout:90000});
+  if(!(await profile.getAttribute('aria-label')).includes('LearnBot'))throw Error('Selected character missing after offline reload');
+  await page.locator('.webgl-canvas-mount canvas').waitFor({state:'attached',timeout:90000});
+  results.push({check:'production service worker offline navigation and saved character',status:'PASS'});
+  await page.screenshot({path:dir+'/offline-title.png'});
+ }
  await page.getByRole('button',{name:'Play Mission 1',exact:true}).click();
  await page.getByRole('button',{name:'Home Title Screen'}).waitFor({timeout:90000});
  await page.locator('.webgl-canvas-mount canvas').waitFor({state:'attached'});
@@ -42,6 +54,7 @@ try {
  await page.screenshot({path:dir+'/mission-portrait.png'});
  if(errors.length)throw Error(errors.join('; '));
  results.push({check:'mission entry and viewport change without page errors',status:'PASS'});
+ if(process.env.REVIEW_OFFLINE==='1')results.push({check:'Mission 1 entry while network disabled',status:'PASS'});
 } finally {
  await writeFile(dir+'/results.json',JSON.stringify(results,null,2));
  await browser.close();
