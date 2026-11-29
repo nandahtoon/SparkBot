@@ -30,14 +30,14 @@ try {
 const stage=get('stage'), character=get('character'), loadout=get('loadout'), pose=get('pose'), accessory=get('accessory'), spin=get('spin');
 for (const id of BOT_CHARACTER_ORDER) character.add(new Option(BOT_CHARACTERS[id].name,id));
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
 stage.append(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x10243d);
 const camera=new THREE.PerspectiveCamera(36,1,.1,50);
 const pmrem=new THREE.PMREMGenerator(renderer), room=new RoomEnvironment(), env=pmrem.fromScene(room,.04);
 scene.environment=env.texture;room.dispose();pmrem.dispose();
-scene.add(new THREE.HemisphereLight(0xe0f2fe,0x334155,2));
-for(const [color,intensity,x,y,z] of [[0xfff3da,3,-3,5,-4],[0x7dd3fc,2,3,3,3]]){const light=new THREE.DirectionalLight(color,intensity);light.position.set(x,y,z);scene.add(light);}
+scene.add(new THREE.HemisphereLight(0xe0f2fe,0x334155,1.2));
+for(const [color,intensity,x,y,z] of [[0xfff3da,2.4,-3,5,-4],[0x7dd3fc,1.8,3,3,3]]){const light=new THREE.DirectionalLight(color,intensity);light.position.set(x,y,z);scene.add(light);}
 const floor=new THREE.Mesh(new THREE.CircleGeometry(2.8,48),new THREE.MeshStandardMaterial({color:0x263a50,roughness:.65}));floor.rotation.x=-Math.PI/2;floor.position.y=-.01;scene.add(floor);
 const tex=createProceduralTextures(Math.min(4,renderer.capabilities.getMaxAnisotropy())), rig=createRobotRig(tex,false);scene.add(rig.root);
 const loadouts={bare:[],wheels:[[2,0,'wheels']],treads:[[2,0,'treads']],jump:[[2,0,'wheels'],[1,0,'thrusters']],boost:[[2,0,'wheels'],[0,0,'booster']],mega:[[2,0,'treads'],[1,0,'thrusters'],[0,0,'booster'],[1,2,'laser'],[2,1,'magnet']]};
@@ -47,7 +47,7 @@ let angle=0;for(const btn of document.querySelectorAll('[data-angle]'))btn.addEv
 const resize=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
 const observer=new ResizeObserver(resize);observer.observe(stage);resize();apply();
 let last=performance.now(),sample=last,frames=0;
-renderer.setAnimationLoop(now=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const t=now/1000;if(spin.checked)angle+=dt*.65;const d=5.5*Math.max(1,.75/camera.aspect);camera.position.set(Math.sin(angle)*d,2.05,-Math.cos(angle)*d);camera.lookAt(0,1.18,0);rig.update({dt,time:t,mood:pose.value,speed:0,isMoving:false,isAirborne:pose.value==='boost',tiltPitch:0,tiltRoll:0,lookX:0,lookY:0,buildTargetSlot:null,buildTimer:0,celebrateTimer:0,touchTimer:0,scanMatch:null,shieldActive:false,turboActive:pose.value==='boost'});renderer.render(scene,camera);frames++;if(now-sample>=1000){get('metrics').textContent='Studio FPS: '+Math.round(frames*1000/(now-sample))+' · Draw calls: '+renderer.info.render.calls+' · Triangles: '+renderer.info.render.triangles+' (not gameplay performance)';sample=now;frames=0;}});
+renderer.setAnimationLoop(now=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const t=now/1000;if(spin.checked)angle+=dt*.65;const d=4.7*Math.max(1,.82/camera.aspect);camera.position.set(Math.sin(angle)*d,2.05,-Math.cos(angle)*d);camera.lookAt(0,1.18,0);rig.update({dt,time:t,mood:pose.value,speed:0,isMoving:false,isAirborne:pose.value==='boost',tiltPitch:0,tiltRoll:0,lookX:0,lookY:0,buildTargetSlot:null,buildTimer:0,celebrateTimer:0,touchTimer:0,scanMatch:null,shieldActive:false,turboActive:pose.value==='boost'});renderer.render(scene,camera);frames++;if(now-sample>=1000){get('metrics').textContent='Studio FPS: '+Math.round(frames*1000/(now-sample))+' · Draw calls: '+renderer.info.render.calls+' · Triangles: '+renderer.info.render.triangles+' (not gameplay performance)';sample=now;frames=0;}});
 get('capture').addEventListener('click',()=>{const link=document.createElement('a');link.download='sparkbot-'+character.value+'-'+loadout.value+'-'+Math.round(angle*180/Math.PI)+'.png';link.href=renderer.domElement.toDataURL('image/png');link.click();});
 window.addEventListener('pagehide',e=>{if(e.persisted)return;renderer.setAnimationLoop(null);observer.disconnect();rig.dispose();tex.dispose();floor.geometry.dispose();floor.material.dispose();env.dispose();renderer.dispose();},{once:false});
 }catch(e){get('error').textContent='3D preview could not start: '+String(e);}
