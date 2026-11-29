@@ -14,6 +14,7 @@ on:
       - 'scripts/character-review-browser.mjs'
       - 'scripts/character-game-smoke.mjs'
       - 'src/App.tsx'
+      - 'vite.config.ts'
       - 'src/components/BotProfileModal.tsx'
       - 'src/components/TitleOverlay.tsx'
       - '.github/workflows/character-review.yml'
@@ -50,6 +51,20 @@ jobs:
             sleep 1
           done
           node scripts/character-review-browser.mjs
+      - name: Verify production offline game
+        env:
+          REVIEW_NODE_MODULES: ${{ runner.temp }}/sb-review/node_modules
+          REVIEW_GAME_URL: http://localhost:4173
+          REVIEW_OFFLINE: '1'
+          SKIP_ANDROID_ZIP_COPY: '1'
+        run: |
+          bun run build
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/sparkbot-preview.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
           node scripts/character-game-smoke.mjs
       - name: Upload turnaround evidence
         if: always()
