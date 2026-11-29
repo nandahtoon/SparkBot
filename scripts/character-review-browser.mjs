@@ -70,6 +70,16 @@ try {
     results.push({name,metrics:await check()});
     await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
   }
+  await page.selectOption('#loadout','bare');
+  await page.locator('[data-angle="45"]').click();
+  for(const tier of ['detail','eco']){
+    await page.selectOption('#geometry',tier);
+    await page.waitForTimeout(1500);
+    const name='sparkbot-armor-'+tier;
+    results.push({name,metrics:await check()});
+    await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
+  }
+  await page.selectOption('#geometry','detail');
   await page.selectOption('#loadout','mega');
   if(await page.locator('#character').isDisabled()) throw new Error('Character selection did not restore after Space preview');
   await page.setViewportSize({width:390,height:844});
