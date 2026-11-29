@@ -8,8 +8,8 @@ import {createSpatialEntry,spatialStarterChassis,awardSpatialClear,canFinishEner
 import type {SaveProfile} from './types';
 
 test('only existing spatial campaign levels start directly with a budget-valid drive chassis',()=>{
- assert.deepEqual(Array.from({length:24},(_,i)=>i+1).filter(id=>createSpatialEntry(getLevelById(id)!)),[13,17,18,21]);
- for(const id of [13,17,18,21]){
+ assert.deepEqual(Array.from({length:24},(_,i)=>i+1).filter(id=>createSpatialEntry(getLevelById(id)!)),[13,17,18,21,22]);
+ for(const id of [13,17,18,21,22]){
   const l=getLevelById(id)!; const entry=createSpatialEntry(l)!;
   assert.equal(entry.route,null);
   const info=computeChassisInfo(spatialStarterChassis(l));
