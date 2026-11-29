@@ -2,24 +2,24 @@ import React from 'react';
 import { WifiOff } from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
-export const OfflineIndicator: React.FC = () => {
-  const isOnline = useOnlineStatus();
+export function OfflineBadge({isOnline, compact = false}: {isOnline: boolean; compact?: boolean}) {
+  if (isOnline) return null;
 
-  if (isOnline) {
-    return null;
-  }
-
+  // Inline status only. Never float above the coding or movement controls.
   return (
-    <div
+    <span
       data-testid="offline-indicator"
       role="status"
       aria-live="polite"
-      className="fixed bottom-3 left-3 z-[70] safe-bottom safe-left pointer-events-none"
+      title="Device is offline"
+      className="inline-flex shrink-0 items-center gap-1 text-amber-300"
     >
-      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/95 text-slate-950 font-extrabold text-xs shadow-lg border border-amber-200/60">
-        <WifiOff className="w-3.5 h-3.5 shrink-0" />
-        <span>Offline Mode — Playable anywhere!</span>
-      </div>
-    </div>
+      <WifiOff aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+      <span className={compact ? 'sr-only' : 'text-xs font-semibold'}>Offline</span>
+    </span>
   );
-};
+}
+
+export function OfflineIndicator({compact = false}: {compact?: boolean}) {
+  return <OfflineBadge isOnline={useOnlineStatus()} compact={compact} />;
+}
