@@ -1,0 +1,44 @@
+export type AquaPosition = {x:number;y:number;z:number};
+export const AQUA_DOCK = {x:0,y:0,z:3.5,label:'Research dock'} as const;
+export const AQUA_HEIGHTS = [0,2.5,5] as const;
+export const AQUA_TARGETS = [
+ {id:'observe-shallow',kind:'observe',x:-9,y:0,z:-4,label:'Shell observatory'},
+ {id:'sample-shallow',kind:'sample',x:8,y:0,z:-6,label:'Shell sample'},
+ {id:'observe-mid',kind:'observe',x:10,y:2.5,z:-14,label:'Coral observatory'},
+ {id:'sample-mid',kind:'sample',x:-10,y:2.5,z:-17,label:'Coral sample'},
+ {id:'observe-high',kind:'observe',x:-8,y:5,z:-26,label:'Upper reef observatory'},
+ {id:'sample-high',kind:'sample',x:9,y:5,z:-27,label:'Upper reef sample'}
+] as const;
+export const AQUA_COLUMNS = [{x:0,z:-10,r:2.6},{x:1,z:-22,r:2.9}] as const;
+export type AquaTargetId = typeof AQUA_TARGETS[number]['id'];
+export type AquaState = {readonly active:boolean;readonly heightIndex:number;readonly recorded:readonly AquaTargetId[];readonly uploaded:boolean};
+export const startAqua = ():AquaState=>({active:false,heightIndex:0,recorded:[],uploaded:false});
+export const aquaComplete = (s:AquaState)=>s.active&&s.uploaded&&s.recorded.length===AQUA_TARGETS.length&&AQUA_TARGETS.every(t=>s.recorded.includes(t.id));
+const distance=(p:AquaPosition,t:AquaPosition)=>Math.hypot(p.x-t.x,p.y-t.y,p.z-t.z);
+export function aquaGuide(s:AquaState,p:AquaPosition){
+ const remaining=AQUA_TARGETS.filter(t=>!s.recorded.includes(t.id));
+ const target=!s.active||remaining.length===0?AQUA_DOCK:remaining.reduce((a,b)=>distance(p,a)<=distance(p,b)?a:b);
+ return {label:target.label,distance:Math.round(distance(p,target)),angle:Math.atan2(target.x-p.x,-(target.z-p.z)),height:target.y,ready:!s.uploaded&&distance(p,target)<=1.7,action:!s.active?'Deploy Aqua Form':remaining.length===0?'Upload research':'kind' in target&&target.kind==='observe'?'Observe':'Collect sample'};
+}
+export function interactAqua(s:AquaState,p:AquaPosition):AquaState{
+ if(s.uploaded||!aquaGuide(s,p).ready)return s;
+ if(!s.active)return {...s,active:true};
+ const target=AQUA_TARGETS.find(t=>!s.recorded.includes(t.id)&&distance(p,t)<=1.7);
+ if(target)return {...s,recorded:[...s.recorded,target.id]};
+ if(AQUA_TARGETS.every(t=>s.recorded.includes(t.id))&&distance(p,AQUA_DOCK)<=1.7)return {...s,uploaded:true};
+ return s;
+}
+export function changeAquaHeight(s:AquaState,dir:-1|1):AquaState{
+ if(!s.active||s.uploaded)return s;
+ const heightIndex=Math.max(0,Math.min(AQUA_HEIGHTS.length-1,s.heightIndex+dir));
+ return heightIndex===s.heightIndex?s:{...s,heightIndex};
+}
+export function advanceAquaHeight(s:AquaState,y:number,dt:number):number{
+ const target=AQUA_HEIGHTS[s.heightIndex]??0;
+ const step=2.5*Math.max(0,Math.min(dt,.1));
+ return y+Math.sign(target-y)*Math.min(Math.abs(target-y),step);
+}
+export const aquaBlocked=(x:number,z:number)=>AQUA_COLUMNS.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.55);
+export function aquaCurrentMultiplier(z:number,moveX:number){
+ return z<-8&&z>-19?1+Math.max(-1,Math.min(1,moveX))*.22:1;
+}
