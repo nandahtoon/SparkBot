@@ -61,7 +61,17 @@ try {
     results.push({name,metrics:await check()});
     await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
   }
+  await page.selectOption('#loadout','space');
+  if(!(await page.locator('#character').isDisabled())) throw new Error('Space prototype must retain SparkBot identity');
+  for(const angle of ['0','45','90','135','180']){
+    await page.locator('[data-angle="'+angle+'"]').click();
+    await page.waitForTimeout(1500);
+    const name='sparkbot-space-'+angle;
+    results.push({name,metrics:await check()});
+    await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
+  }
   await page.selectOption('#loadout','mega');
+  if(await page.locator('#character').isDisabled()) throw new Error('Character selection did not restore after Space preview');
   await page.setViewportSize({width:390,height:844});
   await page.locator('[data-angle="0"]').click();
   await page.waitForTimeout(1100);
