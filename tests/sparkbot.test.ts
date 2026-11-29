@@ -1207,3 +1207,24 @@ test('V2 Aqua attachment deploys, hides, resets and releases its parent', async 
   aqua.dispose();
   assert.equal(parent.children.length,0);
 });
+
+test('V2 Space studio prototype retains mirrored deployment and cleans up', async () => {
+  const THREE = await import('three');
+  const { createSpaceForm } = await import('../src/three/spaceForm');
+  const parent = new THREE.Group(), space = createSpaceForm(parent);
+  const left = space.group.getObjectByName('v2-space-panel--1')!;
+  const right = space.group.getObjectByName('v2-space-panel-1')!;
+  assert.equal(space.group.visible,false);
+  space.update(true,2);
+  assert.equal(space.group.visible,true);
+  assert.ok(Math.abs(right.rotation.z-1.42)<.001);
+  space.update(true,2.8);
+  assert.ok(Math.abs(right.rotation.z-.08)<.001);
+  assert.ok(Math.abs(left.rotation.z+right.rotation.z)<.001);
+  space.update(false,3);
+  assert.equal(space.group.visible,false);
+  space.update(true,20);
+  assert.ok(Math.abs(right.rotation.z-1.42)<.001);
+  space.dispose();
+  assert.equal(parent.children.length,0);
+});
