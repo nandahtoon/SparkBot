@@ -22,7 +22,6 @@ interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
   campaignTitle?: string;
   directEntry?: boolean;
-  onTideInteract?:()=>void;
   onSupplyInteract?:(action:SupplyAction)=>void;
   onRescueInteract?:()=>void;
   onMoveInput: (forward: number, strafe: number) => void;
@@ -43,7 +42,6 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   metrics,
   campaignTitle,
   directEntry=false,
-  onTideInteract,
   onSupplyInteract,
   onRescueInteract,
   onMoveInput,
@@ -117,8 +115,8 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
     >
       {/* Top Expedition Stats & Waypoint Compass */}
       <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
-        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle}{directEntry?'':' · 2/2'}</p><p>{metrics.tide?(metrics.tide.scanned.length===5?'Return to the research dock and upload':'Explore the reef · scan five samples'):metrics.supply?(metrics.supply.cargo?'Deliver '+metrics.supply.cargo+' to '+metrics.objectiveLabel:'Return to depot and choose cargo'):metrics.rescuePhase?'Find '+metrics.objectiveLabel+' · '+rescueTarget(metrics.rescuePhase).action:metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
-        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&<div
+        {campaignTitle&&<div className="basis-full rounded-xl border border-emerald-300/70 bg-slate-950/95 px-3 py-2 text-center text-xs text-emerald-100"><p className="font-black">{campaignTitle}{directEntry?'':' · 2/2'}</p><p>{metrics.supply?(metrics.supply.cargo?'Deliver '+metrics.supply.cargo+' to '+metrics.objectiveLabel:'Return to depot and choose cargo'):metrics.rescuePhase?'Find '+metrics.objectiveLabel+' · '+rescueTarget(metrics.rescuePhase).action:metrics.gateUnlocked?'All cores recovered! Travel to the exit.':'Explore freely · recover five energy cores.'}</p></div>}
+        {!metrics.rescuePhase&&!metrics.supply&&<div
           data-testid="planet-cores-counter"
           aria-label={`Energy Cores ${metrics.coresCollected} of ${metrics.totalCores}`}
           className={`flex h-8 items-center gap-1 rounded-xl border px-2 tabular-nums text-xs font-black shadow-lg backdrop-blur-sm sm:h-9 sm:px-2.5 sm:text-sm ${
@@ -133,7 +131,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           </span>
         </div>}
 
-        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&<div
+        {!metrics.rescuePhase&&!metrics.supply&&<div
           data-testid="planet-gate-status"
           aria-label={metrics.gateUnlocked ? 'Gate Open' : 'Gate Locked'}
           className={`flex h-9 w-9 items-center justify-center rounded-xl border-2 shadow-lg ${
@@ -149,7 +147,6 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           )}
         </div>}
 
-        {metrics.tide&&<div aria-live="polite" className="rounded-xl border border-cyan-400 bg-slate-900 px-2 py-2 text-xs font-bold text-cyan-100">Samples {metrics.tide.scanned.length}/5</div>}
         {metrics.supply&&<div aria-live="polite" className="rounded-xl border border-sky-400 bg-slate-900 px-2 py-2 text-xs font-bold text-sky-100">Deliveries {metrics.supply.delivered.length}/2 · Cargo: {metrics.supply.cargo??"None"}</div>}
         <div
           data-testid="planet-waypoint-compass"
@@ -166,7 +163,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           <span className="text-teal-300">{metrics.objectiveDistance}m</span>
         </div>
 
-        {!metrics.rescuePhase&&!metrics.supply&&!metrics.tide&&<div
+        {!metrics.rescuePhase&&!metrics.supply&&<div
           aria-label={`Scrap Bolts ${metrics.boltsCollected}`}
           className="flex h-9 items-center gap-1 rounded-xl border-2 border-amber-400/80 bg-slate-900/95 px-2.5 tabular-nums text-xs font-black text-amber-300 shadow-lg"
         >
@@ -225,7 +222,6 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           })}
         </div>
 
-        {metrics.tide&&<button type="button" onClick={onTideInteract} disabled={!metrics.tideReady} className="pointer-events-auto mx-auto min-h-12 w-full max-w-xs rounded-xl bg-cyan-300 px-3 text-sm font-black text-slate-950 disabled:bg-slate-800 disabled:text-slate-400">{metrics.tideReady?metrics.tideAction:'Find '+metrics.objectiveLabel}</button>}
         {metrics.supply&&<div className="mx-auto flex max-w-sm flex-wrap justify-center gap-1">{(metrics.supplyActions??[]).map(action=><button key={action} type="button" onClick={()=>onSupplyInteract?.(action)} className="pointer-events-auto min-h-12 flex-1 rounded-xl bg-emerald-400 px-2 text-sm font-black text-slate-950">{action==='medicine'?'Load medicine':action==='tools'?'Load tools':action==='unload'?'Unload':'Deliver cargo'}</button>)}{!metrics.supplyActions?.length&&<span className="rounded-lg bg-slate-950/90 px-2 py-1 text-xs text-slate-100">Follow the compass to {metrics.objectiveLabel}</span>}</div>}
         {metrics.rescuePhase&&<button type="button" disabled={!metrics.rescueReady} onClick={onRescueInteract} className="pointer-events-auto mx-auto min-h-12 w-full max-w-xs rounded-xl bg-emerald-400 px-3 text-sm font-black text-slate-950 disabled:bg-slate-800 disabled:text-slate-400">{rescueTarget(metrics.rescuePhase).action}{metrics.rescueReady?" (R)":" · Move closer"}</button>}
         {/* Touch & Action Controls (>= 48px Commercial Tactile Targets) */}

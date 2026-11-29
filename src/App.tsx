@@ -3166,7 +3166,6 @@ export default function App() {
           metrics={planetMetrics}
           directEntry={energyExpeditionRef.current?.route===null}
           campaignTitle={energyExpeditionRef.current?getSpatialMission(currentLevel)?.title:undefined}
-          onTideInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetTide();}}
           onSupplyInteract={action=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetSupply(action);}}
           onRescueInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetRescue();}}
           onMoveInput={(forward, strafe) => worldRef.current?.setPlanetMoveInput(forward, strafe)}

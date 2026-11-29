@@ -129,8 +129,6 @@ import {
   type SupplyAction
 } from '../game/spatialSupply';
 import { createSupplyScene, type SupplyVillageScene } from './supplyScene';
-import { createTideSurveyScene } from './tideSurveyScene';
-import { startTideSurvey, tideGuide, interactTide } from '../game/spatialTideSurvey';
 import { createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
   createDefaultLoadout,
@@ -395,7 +393,6 @@ export class UnifiedWorldController {
   private planetWorld: AlienPlanetWorldHandles | null = null;
   private rescueScene: RescueScene|null=null;
   private supplyScene: SupplyVillageScene | null = null;
-  private tideScene: ReturnType<typeof createTideSurveyScene> | null = null;
   private planetMetrics: PlanetAdventureMetrics | null = null;
   private planetBotX: number = PLANET_SPAWN.x;
   private planetBotY = 0;
@@ -1925,23 +1922,13 @@ export class UnifiedWorldController {
   public startPlanetAdventure(gentle: boolean, mission?: SpatialMissionKind) {
     const rescue = mission === 'rescue';
     const supply = mission === 'supply';
-    const tide = mission === 'tide';
     this.gentleSpeed = gentle;
     this.mode = 'PLANET_ADVENTURE_3D';
 
     if(this.rescueScene)this.rescueScene.group.visible=false;
     if(this.supplyScene)this.supplyScene.group.visible=false;
-    if(this.tideScene)this.tideScene.group.visible=false;
 
-    if(tide){
-      if(this.planetWorld)this.planetWorld.planetGroup.visible=false;
-      if(!this.tideScene){this.tideScene=createTideSurveyScene();this.scene.add(this.tideScene.group);}
-      this.tideScene.group.visible=true;
-      this.env.setVillageLighting(false);
-      this.env.applyBiome(this.activeBiome);
-      this.scene.background=new THREE.Color(0x126b86);
-      this.scene.fog=new THREE.FogExp2(0x126b86,0.021);
-    }else if(supply){
+    if(supply){
       if (this.planetWorld) {
         this.planetWorld.planetGroup.visible = false;
       }
@@ -1982,10 +1969,7 @@ export class UnifiedWorldController {
     const info = computeChassisInfo(this.chassis);
     const caps = derivePlanetCapabilities(info);
     this.planetMetrics = createInitialPlanetMetrics(caps);
-    if(tide){
-      this.planetMetrics.tide=startTideSurvey();this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
-      this.tideScene?.update(this.planetMetrics.tide,this.totalTime);
-    }else if(supply){
+    if(supply){
       this.planetMetrics.supply=startSupply();this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
       this.supplyScene?.update(this.planetMetrics.supply,PLANET_SPAWN.x,0,PLANET_SPAWN.z,0,this.totalTime);
     }else if(rescue){
@@ -1995,7 +1979,7 @@ export class UnifiedWorldController {
     }
     this.planetBotX = PLANET_SPAWN.x;
     this.planetBotZ = PLANET_SPAWN.z;
-    this.planetBotY = tide ? 0 : supply
+    this.planetBotY = supply
       ? getVillageGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z)
       : getPlanetGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z);
     this.planetBotYaw = PLANET_SPAWN.yaw;
@@ -2005,10 +1989,10 @@ export class UnifiedWorldController {
     this.planetMoveStrafe = 0;
     this.planetLaserFlashTimer = 0;
     this.planetMetricTimer = 0;
-    if(tide)this.updateTideGuide();else if(supply)this.updateSupplyGuide();else if(rescue)this.updateRescueGuide();
+    if(supply)this.updateSupplyGuide();else if(rescue)this.updateRescueGuide();
 
     if (this.planetWorld) {
-      this.planetWorld.magnetAuraMesh.visible = !tide && !supply && caps.hasMagnet;
+      this.planetWorld.magnetAuraMesh.visible = !supply && caps.hasMagnet;
       this.planetWorld.magnetAuraMesh.position.set(this.planetBotX, this.planetBotY + 0.14, this.planetBotZ);
     }
 
@@ -2024,20 +2008,6 @@ export class UnifiedWorldController {
     this.cb.onPlanetMetrics?.({ ...this.planetMetrics });
   }
 
-  private updateTideGuide(){
-    const m=this.planetMetrics;if(!m?.tide)return;
-    const guide=tideGuide(m.tide,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
-    m.objectiveLabel=guide.label;m.objectiveDistance=guide.distance;m.objectiveAngleRad=guide.angle;m.tideReady=guide.ready;m.tideAction=guide.action;
-  }
-  public interactPlanetTide(){
-    const m=this.planetMetrics;if(this.mode!=='PLANET_ADVENTURE_3D'||m?.status!=='playing'||!m.tide)return;
-    const next=interactTide(m.tide,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
-    if(next===m.tide)return;
-    m.tide=next;this.updateTideGuide();this.tideScene?.update(next,this.totalTime);
-    this.spawnSparks(this.planetBotX,0.8,this.planetBotZ,0x45f3a0,14);SFX.crystal();this.setMood('happy',1.2);
-    if(next.uploaded){m.status='won';this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
-    else this.cb.onPlanetMetrics?.({...m});
-  }
   private updateSupplyGuide(){
     const m=this.planetMetrics;if(!m?.supply)return;
     const g=supplyGuide(m.supply,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
@@ -2077,7 +2047,7 @@ export class UnifiedWorldController {
     if (this.mode !== 'PLANET_ADVENTURE_3D' || !this.planetMetrics || this.planetMetrics.status !== 'playing') {
       return;
     }
-    const groundY = this.planetMetrics.tide ? 0 : this.planetMetrics.supply
+    const groundY = this.planetMetrics.supply
       ? getVillageGroundY(this.planetBotX, this.planetBotZ)
       : getPlanetGroundY(this.planetBotX, this.planetBotZ);
     const grounded = this.planetBotY <= groundY + 0.08;
@@ -2156,7 +2126,6 @@ export class UnifiedWorldController {
       this.mode !== 'PLANET_ADVENTURE_3D' ||
       !this.planetMetrics ||
       this.planetMetrics.supply ||
-      this.planetMetrics.tide ||
       !this.planetWorld ||
       this.planetMetrics.status !== 'playing'
     ) {
@@ -2223,7 +2192,6 @@ export class UnifiedWorldController {
       if (this.supplyScene) {
         this.supplyScene.group.visible = false;
       }
-      if(this.tideScene)this.tideScene.group.visible=false;
       this.env.setVillageLighting(false);
       this.env.applyBiome(this.activeBiome);
       this.env.workshopGroup.visible = this.activeBiome.id!=='ocean_discovery'||mode==='TITLE'||mode==='BUILD_3D'||mode==='PAINT_BOOTH';
@@ -3720,12 +3688,11 @@ export class UnifiedWorldController {
     } else if (
       this.mode === 'PLANET_ADVENTURE_3D' &&
       this.planetMetrics &&
-      (this.planetMetrics.tide ? this.tideScene : this.planetMetrics.supply ? this.supplyScene : this.planetWorld)
+      (this.planetMetrics.supply ? this.supplyScene : this.planetWorld)
     ) {
       const m = this.planetMetrics;
       const isVillage = Boolean(m.supply);
-      const isTide = Boolean(m.tide);
-      const pw = isVillage || isTide ? null : this.planetWorld;
+      const pw = isVillage ? null : this.planetWorld;
       const caps = m.capabilities;
 
       if (m.status === 'playing') {
@@ -3742,11 +3709,11 @@ export class UnifiedWorldController {
         }
 
         // Ground & Bog Detection (Level 18 Village uses flat sunlit terrain with zero spore bogs)
-        const groundHere = isTide ? 0 : isVillage
+        const groundHere = isVillage
           ? getVillageGroundY(this.planetBotX, this.planetBotZ)
           : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         const airborne = this.planetBotY > groundHere + 0.14;
-        const bogCheck = isVillage || isTide
+        const bogCheck = isVillage
           ? { inBog: false, bogId: null }
           : isPointInPlanetBog(this.planetBotX, this.planetBotZ);
         m.inBog = bogCheck.inBog;
@@ -3771,7 +3738,6 @@ export class UnifiedWorldController {
           const stepZ = moveZ * speed * dt;
 
           const canStepTo = (tx: number, tz: number): boolean => {
-            if (isTide) return true;
             if (isVillage) {
               return !isPointBlockedInVillage(tx, tz, 0.52);
             }
@@ -3814,7 +3780,7 @@ export class UnifiedWorldController {
         }
 
         // Vertical gravity + ground landing
-        const groundNow = isTide ? 0 : isVillage
+        const groundNow = isVillage
           ? getVillageGroundY(this.planetBotX, this.planetBotZ)
           : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         if (this.planetBotY > groundNow || this.planetBotVy !== 0) {
@@ -3880,9 +3846,7 @@ export class UnifiedWorldController {
           }
         }
 
-        if(m.tide){
-          this.updateTideGuide();this.tideScene?.update(m.tide,this.totalTime);
-        }else if (m.supply) {
+        if (m.supply) {
           this.updateSupplyGuide();
           this.supplyScene?.update(
             m.supply,
@@ -4065,7 +4029,7 @@ export class UnifiedWorldController {
     // Contact shadow height offset (fed directly into articulated RobotRig)
     const shadowHeightOffset =
       this.mode === 'PLANET_ADVENTURE_3D'
-        ? Math.max(0, this.planetBotY - (this.planetMetrics?.tide?0:this.planetMetrics?.supply?getVillageGroundY(this.planetBotX,this.planetBotZ):getPlanetGroundY(this.planetBotX, this.planetBotZ)))
+        ? Math.max(0, this.planetBotY - getPlanetGroundY(this.planetBotX, this.planetBotZ))
         : Math.max(0, this.botTrackY - (trackSurface?.y ?? 0));
 
     // Update Robot Articulated Animation Rig (spring kinematics, wheel suspension, plasma shaders)
@@ -4269,7 +4233,6 @@ export class UnifiedWorldController {
     this.renderPipeline?.dispose();
     this.renderPipeline = null;
     this.env.dispose();
-    this.tideScene?.dispose();
     this.supplyScene?.dispose();
     this.rescueScene?.dispose();
     this.planetWorld?.dispose();
