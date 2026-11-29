@@ -375,6 +375,14 @@ class SoundEngine {
     this.filteredTone('ui', 650, 840, 0.04, 'sine', 0.058, 2100);
   }
 
+  public travelChime() {
+    this.noiseBurst('ui', 0.08, 1900, 1.3, 0.025, 0.01);
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((f, idx) => {
+      this.filteredTone('ui', f, f * 1.04, 0.11, 'sine', 0.048, 2400, idx * 0.065);
+    });
+  }
+
   public blockPlace(kind: 'move' | 'dynamic' | 'control' | 'wait' = 'move', stackSize = 1) {
     const scale = [392, 440, 493.88, 523.25, 587.33, 659.25, 783.99];
     const base = scale[Math.max(0, stackSize - 1) % scale.length];

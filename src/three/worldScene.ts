@@ -118,10 +118,16 @@ import {
 } from '../game/planetAdventure';
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
 import {createRescueScene, type RescueScene} from './rescueScene';
-import type { SpatialMissionKind } from '../game/spatialMissionPolicy';
 import {interactRescue,rescueGuide} from '../game/spatialRescue';
-import {startSupply,interactSupply,supplyGuide,type SupplyAction} from '../game/spatialSupply';
-import {createSupplyScene} from './supplyScene';
+import {
+  getVillageGroundY,
+  interactSupply,
+  isPointBlockedInVillage,
+  startSupply,
+  supplyGuide,
+  type SupplyAction
+} from '../game/spatialSupply';
+import { createSupplyScene, type SupplyVillageScene } from './supplyScene';
 import { createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
   createDefaultLoadout,
@@ -385,7 +391,7 @@ export class UnifiedWorldController {
   // Alien Planet Adventure State
   private planetWorld: AlienPlanetWorldHandles | null = null;
   private rescueScene: RescueScene|null=null;
-  private supplyScene: ReturnType<typeof createSupplyScene>|null=null;
+  private supplyScene: SupplyVillageScene | null = null;
   private planetMetrics: PlanetAdventureMetrics | null = null;
   private planetBotX: number = PLANET_SPAWN.x;
   private planetBotY = 0;
@@ -1912,31 +1918,43 @@ export class UnifiedWorldController {
     }
   }
 
-  public startPlanetAdventure(gentle: boolean, mission?: SpatialMissionKind) {
-    const rescue = mission === 'rescue';
-    const supply = mission === 'supply';
+  public startPlanetAdventure(gentle: boolean, rescue=false,supply=false) {
     this.gentleSpeed = gentle;
     this.mode = 'PLANET_ADVENTURE_3D';
 
-    if (!this.planetWorld) {
-      this.planetWorld = buildAlienPlanetWorld(this.isSoftwareGl);
-      this.scene.add(this.planetWorld.planetGroup);
-    }
-    this.planetWorld.resetCollectibles();
     if(this.rescueScene)this.rescueScene.group.visible=false;
     if(this.supplyScene)this.supplyScene.group.visible=false;
+
     if(supply){
-      if(!this.supplyScene){this.supplyScene=createSupplyScene();this.planetWorld.planetGroup.add(this.supplyScene.group);}
-      this.supplyScene.group.visible=true;
-    }else if(rescue){
-      if(!this.rescueScene){this.rescueScene=createRescueScene();this.planetWorld.planetGroup.add(this.rescueScene.group);}
-      this.rescueScene.group.visible=true;
+      if (this.planetWorld) {
+        this.planetWorld.planetGroup.visible = false;
+      }
+      if(!this.supplyScene){
+        this.supplyScene = createSupplyScene(this.isSoftwareGl);
+        this.scene.add(this.supplyScene.group);
+      }
+      this.supplyScene.group.visible = true;
+      this.scene.background = new THREE.Color(0x87ceeb);
+      this.scene.fog = new THREE.FogExp2(0xbfe6f7, 0.0078);
+      this.env.setVillageLighting(true);
+    }else{
+      if (!this.planetWorld) {
+        this.planetWorld = buildAlienPlanetWorld(this.isSoftwareGl);
+        this.scene.add(this.planetWorld.planetGroup);
+      }
+      this.planetWorld.resetCollectibles();
+      if(rescue){
+        if(!this.rescueScene){this.rescueScene=createRescueScene();this.planetWorld.planetGroup.add(this.rescueScene.group);}
+        this.rescueScene.group.visible=true;
+        for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
+        for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
+      }
+      this.planetWorld.planetGroup.visible = true;
+      this.env.setVillageLighting(false);
+      this.env.applyBiome(this.activeBiome);
+      this.scene.background = new THREE.Color(0x0c1b2e);
+      this.scene.fog = new THREE.FogExp2(0x0c1b2e, 0.0135);
     }
-    if (rescue || supply) {
-      for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
-      for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
-    }
-    this.planetWorld.planetGroup.visible = true;
 
     this.env.workshopGroup.visible = false;
     this.env.skyportGroup.visible = false;
@@ -1945,26 +1963,22 @@ export class UnifiedWorldController {
     this.runnerGroup.visible = false;
     this.clearActionTrails();
 
-    this.scene.background = new THREE.Color(0x0c1b2e);
-    this.scene.fog = new THREE.FogExp2(0x0c1b2e, 0.0135);
-
     const info = computeChassisInfo(this.chassis);
     const caps = derivePlanetCapabilities(info);
     this.planetMetrics = createInitialPlanetMetrics(caps);
     if(supply){
-      this.planetMetrics.supply=startSupply();
-      this.supplyScene?.update(this.planetMetrics.supply,PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
+      this.planetMetrics.supply=startSupply();this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
+      this.supplyScene?.update(this.planetMetrics.supply,PLANET_SPAWN.x,0,PLANET_SPAWN.z,0,this.totalTime);
     }else if(rescue){
       this.planetMetrics.rescuePhase='tool';this.planetMetrics.rescueReady=false;
+      this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
       this.rescueScene?.update('tool',PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
-    }
-    if (rescue || supply) {
-      this.planetMetrics.totalCores = 0;
-      this.planetMetrics.totalBolts = 0;
     }
     this.planetBotX = PLANET_SPAWN.x;
     this.planetBotZ = PLANET_SPAWN.z;
-    this.planetBotY = getPlanetGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z);
+    this.planetBotY = supply
+      ? getVillageGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z)
+      : getPlanetGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z);
     this.planetBotYaw = PLANET_SPAWN.yaw;
     this.planetBotVy = 0;
     this.planetJumpsUsed = 0;
@@ -1974,8 +1988,10 @@ export class UnifiedWorldController {
     this.planetMetricTimer = 0;
     if(supply)this.updateSupplyGuide();else if(rescue)this.updateRescueGuide();
 
-    this.planetWorld.magnetAuraMesh.visible = caps.hasMagnet;
-    this.planetWorld.magnetAuraMesh.position.set(this.planetBotX, this.planetBotY + 0.14, this.planetBotZ);
+    if (this.planetWorld) {
+      this.planetWorld.magnetAuraMesh.visible = !supply && caps.hasMagnet;
+      this.planetWorld.magnetAuraMesh.position.set(this.planetBotX, this.planetBotY + 0.14, this.planetBotZ);
+    }
 
     this.rig.applyChassis(this.chassis, null);
     this.rig.root.position.set(this.planetBotX, this.planetBotY, this.planetBotZ);
@@ -1998,7 +2014,7 @@ export class UnifiedWorldController {
     const m=this.planetMetrics;if(this.mode!=='PLANET_ADVENTURE_3D'||m?.status!=='playing'||!m.supply)return;
     const next=interactSupply(m.supply,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ},action);
     if(next===m.supply)return;
-    m.supply=next;this.updateSupplyGuide();this.supplyScene?.update(next,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
+    m.supply=next;this.updateSupplyGuide();this.supplyScene?.update(next,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw,this.totalTime);
     SFX.crystal();this.setMood('happy',1.2);
     if(next.delivered.length===2){m.status='won';this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
     else this.cb.onPlanetMetrics?.({...m});
@@ -2028,7 +2044,9 @@ export class UnifiedWorldController {
     if (this.mode !== 'PLANET_ADVENTURE_3D' || !this.planetMetrics || this.planetMetrics.status !== 'playing') {
       return;
     }
-    const groundY = getPlanetGroundY(this.planetBotX, this.planetBotZ);
+    const groundY = this.planetMetrics.supply
+      ? getVillageGroundY(this.planetBotX, this.planetBotZ)
+      : getPlanetGroundY(this.planetBotX, this.planetBotZ);
     const grounded = this.planetBotY <= groundY + 0.08;
     const caps = this.planetMetrics.capabilities;
 
@@ -2104,6 +2122,7 @@ export class UnifiedWorldController {
     if (
       this.mode !== 'PLANET_ADVENTURE_3D' ||
       !this.planetMetrics ||
+      this.planetMetrics.supply ||
       !this.planetWorld ||
       this.planetMetrics.status !== 'playing'
     ) {
@@ -2167,6 +2186,11 @@ export class UnifiedWorldController {
       if (this.planetWorld) {
         this.planetWorld.planetGroup.visible = false;
       }
+      if (this.supplyScene) {
+        this.supplyScene.group.visible = false;
+      }
+      this.env.setVillageLighting(false);
+      this.env.applyBiome(this.activeBiome);
       this.env.workshopGroup.visible = this.activeBiome.id!=='ocean_discovery'||mode==='TITLE'||mode==='BUILD_3D'||mode==='PAINT_BOOTH';
       this.env.skyportGroup.visible = true;
       this.scene.background = new THREE.Color(this.activeBiome.skyHex);
@@ -3002,8 +3026,11 @@ export class UnifiedWorldController {
     );
     this.renderPipeline?.setBloomSuppressed(inWorkshopMode && !isActivelyInstalling);
 
-    // Hide twinkling ambient motes inside the workshop so kids' eyes stay completely relaxed
-    const showMotes = this.qualityBudget.ambientMotesVisible && !inWorkshopMode;
+    const inVillageDaytime =
+      this.mode === 'PLANET_ADVENTURE_3D' && Boolean(this.planetMetrics?.supply);
+    // Hide twinkling ambient motes inside the workshop and daytime village so kids' eyes stay completely relaxed
+    const showMotes =
+      this.qualityBudget.ambientMotesVisible && !inWorkshopMode && !inVillageDaytime;
     this.env.ambientMotes.visible = showMotes;
     if (showMotes) {
       for (let i = 0; i < this.env.moteSeeds.length; i++) {
@@ -3655,9 +3682,14 @@ export class UnifiedWorldController {
           this.cb.onActionMetrics({ ...m });
         }
       }
-    } else if (this.mode === 'PLANET_ADVENTURE_3D' && this.planetMetrics && this.planetWorld) {
+    } else if (
+      this.mode === 'PLANET_ADVENTURE_3D' &&
+      this.planetMetrics &&
+      (this.planetMetrics.supply ? this.supplyScene : this.planetWorld)
+    ) {
       const m = this.planetMetrics;
-      const pw = this.planetWorld;
+      const isVillage = Boolean(m.supply);
+      const pw = isVillage ? null : this.planetWorld;
       const caps = m.capabilities;
 
       if (m.status === 'playing') {
@@ -3668,15 +3700,19 @@ export class UnifiedWorldController {
 
         if (this.planetLaserFlashTimer > 0) {
           this.planetLaserFlashTimer = Math.max(0, this.planetLaserFlashTimer - dt);
-          if (this.planetLaserFlashTimer <= 0) {
+          if (this.planetLaserFlashTimer <= 0 && pw) {
             pw.laserBeamMesh.visible = false;
           }
         }
 
-        // Ground & Bog Detection
-        const groundHere = getPlanetGroundY(this.planetBotX, this.planetBotZ);
+        // Ground & Bog Detection (Level 18 Village uses flat sunlit terrain with zero spore bogs)
+        const groundHere = isVillage
+          ? getVillageGroundY(this.planetBotX, this.planetBotZ)
+          : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         const airborne = this.planetBotY > groundHere + 0.14;
-        const bogCheck = isPointInPlanetBog(this.planetBotX, this.planetBotZ);
+        const bogCheck = isVillage
+          ? { inBog: false, bogId: null }
+          : isPointInPlanetBog(this.planetBotX, this.planetBotZ);
         m.inBog = bogCheck.inBog;
 
         // Horizontal Movement Vector (camera looks north along -Z)
@@ -3699,13 +3735,18 @@ export class UnifiedWorldController {
           const stepZ = moveZ * speed * dt;
 
           const canStepTo = (tx: number, tz: number): boolean => {
+            if (isVillage) {
+              return !isPointBlockedInVillage(tx, tz, 0.52);
+            }
             const targetGround = getPlanetGroundY(tx, tz);
             if (targetGround > this.planetBotY + 0.48) return false;
-            for (const bar of pw.barriers) {
-              if (!bar.active) continue;
-              const d = Math.hypot(tx - bar.x, tz - bar.z);
-              if (d < bar.radius + 0.52 && this.planetBotY < bar.y + 1.75) {
-                return false;
+            if (pw) {
+              for (const bar of pw.barriers) {
+                if (!bar.active) continue;
+                const d = Math.hypot(tx - bar.x, tz - bar.z);
+                if (d < bar.radius + 0.52 && this.planetBotY < bar.y + 1.75) {
+                  return false;
+                }
               }
             }
             return true;
@@ -3736,7 +3777,9 @@ export class UnifiedWorldController {
         }
 
         // Vertical gravity + ground landing
-        const groundNow = getPlanetGroundY(this.planetBotX, this.planetBotZ);
+        const groundNow = isVillage
+          ? getVillageGroundY(this.planetBotX, this.planetBotZ)
+          : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         if (this.planetBotY > groundNow || this.planetBotVy !== 0) {
           const prevVy = this.planetBotVy;
           this.planetBotY += this.planetBotVy * dt;
@@ -3754,7 +3797,7 @@ export class UnifiedWorldController {
                 this.planetBotX,
                 this.planetBotY + 0.06,
                 this.planetBotZ,
-                0xa5f3fc,
+                isVillage ? 0xfef3c7 : 0xa5f3fc,
                 4,
                 this.qualityBudget,
                 1.1
@@ -3781,120 +3824,132 @@ export class UnifiedWorldController {
           );
         }
 
-        // Magnet aura pulse
-        if (caps.hasMagnet) {
-          pw.magnetAuraMesh.visible = true;
-          pw.magnetAuraMesh.position.set(this.planetBotX, this.planetBotY + 0.16, this.planetBotZ);
-          const pulse = 0.92 + Math.sin(this.totalTime * 5.2) * 0.12;
-          pw.magnetAuraMesh.scale.setScalar(pulse);
-        } else {
-          pw.magnetAuraMesh.visible = false;
-        }
-
-        // Animate bog ripples & flora glow
-        for (let i = 0; i < pw.bogRipples.length; i++) {
-          const rip = pw.bogRipples[i];
-          const s = 0.65 + ((this.totalTime * 0.55 + i * 0.33) % 1) * 0.95;
-          rip.scale.setScalar(s);
-        }
-
-        // Core spin + Magnet Pull + Collection
-        const pullRadius = getPlanetPullRadius(caps);
-        const remainingCores: Array<{ x: number; z: number; name: string }> = [];
-        for (const core of pw.cores) {
-          if (!core.active) continue;
-          core.group.rotation.y += dt * 1.9;
-          core.ring.rotation.z += dt * 2.4;
-          core.group.position.y = core.baseY + Math.sin(this.totalTime * 2.8 + core.x) * 0.16;
-
-          const dx = this.planetBotX - core.group.position.x;
-          const dy = this.planetBotY + 0.75 - core.group.position.y;
-          const dz = this.planetBotZ - core.group.position.z;
-          const dist = Math.hypot(dx, dy, dz);
-
-          if (caps.hasMagnet && dist < pullRadius) {
-            core.group.position.x = THREE.MathUtils.damp(core.group.position.x, this.planetBotX, 8, dt);
-            core.group.position.z = THREE.MathUtils.damp(core.group.position.z, this.planetBotZ, 8, dt);
-          }
-
-          if (Math.hypot(this.planetBotX - core.group.position.x, this.planetBotZ - core.group.position.z) < 1.38 &&
-            Math.abs(this.planetBotY + 0.6 - core.group.position.y) < 1.85) {
-            core.active = false;
-            core.group.visible = false;
-            m.coresCollected += 1;
-            this.spawnConfetti(core.group.position.x, core.group.position.y + 0.4, core.group.position.z, 22);
-            SFX.crystal();
-            this.setMood('happy', 1.2);
-            if (m.coresCollected >= m.totalCores && !m.gateUnlocked) {
-              m.gateUnlocked = true;
-              pw.setGateUnlocked(true);
-              SFX.laserSolved();
-              this.spawnSparks(PLANET_EXIT_GATE.x, 3.0, PLANET_EXIT_GATE.z, 0x34d399, 28);
-            }
+        if (pw) {
+          // Magnet aura pulse
+          if (caps.hasMagnet) {
+            pw.magnetAuraMesh.visible = true;
+            pw.magnetAuraMesh.position.set(this.planetBotX, this.planetBotY + 0.16, this.planetBotZ);
+            const pulse = 0.92 + Math.sin(this.totalTime * 5.2) * 0.12;
+            pw.magnetAuraMesh.scale.setScalar(pulse);
           } else {
-            remainingCores.push({ x: core.x, z: core.z, name: core.name });
+            pw.magnetAuraMesh.visible = false;
+          }
+
+          // Animate bog ripples & flora glow
+          for (let i = 0; i < pw.bogRipples.length; i++) {
+            const rip = pw.bogRipples[i];
+            const s = 0.65 + ((this.totalTime * 0.55 + i * 0.33) % 1) * 0.95;
+            rip.scale.setScalar(s);
           }
         }
 
-        // Scrap Bolt spin + Magnet Pull + Collection
-        for (const bolt of pw.bolts) {
-          if (!bolt.active) continue;
-          bolt.mesh.rotation.z += dt * 3.0;
-          const dx = this.planetBotX - bolt.mesh.position.x;
-          const dz = this.planetBotZ - bolt.mesh.position.z;
-          const horizDist = Math.hypot(dx, dz);
-          if (horizDist < pullRadius) {
-            bolt.mesh.position.x = THREE.MathUtils.damp(bolt.mesh.position.x, this.planetBotX, 12, dt);
-            bolt.mesh.position.z = THREE.MathUtils.damp(bolt.mesh.position.z, this.planetBotZ, 12, dt);
-          }
-          const collectDist = Math.hypot(
-            this.planetBotX - bolt.mesh.position.x,
-            this.planetBotZ - bolt.mesh.position.z
-          );
-          if (collectDist < 1.2 && Math.abs(this.planetBotY + 0.6 - bolt.mesh.position.y) < 1.8) {
-            bolt.active = false;
-            bolt.mesh.visible = false;
-            m.boltsCollected += 1;
-            this.spawnSparks(bolt.mesh.position.x, bolt.mesh.position.y, bolt.mesh.position.z, 0xfbbf24, 8);
-            SFX.crystal();
-          }
-        }
-
-        if(m.supply){
+        if (m.supply) {
           this.updateSupplyGuide();
-          this.supplyScene?.update(m.supply,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
-        }else if(m.rescuePhase){
-          this.updateRescueGuide();
-          this.rescueScene?.update(m.rescuePhase,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
-        }else{
-        // Waypoint compass update
-        const guide = computePlanetObjectiveGuide(
-          this.planetBotX,
-          this.planetBotZ,
-          remainingCores,
-          m.gateUnlocked
-        );
-        m.objectiveLabel = guide.targetLabel;
-        m.objectiveDistance = guide.distanceMeters;
-        m.objectiveAngleRad = guide.compassAngleRad;
-
-        // Exit Gate Portal check
-        if (m.gateUnlocked) {
-          pw.exitPortalMesh.rotation.z += dt * 1.4;
-          const gateDist = Math.hypot(
-            this.planetBotX - PLANET_EXIT_GATE.x,
-            this.planetBotZ - PLANET_EXIT_GATE.z
+          this.supplyScene?.update(
+            m.supply,
+            this.planetBotX,
+            this.planetBotY,
+            this.planetBotZ,
+            this.planetBotYaw,
+            this.totalTime
           );
-          const gateY = getPlanetGroundY(PLANET_EXIT_GATE.x, PLANET_EXIT_GATE.z);
-          if (gateDist < PLANET_EXIT_GATE.radius && Math.abs(this.planetBotY - gateY) < 2.2) {
-            m.status = 'won';
-            this.setMood('happy', 2.8);
-            this.spawnConfetti(PLANET_EXIT_GATE.x, gateY + 1.8, PLANET_EXIT_GATE.z, 36);
-            SFX.laserSolved();
-            this.cb.onPlanetFinish?.({ ...m });
-          }
-        }
+        } else if (pw) {
+          // Core spin + Magnet Pull + Collection
+          const pullRadius = getPlanetPullRadius(caps);
+          const remainingCores: Array<{ x: number; z: number; name: string }> = [];
+          for (const core of pw.cores) {
+            if (!core.active) continue;
+            core.group.rotation.y += dt * 1.9;
+            core.ring.rotation.z += dt * 2.4;
+            core.group.position.y = core.baseY + Math.sin(this.totalTime * 2.8 + core.x) * 0.16;
 
+            const dx = this.planetBotX - core.group.position.x;
+            const dy = this.planetBotY + 0.75 - core.group.position.y;
+            const dz = this.planetBotZ - core.group.position.z;
+            const dist = Math.hypot(dx, dy, dz);
+
+            if (caps.hasMagnet && dist < pullRadius) {
+              core.group.position.x = THREE.MathUtils.damp(core.group.position.x, this.planetBotX, 8, dt);
+              core.group.position.z = THREE.MathUtils.damp(core.group.position.z, this.planetBotZ, 8, dt);
+            }
+
+            if (
+              Math.hypot(this.planetBotX - core.group.position.x, this.planetBotZ - core.group.position.z) < 1.38 &&
+              Math.abs(this.planetBotY + 0.6 - core.group.position.y) < 1.85
+            ) {
+              core.active = false;
+              core.group.visible = false;
+              m.coresCollected += 1;
+              this.spawnConfetti(core.group.position.x, core.group.position.y + 0.4, core.group.position.z, 22);
+              SFX.crystal();
+              this.setMood('happy', 1.2);
+              if (m.coresCollected >= m.totalCores && !m.gateUnlocked) {
+                m.gateUnlocked = true;
+                pw.setGateUnlocked(true);
+                SFX.laserSolved();
+                this.spawnSparks(PLANET_EXIT_GATE.x, 3.0, PLANET_EXIT_GATE.z, 0x34d399, 28);
+              }
+            } else {
+              remainingCores.push({ x: core.x, z: core.z, name: core.name });
+            }
+          }
+
+          // Scrap Bolt spin + Magnet Pull + Collection
+          for (const bolt of pw.bolts) {
+            if (!bolt.active) continue;
+            bolt.mesh.rotation.z += dt * 3.0;
+            const dx = this.planetBotX - bolt.mesh.position.x;
+            const dz = this.planetBotZ - bolt.mesh.position.z;
+            const horizDist = Math.hypot(dx, dz);
+            if (horizDist < pullRadius) {
+              bolt.mesh.position.x = THREE.MathUtils.damp(bolt.mesh.position.x, this.planetBotX, 12, dt);
+              bolt.mesh.position.z = THREE.MathUtils.damp(bolt.mesh.position.z, this.planetBotZ, 12, dt);
+            }
+            const collectDist = Math.hypot(
+              this.planetBotX - bolt.mesh.position.x,
+              this.planetBotZ - bolt.mesh.position.z
+            );
+            if (collectDist < 1.2 && Math.abs(this.planetBotY + 0.6 - bolt.mesh.position.y) < 1.8) {
+              bolt.active = false;
+              bolt.mesh.visible = false;
+              m.boltsCollected += 1;
+              this.spawnSparks(bolt.mesh.position.x, bolt.mesh.position.y, bolt.mesh.position.z, 0xfbbf24, 8);
+              SFX.crystal();
+            }
+          }
+
+          if (m.rescuePhase) {
+            this.updateRescueGuide();
+            this.rescueScene?.update(m.rescuePhase, this.planetBotX, this.planetBotY, this.planetBotZ, this.planetBotYaw);
+          } else {
+            // Waypoint compass update
+            const guide = computePlanetObjectiveGuide(
+              this.planetBotX,
+              this.planetBotZ,
+              remainingCores,
+              m.gateUnlocked
+            );
+            m.objectiveLabel = guide.targetLabel;
+            m.objectiveDistance = guide.distanceMeters;
+            m.objectiveAngleRad = guide.compassAngleRad;
+
+            // Exit Gate Portal check
+            if (m.gateUnlocked) {
+              pw.exitPortalMesh.rotation.z += dt * 1.4;
+              const gateDist = Math.hypot(
+                this.planetBotX - PLANET_EXIT_GATE.x,
+                this.planetBotZ - PLANET_EXIT_GATE.z
+              );
+              const gateY = getPlanetGroundY(PLANET_EXIT_GATE.x, PLANET_EXIT_GATE.z);
+              if (gateDist < PLANET_EXIT_GATE.radius && Math.abs(this.planetBotY - gateY) < 2.2) {
+                m.status = 'won';
+                this.setMood('happy', 2.8);
+                this.spawnConfetti(PLANET_EXIT_GATE.x, gateY + 1.8, PLANET_EXIT_GATE.z, 36);
+                SFX.laserSolved();
+                this.cb.onPlanetFinish?.({ ...m });
+              }
+            }
+          }
         }
         this.planetMetricTimer += dt;
         if (this.planetMetricTimer >= 0.09) {

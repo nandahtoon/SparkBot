@@ -1591,3 +1591,109 @@ export function pickCountdownResponse(
   };
 }
 
+export type BotQuickEmoteId = 'celebrate' | 'think' | 'alert' | 'cheer';
+
+export interface BotQuickEmoteDef {
+  id: BotQuickEmoteId;
+  label: string;
+  emoji: string;
+  accentColor: string;
+  threeMood: 'happy' | 'scan' | 'surprised';
+  threeDuration: number;
+  spawnBurst: boolean;
+}
+
+export const BOT_QUICK_EMOTES: readonly BotQuickEmoteDef[] = [
+  {
+    id: 'celebrate',
+    label: 'Celebrate',
+    emoji: '🥳',
+    accentColor: '#fbbf24',
+    threeMood: 'happy',
+    threeDuration: 2.3,
+    spawnBurst: true
+  },
+  {
+    id: 'think',
+    label: 'Think',
+    emoji: '🧐',
+    accentColor: '#22d3ee',
+    threeMood: 'scan',
+    threeDuration: 1.9,
+    spawnBurst: false
+  },
+  {
+    id: 'alert',
+    label: 'Alert',
+    emoji: '😮',
+    accentColor: '#38bdf8',
+    threeMood: 'surprised',
+    threeDuration: 1.7,
+    spawnBurst: false
+  },
+  {
+    id: 'cheer',
+    label: 'Cheer',
+    emoji: '🤗',
+    accentColor: '#f472b6',
+    threeMood: 'happy',
+    threeDuration: 1.8,
+    spawnBurst: false
+  }
+];
+
+export function pickQuickEmoteResponse(
+  emoteId: BotQuickEmoteId,
+  voicePitch = 1.04,
+  variant = 0,
+  accentColor?: string
+): RobotSpeechEvent {
+  const def = BOT_QUICK_EMOTES.find((e) => e.id === emoteId) ?? BOT_QUICK_EMOTES[0];
+  const color = accentColor || def.accentColor;
+  switch (emoteId) {
+    case 'celebrate':
+      return {
+        phrase: 'celebrate',
+        variant,
+        emote: 'celebrate',
+        mood: 'celebrate',
+        accentColor: '#fbbf24',
+        pitchScale: voicePitch,
+        syllables: 3,
+        ariaLabel: 'Robot celebrates with sparks'
+      };
+    case 'think':
+      return {
+        phrase: 'curious',
+        variant,
+        emote: 'curious',
+        mood: 'curious',
+        accentColor: '#22d3ee',
+        pitchScale: voicePitch,
+        syllables: 2,
+        ariaLabel: 'Robot scans and thinks curiously'
+      };
+    case 'alert':
+      return {
+        phrase: 'surprised',
+        variant,
+        emote: 'surprised',
+        mood: 'surprised',
+        accentColor: '#38bdf8',
+        pitchScale: voicePitch,
+        syllables: 2,
+        ariaLabel: 'Robot reacts with an alert chirp'
+      };
+    case 'cheer':
+      return {
+        phrase: 'giggle',
+        variant,
+        emote: 'hearts',
+        mood: 'playful',
+        accentColor: color,
+        pitchScale: voicePitch,
+        syllables: 3,
+        ariaLabel: 'Robot cheers playfully with hearts'
+      };
+  }
+}

@@ -84,6 +84,7 @@ import {
   type GraphicsQualityMode
 } from './game/graphicsConfig';
 import {
+  BOT_QUICK_EMOTES,
   pickCharacterSwitchResponse,
   pickCountdownResponse,
   pickCustomPaintResponse,
@@ -92,10 +93,12 @@ import {
   pickIdleWorkshopResponse,
   pickInstallResponse,
   pickPaintResponse,
+  pickQuickEmoteResponse,
   pickSurprisedResponse,
   pickThemeEquipResponse,
   pickThemeSaveResponse,
   pickTouchResponse,
+  type BotQuickEmoteId,
   type RobotSpeechEvent,
   type RobotTouchZone,
   type WallEPhraseId
@@ -582,6 +585,21 @@ export default function App() {
       setRobotSpeech((cur) => (cur && cur.id === id ? null : cur));
     }, 2600);
   }, []);
+
+  const handleQuickRobotEmote = useCallback(
+    (emoteId: BotQuickEmoteId) => {
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+      const def = BOT_CHARACTERS[activeCharacter];
+      const emoteDef = BOT_QUICK_EMOTES.find((e) => e.id === emoteId) ?? BOT_QUICK_EMOTES[0];
+      HAPTICS.trigger('tap');
+      worldRef.current?.setMood(emoteDef.threeMood, emoteDef.threeDuration, emoteDef.spawnBurst);
+      triggerRobotSpeech(
+        pickQuickEmoteResponse(emoteId, def.voicePitch, touchCounterRef.current++, def.accentCss)
+      );
+    },
+    [activeCharacter, triggerRobotSpeech]
+  );
 
   // Track user activity & emit cozy idle workshop chatter when SparkBot waits calmly
   useEffect(() => {
@@ -3182,7 +3200,23 @@ export default function App() {
         !showQuests &&
         !currentAdaptiveHint &&
         !activeMissionTutorialStep &&
-        !paused && <RobotSpeechBubble speech={robotSpeech} moodCue={moodCue} headPoint={headPoint} />}
+        !paused && (
+          <RobotSpeechBubble
+            speech={robotSpeech}
+            moodCue={moodCue}
+            headPoint={headPoint}
+            showQuickTrigger={
+              Boolean(headPoint?.visible) &&
+              (mode === 'BUILD_3D' ||
+                mode === 'CODE_3D' ||
+                mode === 'CIRCUIT_3D' ||
+                mode === 'SIMULATING' ||
+                mode === 'PLANET_ADVENTURE_3D' ||
+                mode === 'PAINT_BOOTH')
+            }
+            onTriggerEmote={handleQuickRobotEmote}
+          />
+        )}
 
       {/* Ghost Hand Visual Demo (hidden while Mission 1 Guided Tutorial spotlight is active) */}
       <GhostHand

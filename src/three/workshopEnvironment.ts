@@ -23,6 +23,7 @@ export interface WorkshopEnvironmentHandles {
   moteSeeds: Array<{ x: number; y: number; z: number; phase: number; speed: number; scale: number }>;
   solarRing: THREE.Mesh;
   applyBiome: (biome: BiomeThemeDef) => void;
+  setVillageLighting: (active: boolean) => void;
   animateEnvironment: (time:number,reduced:boolean) => void;
   setQualityBudget: (budget: GraphicsQualityBudget) => void;
   dispose: () => void;
@@ -770,6 +771,27 @@ export function buildWorkshopEnvironment(
     if (beacons.instanceColor) beacons.instanceColor.needsUpdate = true;
   };
 
+  const setVillageLighting = (active: boolean) => {
+    if (active) {
+      hemi.color.setHex(0xe0f2fe);
+      hemi.groundColor.setHex(0x4d7c0f);
+      hemi.intensity = 0.85;
+      key.color.setHex(0xfff4d6);
+      key.intensity = 1.42;
+      fill.color.setHex(0xdbeafe);
+      fill.intensity = 0.48;
+      rim.color.setHex(0xbae6fd);
+      rim.intensity = 0.42;
+      warmAccent.intensity = 0.15;
+    } else {
+      hemi.intensity = 0.5;
+      key.intensity = 1.22;
+      fill.intensity = 0.36;
+      rim.intensity = 0.75;
+      warmAccent.intensity = 0.55;
+    }
+  };
+
   scene.add(workshopGroup);
 
   return {
@@ -788,6 +810,7 @@ export function buildWorkshopEnvironment(
     moteSeeds,
     solarRing,
     applyBiome,
+    setVillageLighting,
     animateEnvironment: (time,reduced)=>{
       chapterLandmarks.animate(time,reduced);
       if(!oceanGroup.visible||!skyportGroup.visible)return;

@@ -586,6 +586,66 @@ input:focus-visible {
   will-change: transform, opacity;
 }
 
+@keyframes travelBannerIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes travelJetFlame {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scaleX(0.88) scaleY(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.22) scaleY(1.08);
+  }
+}
+
+@keyframes travelSparkTrail {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-24px, var(--spark-y, -4px), 0) scale(0.25);
+  }
+}
+
+@keyframes travelBeaconPulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+}
+
+.anim-travel-banner {
+  animation: travelBannerIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-jet-flame {
+  animation: travelJetFlame 180ms ease-in-out infinite;
+  transform-origin: right center;
+}
+
+.anim-travel-spark {
+  animation: travelSparkTrail 420ms ease-out infinite;
+}
+
+.anim-biome-beacon {
+  animation: travelBeaconPulse 650ms ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-bob,
   .anim-pop,
@@ -621,7 +681,11 @@ input:focus-visible {
   .anim-tutorial-spotlight,
   .anim-tutorial-dash,
   .anim-tutorial-card,
-  .anim-hud-robot-bounce {
+  .anim-hud-robot-bounce,
+  .anim-travel-banner,
+  .anim-jet-flame,
+  .anim-travel-spark,
+  .anim-biome-beacon {
     animation: none !important;
     transition: none !important;
   }

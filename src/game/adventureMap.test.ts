@@ -18,6 +18,7 @@ test('travel only depicts real consecutive campaign missions, including chapter 
   const from=getLevelById(id)!,to=getLevelById(id+1)!;
   const travel=createMissionTravel(from,to)!;
   assert.equal(travel.toId,id+1);assert.equal(travel.toName,to.name);
+  assert.ok(travel.toBiome.length>0);
  }
  assert.equal(createMissionTravel(getLevelById(1)!,getLevelById(3)!),null);
  assert.equal(createMissionTravel({...getLevelById(1)!,isPrototype:true},getLevelById(2)!),null);
@@ -26,6 +27,7 @@ test('travel overlay is dismissible and does not own progression writes',()=>{
  const ui=fs.readFileSync('src/components/MissionTravelOverlay.tsx','utf8');
  const app=fs.readFileSync('src/App.tsx','utf8');
  assert.match(ui,/Skip travel animation/);assert.match(ui,/clearTimeout/);assert.match(ui,/prefers-reduced-motion/);
+ assert.match(ui,/1200/);assert.match(ui,/travelChime/);assert.match(ui,/BiomeEmblem/);
  assert.doesNotMatch(ui,/setSave|beginLevel/);
  assert.match(app,/beginLevel\(target\);\s*if\(travel\)/);
  assert.match(app,/target&&canEnterCampaign\(target,save\)/);

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as E from './engine';
 import {
+  BOT_QUICK_EMOTES,
   composeWallEPhrase,
   getEmoteWaveBars,
   getRobotMoodEmoji,
+  pickQuickEmoteResponse,
   VOWEL_FORMANTS,
   type RobotMoodCue,
   type WallEPhraseId
@@ -297,6 +299,23 @@ test('WALL-E vocal formant composer generates valid phrases with zero human Spee
   // Verify zero human SpeechSynthesis usage remains in audio.ts
   const audioSrc = fs.readFileSync('src/game/audio.ts', 'utf8');
   assert.equal(/speechSynthesis|SpeechSynthesisUtterance/i.test(audioSrc), false);
+
+  // Verify interactive bot quick emotes cover celebrate/think/alert/cheer and wire into RobotSpeechBubble & App
+  assert.deepEqual(
+    BOT_QUICK_EMOTES.map((e) => e.id),
+    ['celebrate', 'think', 'alert', 'cheer']
+  );
+  for (const emote of BOT_QUICK_EMOTES) {
+    const ev = pickQuickEmoteResponse(emote.id, 1.0, 0, '#38bdf8');
+    assert.ok(ev.ariaLabel.length > 0);
+    assert.ok(ev.phrase.length > 0);
+    assert.ok(ev.mood.length > 0);
+    assert.ok(emote.threeMood.length > 0);
+  }
+  assert.match(bubbleSrc, /robot-quick-emote-tray/);
+  assert.match(bubbleSrc, /onTriggerEmote/);
+  const appSrc = fs.readFileSync('src/App.tsx', 'utf8');
+  assert.match(appSrc, /handleQuickRobotEmote/);
 });
 
 test('BuildDock part tooltips expose function, logic use case, placement rules, and live budget state', () => {

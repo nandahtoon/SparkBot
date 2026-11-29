@@ -2,7 +2,7 @@ import { LEVELS,BONUS_LEVELS } from './levels';
 import { STORY_CHAPTERS } from './educationStrategy';
 import { getCampaignStars } from './missionCurriculum';
 import type { LevelDef,SaveProfile } from './types';
-import { getBiomeForLevel } from './biomes';
+import { getBiomeForLevel, type BiomeId } from './biomes';
 export type AdventureSave=Pick<SaveProfile,'stars'|'bonusStars'|'unlockedLevel'> & Partial<Pick<SaveProfile,'unlockedFactIds'|'totalBolts'>>;
 export function canEnterCampaign(level:LevelDef,save:AdventureSave):boolean{
  return !level.isPrototype&&!level.isDebug&&!level.isDaily&&!level.isSandbox&&!level.isClassCode&&
@@ -18,12 +18,12 @@ export function buildAdventureMap(save:AdventureSave){
   })
  }));
 }
-export type MissionTravel={fromId:number;fromName:string;toId:number;toName:string;fromWorld:string;toWorld:string;accent:string};
+export type MissionTravel={fromId:number;fromName:string;toId:number;toName:string;fromWorld:string;toWorld:string;toBiome:BiomeId;accent:string};
 export function createMissionTravel(from:LevelDef,to:LevelDef):MissionTravel|null{
  const flags=(l:LevelDef)=>l.isPrototype||l.isDaily||l.isDebug||l.isSandbox||l.isClassCode;
  if(flags(from)||flags(to)||to.id!==from.id+1)return null;
  const all=[...LEVELS,...BONUS_LEVELS];
  if(!all.some(l=>l.id===from.id)||!all.some(l=>l.id===to.id))return null;
  const a=getBiomeForLevel(from),b=getBiomeForLevel(to);
- return {fromId:from.id,fromName:from.name,toId:to.id,toName:to.name,fromWorld:a.name,toWorld:b.name,accent:b.accentCss};
+ return {fromId:from.id,fromName:from.name,toId:to.id,toName:to.name,fromWorld:a.name,toWorld:b.name,toBiome:b.id,accent:b.accentCss};
 }

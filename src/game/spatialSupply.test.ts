@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {startSupply,interactSupply,supplyActions,supplyGuide,SUPPLY_DEPOT,SUPPLY_VILLAGES,type Cargo} from './spatialSupply';
+import {
+  getVillageGroundY,
+  interactSupply,
+  isPointBlockedInVillage,
+  startSupply,
+  supplyActions,
+  supplyGuide,
+  SUPPLY_DEPOT,
+  SUPPLY_VILLAGES,
+  VILLAGE_CROSSROADS,
+  VILLAGE_ROAD_SEGMENTS,
+  type Cargo
+} from './spatialSupply';
 import {getLevelById} from './levels';
 import {createEmptyChassis,simulateProgram,findShortestTrackPlan,computeChassisInfo} from './simulator';
 import type {CodeBlock} from './types';
@@ -52,8 +64,32 @@ test('Level 18 requires verified route and both different deliveries, not rescue
 });
 test('world uses real player position and completion requires both deliveries',()=>{
  const w=fs.readFileSync('src/three/worldScene.ts','utf8'),a=fs.readFileSync('src/App.tsx','utf8'),h=fs.readFileSync('src/components/PlanetAdventureHud.tsx','utf8');
- assert.match(w,/interactSupply\(m.supply,\{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ\},action\)/);
- assert.match(w,/if\(next.delivered.length===2\)\{m.status='won'/);
- assert.match(a,/getSpatialMissionKind\(cur.currentLevel\)/);
+ assert.match(w,/interactSupply\(m\.supply,\{x:this\.planetBotX,y:this\.planetBotY,z:this\.planetBotZ\},action\)/);
+ assert.match(w,/if\(next\.delivered\.length===2\)\{m\.status='won'/);
+ assert.match(a,/requiresSupplyExpedition\(cur\.currentLevel\)/);
  assert.match(h,/onSupplyInteract\?\.\(action\)/);
+});
+test('Level 18 uses distinct sunlit valley village terrain, roads, landmarks, and isolates alien crater world',()=>{
+ assert.equal(VILLAGE_ROAD_SEGMENTS.length,3);
+ for(const pt of [SUPPLY_DEPOT,SUPPLY_VILLAGES.medicine,SUPPLY_VILLAGES.tools,VILLAGE_CROSSROADS]){
+  assert.equal(getVillageGroundY(pt.x,pt.z),0);
+  assert.equal(isPointBlockedInVillage(pt.x,pt.z),false);
+ }
+ assert.equal(isPointBlockedInVillage(SUPPLY_DEPOT.x,5.85),true);
+ assert.equal(isPointBlockedInVillage(SUPPLY_VILLAGES.medicine.x,-7.65),true);
+ assert.equal(isPointBlockedInVillage(SUPPLY_VILLAGES.tools.x,-10.65),true);
+
+ const supplySrc=fs.readFileSync('src/three/supplyScene.ts','utf8');
+ assert.match(supplySrc,/valleyFloor/);
+ assert.match(supplySrc,/VILLAGE_ROAD_SEGMENTS/);
+ assert.match(supplySrc,/lampLocations/);
+ assert.match(supplySrc,/treeLocations/);
+ assert.match(supplySrc,/clinicBeacon/);
+ assert.match(supplySrc,/workshopBeacon/);
+
+ const worldSrc=fs.readFileSync('src/three/worldScene.ts','utf8');
+ assert.match(worldSrc,/setVillageLighting\(true\)/);
+ assert.match(worldSrc,/0x87ceeb/);
+ assert.match(worldSrc,/isPointBlockedInVillage/);
+ assert.match(worldSrc,/getVillageGroundY/);
 });
