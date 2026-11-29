@@ -1,0 +1,49 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const { chromium } = await import(pathToFileURL(path.join(process.env.REVIEW_NODE_MODULES,'playwright/index.mjs')).href);
+const dir='character-review-output/game';
+await mkdir(dir,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+const results=[];
+try {
+ const page=await browser.newPage({viewport:{width:1024,height:768},deviceScaleFactor:1});
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const base=process.env.REVIEW_GAME_URL || 'http://localhost:3000';
+ await page.goto(base);
+ const profile=page.getByRole('button',{name:/Open Save Profile/});
+ await profile.waitFor({timeout:90000});
+ await page.locator('.webgl-canvas-mount canvas').waitFor({state:'attached',timeout:90000});
+ await page.waitForFunction(()=>!document.getElementById('app-splash')||document.getElementById('app-splash').classList.contains('is-hidden'),{},{timeout:90000});
+ await profile.click();
+ const dialog=page.getByRole('dialog',{name:'Bot Character Profile'});
+ await dialog.waitFor();
+ for(const id of ['sparkbot','sprout','nova','robobuddy','learnbot']){
+  const button=dialog.locator('[data-character="'+id+'"]');
+  await button.click();
+  await page.waitForFunction(id=>document.querySelector('[data-character="'+id+'"]')?.getAttribute('aria-pressed')==='true',id);
+  results.push({check:'profile character '+id,status:'PASS'});
+ }
+ await page.getByRole('button',{name:'Close Bot Profile'}).click();
+ await page.reload();
+ await profile.waitFor({timeout:90000});
+ await page.waitForFunction(()=>!document.getElementById('app-splash')||document.getElementById('app-splash').classList.contains('is-hidden'),{},{timeout:90000});
+ if(!(await profile.getAttribute('aria-label')).includes('LearnBot'))throw Error('Character selection was not persisted');
+ results.push({check:'selected character survives reload',status:'PASS'});
+ await page.screenshot({path:dir+'/title-learnbot.png'});
+ await page.getByRole('button',{name:'Play Mission 1',exact:true}).click();
+ await page.getByRole('button',{name:'Home Title Screen'}).waitFor({timeout:90000});
+ await page.locator('.webgl-canvas-mount canvas').waitFor({state:'attached'});
+ await page.waitForTimeout(1000);
+ await page.screenshot({path:dir+'/mission-landscape.png'});
+ await page.setViewportSize({width:390,height:844});
+ await page.waitForTimeout(1200);
+ await page.screenshot({path:dir+'/mission-portrait.png'});
+ if(errors.length)throw Error(errors.join('; '));
+ results.push({check:'mission entry and viewport change without page errors',status:'PASS'});
+} finally {
+ await writeFile(dir+'/results.json',JSON.stringify(results,null,2));
+ await browser.close();
+}
+console.log(JSON.stringify(results,null,2));
