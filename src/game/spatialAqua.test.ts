@@ -70,7 +70,7 @@ test('Level 22 campaign rejects other mission metrics and partial observations; 
 });
 test('real world and HUD wire depth, collision, interaction and reset',()=>{
  const w=fs.readFileSync('src/three/worldScene.ts','utf8'),a=fs.readFileSync('src/App.tsx','utf8'),h=fs.readFileSync('src/components/PlanetAdventureHud.tsx','utf8');
- assert.match(w,/createAquaScene\(this.rig.root\)/);
+ assert.match(w,/createAquaScene\(this\.rig\.visual\)/);
  assert.match(w,/advanceAquaHeight\(m.aqua,this.planetBotY,dt\)/);
  assert.match(w,/interactAqua\(m.aqua,\{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ\}\)/);
  assert.match(w,/!aquaBlocked\(tx,tz\)/);
