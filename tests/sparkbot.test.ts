@@ -1182,3 +1182,28 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
     tex.dispose();
   }
 });
+
+test('V2 Aqua attachment deploys, hides, resets and releases its parent', async () => {
+  const THREE = await import('three');
+  const { createAquaForm } = await import('../src/three/aquaForm');
+  const parent = new THREE.Group();
+  const aqua = createAquaForm(parent);
+  const left = aqua.group.getObjectByName('v2-aqua-hinge--1')!;
+  const right = aqua.group.getObjectByName('v2-aqua-hinge-1')!;
+  assert.equal(aqua.group.visible,false);
+  aqua.update(true,10);
+  assert.equal(aqua.group.visible,true);
+  assert.ok(Math.abs(right.rotation.z-1.32)<.001);
+  assert.ok(Math.abs(left.rotation.z+right.rotation.z)<.001);
+  aqua.update(true,10.7);
+  assert.ok(Math.abs(right.rotation.z)<.21);
+  assert.ok(Math.abs(right.rotation.y)<.001);
+  aqua.hide();
+  assert.equal(aqua.group.visible,false);
+  aqua.update(true,40);
+  assert.ok(Math.abs(right.rotation.z-1.32)<.001);
+  aqua.update(false,41);
+  assert.equal(aqua.group.visible,false);
+  aqua.dispose();
+  assert.equal(parent.children.length,0);
+});
