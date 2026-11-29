@@ -1124,6 +1124,17 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
         assert.equal(roll.material.color.getHex(), id === 'sprout' ? 0x65a30d : 0x2563eb);
       }
     }
+    // Exercise the actual wing hinges through boost and idle; no gameplay changes.
+    const boostGrid = E.createEmptyChassis();
+    boostGrid[0][0] = 'booster';
+    rig.applyChassis(boostGrid);
+    const wing = get('v2-booster-wing-1');
+    const frame = {dt: 1/60, time: 0, mood: 'neutral' as const, speed: 0, isMoving: false, isAirborne: false, tiltPitch: 0, tiltRoll: 0, lookX: 0, lookY: 0, buildTargetSlot: null, buildTimer: 0, celebrateTimer: 0, touchTimer: 0, scanMatch: null, shieldActive: false, turboActive: false};
+    for (let i = 0; i < 90; i++) rig.update({...frame, time: i/60, mood: 'boost', turboActive: true});
+    assert.ok(Math.abs(wing.rotation.y + 0.06) < 0.01);
+    for (let i = 90; i < 180; i++) rig.update({...frame, time: i/60});
+    assert.ok(Math.abs(wing.rotation.y + 0.55) < 0.01);
+    rig.applyChassis(E.createEmptyChassis());
     // Real rig: cosmetics must never compete with rear equipment, in either order.
     for (const id of ['sprout', 'robobuddy', 'nova'] as const) {
       const cosmetic = id === 'nova' ? 'v2-nova-wing-1' : 'v2-explorer-pack';
