@@ -200,7 +200,6 @@ import { useChallengeTimer } from './hooks/useChallengeTimer';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useAndroidBackButton } from './hooks/useAndroidBackButton';
 import { HAPTICS, type AndroidBackAction } from './game/androidApp';
-import { OfflineIndicator } from './components/OfflineIndicator';
 import { BoltShopModal, QuestBoardModal } from './components/ShopAndQuestsModal';
 import {
   claimMasteryQuest,
@@ -3608,8 +3607,6 @@ export default function App() {
           </div>
         </div>
       )}
-      {/* Offline PWA Status Indicator */}
-      <OfflineIndicator />
     </div>
   );
 }
