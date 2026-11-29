@@ -34,6 +34,7 @@ import {
 import { SFX } from '../game/audio';
 import { HazardIcon, SparkBotEmblem } from './Icons';
 import { MuteIndicator, useMuteFlash } from './MuteIndicator';
+import { OfflineIndicator } from './OfflineIndicator';
 import { FullscreenToggleButton } from './FullscreenToggleButton';
 
 import { getMissionLearningGoal } from '../game/missionCurriculum';
@@ -312,7 +313,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
         <p className="mt-0.5 text-[11px] font-semibold tracking-[0.14em] text-sky-200/90 drop-shadow-[0_2px_10px_rgba(2,6,23,0.9)] sm:text-xs">
           Play &amp; Learn
         </p>
-        <span className="mt-1 text-[10px] text-slate-300" data-testid="release-version">V0.3.1 RC1 · Living Adventure</span>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2"><span className="text-[10px] text-slate-300" data-testid="release-version">V0.3.1 RC1 · Living Adventure</span><OfflineIndicator /></div>
       </div>
 
       {/* Compact Unified Bottom Launch Console: One Mode Switcher + One Unmistakable Play CTA */}
