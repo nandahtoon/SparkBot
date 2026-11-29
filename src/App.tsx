@@ -3166,6 +3166,7 @@ export default function App() {
           metrics={planetMetrics}
           directEntry={energyExpeditionRef.current?.route===null}
           campaignTitle={energyExpeditionRef.current?getSpatialMission(currentLevel)?.title:undefined}
+          onCurrentDeliver={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.deliverPlanetCurrent();}}
           onAquaInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetAqua();}}
           onAquaDepth={dir=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.changePlanetAquaHeight(dir);}}
           onTideInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetTide();}}
