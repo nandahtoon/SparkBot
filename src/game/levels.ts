@@ -690,7 +690,7 @@ export const BONUS_LEVELS: LevelDef[] = [
     ])
   },
   {
-    id:21,name:"Tide Survey",ageLabel:'Ch. 6',brief:"Collect all five research crystals across two broken walkways. A shortcut can miss a sample.",
+    id:21,name:"Tide Survey",ageLabel:'Ch. 6',brief:"Explore the reef, scan five research samples in any order and upload your findings at the dock.",
     isBonus:true,objective:{"kind":"collect","requiredCrystals":5},budget:80,parBudget:80,parBlocks:7,loopUnlocked:false,waitUnlocked:false,
     starterChassis:[[null,null,null],['thrusters',null,'laser'],['wheels',null,null]],
     track:[{"type":"start","crystal":false},{"type":"normal","crystal":true},{"type":"normal","crystal":true},{"type":"gap","crystal":false},{"type":"normal","crystal":true},{"type":"normal","crystal":false},{"type":"gap","crystal":false},{"type":"normal","crystal":true},{"type":"normal","crystal":true},{"type":"gate","crystal":false}],

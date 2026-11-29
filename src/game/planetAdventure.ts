@@ -1,3 +1,4 @@
+import type { TideSurveyState } from './spatialTideSurvey';
 import type {SupplyState,SupplyAction} from './spatialSupply';
 import type { RescuePhase } from './spatialRescue';
 import type { ChassisInfo, PartId } from './engine';
@@ -405,6 +406,9 @@ export function computePlanetObjectiveGuide(
 }
 
 export interface PlanetAdventureMetrics {
+  tide?: TideSurveyState;
+  tideReady?: boolean;
+  tideAction?: string;
   supply?: SupplyState;
   supplyActions?: SupplyAction[];
   rescuePhase?: RescuePhase;

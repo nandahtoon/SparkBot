@@ -45,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_STUDIO_RECONCILIATION",
+    "stage": "MAIN_GAME_TIDE_RESTORE",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "PHYSICAL_DISTINCT_MAP_ACCEPTANCE",
-    "nextGate": "Confirm actual Level 18 sunlit village vs Level 13 rescue and Level 17 energy on device; entry, interaction, completion, reset/exit, saves and offline reconnect. No feature expansion until this is accepted.",
+    "next": "PHYSICAL_TIDE_SURVEY_ACCEPTANCE",
+    "nextGate": "Owner requests next and main merge. Restore lost Level 21 integration first. Physical 21 acceptance remains unverified; Level 22 Aqua next, not yet implemented. No production.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -93,13 +93,39 @@
           46122935735,
           46122931752
         ]
+      },
+      "distinctMapAcceptance": {
+        "source": "owner-reported checklist in conversation",
+        "date": "2026-11-28",
+        "mainSha": "8612edffeea5069131382c0f8c1a3c667f998cbe",
+        "offeredPreviewSha": "ada233c97fa35cdab8fc275eb454a8299675fe33",
+        "offeredPreview": "https://sparkbot-n4g7wrvqc-btk10.vercel.app",
+        "ciRun": 46206793864,
+        "pass": [
+          "Level 13 — Robot Rescue World",
+          "Level 17 — Energy Exploration World",
+          "Level 18 — Sunlit Village World",
+          "Level 13 နှင့် 18 Map မတူညီခြင်း",
+          "Movement & Touch Controls",
+          "Mission Complete & Next Level",
+          "Save Progress & Offline",
+          "15-minute gameplay — No lag/crash"
+        ],
+        "notSeparatelyConfirmed": [
+          "exact device/browser and tested SHA",
+          "portrait/landscape separately",
+          "offline cold start and reconnect separately",
+          "reset/exit separately",
+          "independent review"
+        ],
+        "status": "OWNER_REPORTED_PASS_8_OF_8",
+        "scope": "Levels 13,17,18 and listed checks only"
       }
     },
     "pending": [
-      "Distinct Level 18 village terrain, route and landmark identity; remove unrelated crater props",
-      "Physical acceptance of Levels 13/17/18 including entry, completion, exit/reset, save/reload",
-      "Remaining 21 mission redesign and robot transformation deferred until map acceptance",
-      "Historical A2 regression/physical acceptance in issue #31"
+      "Physical acceptance of new Level 21 reef sampling world",
+      "Remaining 20 mission redesign and robot transformation after acceptance",
+      "Historical A2 acceptance/regression in issue #31; detailed reset/exit, orientation and offline cold-start/reconnect checks not independently confirmed"
     ],
     "preparation": {
       "status": "DEFERRED_CLOSED",
@@ -110,7 +136,7 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_STUDIO_RECONCILIATION",
+      "id": "MAIN_GAME_TIDE_RESTORE",
       "status": "EXACT_CI_REQUIRED"
     },
     "previousStage": {
@@ -129,13 +155,13 @@
       "isolatedExperimentPrs": [],
       "miniGameExpansion": "HOLD",
       "experimentalIntegration": "HOLD",
-      "physical": "NOT_RUN",
+      "physical": "PARTIAL_CAMPAIGN_OWNER_PASS_13_17_18",
       "ci": "VERIFY_EXACT_PR_HEAD",
       "testingPolicy": {
         "main": "AI_STUDIO_TESTING",
         "stable": "archive/v0.3-family",
         "productionAutoDeploy": "DISABLED_IN_VERCEL_JSON",
-        "physicalAcceptance": "PENDING"
+        "physicalAcceptance": "LEVELS_13_17_18_OWNER_REPORTED_PASS"
       },
       "directImprovements": {
         "baseSha": "dfe6aa10823b4fcba9a8b8a824e95d2cb98cb255",
@@ -238,6 +264,13 @@
           "mainSha": "44d97cedff7b7df1267911642d95cb4108e5fa24",
           "pr": 53,
           "ciRun": 46195707158
+        },
+        "tideSurvey": {
+          "scope": "Existing Level 21 directly opens distinct reef seabed, free-steering, five proximity-gated scans in any order, return to dock and upload; optional original coding retained; no swim physics or robot transformation",
+          "base": "8612edffeea5069131382c0f8c1a3c667f998cbe",
+          "physical": "NOT_RUN",
+          "production": "HOLD",
+          "rollback": "Revert scoped PR"
         }
       }
     },
@@ -290,9 +323,18 @@
     "studioReconciliation": {
       "base": "25d7c29e989535dcf2ece73b29a67fa98c3c9f1e",
       "scope": "Restore typed spatial mission dispatch overwritten by Studio village changes. Preserve unique sunlit village terrain, collision rules, emotes, travel UI and offline status. Correct stale test assertions and add renderer contract regression.",
-      "physical": "NOT_RUN",
+      "physical": "OWNER_REPORTED_PASS_8_OF_8",
       "studioLocalSync": "NOT_VERIFIED",
-      "production": "HOLD"
+      "production": "HOLD",
+      "mainSha": "8612edffeea5069131382c0f8c1a3c667f998cbe",
+      "pr": 58,
+      "ciRun": 46206793864
+    },
+    "tideRestore": {
+      "regressionHead": "837276879aad34a954d2c6109ea596ed2945474a",
+      "verifiedSource": "fba7d251376f71dc900f5aa4ccc39034719f02eb",
+      "scope": "Restore 16 files whose blob hashes matched pre-Level-21 revision. Keep all other live content and history. Original PR #59 CI 46207737368 PASS; restore CI required. Physical Level 21 NOT_RUN; owner-reported 13/17/18 PASS retained.",
+      "rollback": "Revert scoped PR only if necessary."
     }
   },
   "requiredReads": [
