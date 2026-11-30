@@ -1329,3 +1329,19 @@ test('V3 mechanical transition is continuous on interruption, converges and rese
  t.reset();assert.deepEqual(t.step('standard',0),initial);
  assert.deepEqual(t.step('standard',NaN),initial);
 });
+
+test('Studio recovery preserves V3 and normalizes six biome ambience preferences',async()=>{
+ const {DEFAULT_BIOME_AMBIENCE,normalizeBiomeAmbience,isSoundscapeAmbienceEnabled,BIOME_AMBIENCE_META}=await import('../src/game/soundscape');
+ const {normalizeSaveProfileData}=await import('../src/game/profileStorage');
+ assert.equal(BIOME_AMBIENCE_META.length,6);
+ assert.deepEqual(normalizeBiomeAmbience(undefined),DEFAULT_BIOME_AMBIENCE);
+ const prefs=normalizeBiomeAmbience({ocean_discovery:false,reactor_citadel:false});
+ assert.equal(isSoundscapeAmbienceEnabled('ocean',prefs),false);
+ assert.equal(isSoundscapeAmbienceEnabled('citadel',prefs),false);
+ assert.equal(isSoundscapeAmbienceEnabled('canyon',prefs),true);
+ assert.equal(isSoundscapeAmbienceEnabled('workshop',prefs),true);
+ const saved=normalizeSaveProfileData({...E.defaultSaveProfile(),botCharacter:'sparkhero',biomeAmbience:prefs});
+ assert.equal(saved.botCharacter,'sparkhero');
+ assert.deepEqual(saved.biomeAmbience,prefs);
+ assert.equal(E.BOT_CHARACTER_ORDER.length,7);
+});

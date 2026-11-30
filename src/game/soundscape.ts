@@ -1,7 +1,63 @@
 // Original procedural score, generated locally. No recordings, downloads or external services.
+import type { BiomeId } from './biomes';
+
 export type Soundscape = 'workshop'|'canyon'|'dunes'|'glade'|'citadel'|'energy'|'ocean'|'arcade';
 export type SoundscapeLayer = 'music' | 'ambience' | 'active';
 export type SoundscapeIntensity = 'calm' | 'active' | 'celebrate';
+export type BiomeAmbienceMap = Record<BiomeId, boolean>;
+
+export interface BiomeAmbienceInfo {
+  readonly biomeId: BiomeId;
+  readonly scene: Soundscape;
+  readonly name: string;
+  readonly chapterLabel: string;
+  readonly cueLabel: string;
+  readonly accentCss: string;
+}
+
+export const BIOME_AMBIENCE_META: readonly BiomeAmbienceInfo[] = [
+  { biomeId: 'skyport_canyon', scene: 'canyon', name: 'Skyport Canyon', chapterLabel: 'Ch. 1', cueLabel: 'Canyon breeze', accentCss: '#38bdf8' },
+  { biomeId: 'solar_dunes', scene: 'dunes', name: 'Solar Amber Dunes', chapterLabel: 'Ch. 2', cueLabel: 'Warm desert wind', accentCss: '#fbbf24' },
+  { biomeId: 'aurora_glade', scene: 'glade', name: 'Aurora Crystal Glade', chapterLabel: 'Ch. 3', cueLabel: 'Crystal chimes', accentCss: '#34d399' },
+  { biomeId: 'reactor_citadel', scene: 'citadel', name: 'Reactor Citadel', chapterLabel: 'Ch. 4', cueLabel: 'Reactor pulse', accentCss: '#f472b6' },
+  { biomeId: 'energy_valley', scene: 'energy', name: 'Sunrise Energy Valley', chapterLabel: 'Ch. 5', cueLabel: 'Turbine hum', accentCss: '#2dd4bf' },
+  { biomeId: 'ocean_discovery', scene: 'ocean', name: 'Ocean Discovery', chapterLabel: 'Ch. 6', cueLabel: 'Ocean surf', accentCss: '#67e8f9' }
+] as const;
+
+export const DEFAULT_BIOME_AMBIENCE: BiomeAmbienceMap = {
+  skyport_canyon: true,
+  solar_dunes: true,
+  aurora_glade: true,
+  reactor_citadel: true,
+  energy_valley: true,
+  ocean_discovery: true
+};
+
+export function normalizeBiomeAmbience(input?: Partial<BiomeAmbienceMap> | null): BiomeAmbienceMap {
+  return {
+    skyport_canyon: input?.skyport_canyon === undefined ? true : Boolean(input.skyport_canyon),
+    solar_dunes: input?.solar_dunes === undefined ? true : Boolean(input.solar_dunes),
+    aurora_glade: input?.aurora_glade === undefined ? true : Boolean(input.aurora_glade),
+    reactor_citadel: input?.reactor_citadel === undefined ? true : Boolean(input.reactor_citadel),
+    energy_valley: input?.energy_valley === undefined ? true : Boolean(input.energy_valley),
+    ocean_discovery: input?.ocean_discovery === undefined ? true : Boolean(input.ocean_discovery)
+  };
+}
+
+export function biomeIdForSoundscape(scene: Soundscape | null | undefined): BiomeId | null {
+  const match = BIOME_AMBIENCE_META.find((b) => b.scene === scene);
+  return match ? match.biomeId : null;
+}
+
+export function isSoundscapeAmbienceEnabled(
+  scene: Soundscape | null | undefined,
+  map?: Partial<BiomeAmbienceMap> | null
+): boolean {
+  const biomeId = biomeIdForSoundscape(scene);
+  if (!biomeId) return true;
+  if (!map || map[biomeId] === undefined) return true;
+  return Boolean(map[biomeId]);
+}
 
 const motifs:Record<Soundscape,readonly number[]>={workshop:[60,64,67,69,67,64,62,67],canyon:[60,62,64,67,64,62,67,69],dunes:[62,65,69,72,69,65,67,62],glade:[65,69,72,74,72,69,67,69],citadel:[57,60,64,67,64,60,62,64],energy:[60,67,69,72,69,67,64,62],ocean:[60,64,67,74,72,67,64,67],arcade:[60,67,72,67,64,69,72,69]};
 export function soundscapeFor(biome:string,mode:string,gameRoom:boolean):Soundscape{

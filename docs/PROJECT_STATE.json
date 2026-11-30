@@ -45,10 +45,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_TIDAL_CURRENT",
+    "stage": "MAIN_GAME_OFFLINE_STATUS_FIX",
     "status": "OWNER_TEST_CANDIDATE",
-    "next": "PHYSICAL_OCEAN_ACCEPTANCE",
-    "nextGate": "Owner asked Next after Level 22; Level 23 current channel testing increment. Physical QA 21/22/23 remains NOT_RUN. Verify gate timing, touch, visual distinction, reset, exit, progression, save/offline and prior 13/17/18 regression. No production.",
+    "next": "DISTINCT_LEVEL_18_MAP",
+    "nextGate": "Verify offline status does not cover gameplay and physical disconnect/reconnect, then distinct Level 18 map. Existing PWA cold start and offline persistence still need device acceptance. No production.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -93,39 +93,13 @@
           46122935735,
           46122931752
         ]
-      },
-      "distinctMapAcceptance": {
-        "source": "owner-reported checklist in conversation",
-        "date": "2026-11-28",
-        "mainSha": "8612edffeea5069131382c0f8c1a3c667f998cbe",
-        "offeredPreviewSha": "ada233c97fa35cdab8fc275eb454a8299675fe33",
-        "offeredPreview": "https://sparkbot-n4g7wrvqc-btk10.vercel.app",
-        "ciRun": 46206793864,
-        "pass": [
-          "Level 13 — Robot Rescue World",
-          "Level 17 — Energy Exploration World",
-          "Level 18 — Sunlit Village World",
-          "Level 13 နှင့် 18 Map မတူညီခြင်း",
-          "Movement & Touch Controls",
-          "Mission Complete & Next Level",
-          "Save Progress & Offline",
-          "15-minute gameplay — No lag/crash"
-        ],
-        "notSeparatelyConfirmed": [
-          "exact device/browser and tested SHA",
-          "portrait/landscape separately",
-          "offline cold start and reconnect separately",
-          "reset/exit separately",
-          "independent review"
-        ],
-        "status": "OWNER_REPORTED_PASS_8_OF_8",
-        "scope": "Levels 13,17,18 and listed checks only"
       }
     },
     "pending": [
-      "Physical Level 21/22/23 acceptance and 13/17/18 regression",
-      "Remaining 18 campaign mission redesigns and further forms",
-      "Historical A2 checks not independently confirmed"
+      "Distinct Level 18 village terrain, route and landmark identity; remove unrelated crater props",
+      "Physical acceptance of Levels 13/17/18 including entry, completion, exit/reset, save/reload",
+      "Remaining 21 mission redesign and robot transformation deferred until map acceptance",
+      "Historical A2 regression/physical acceptance in issue #31"
     ],
     "preparation": {
       "status": "DEFERRED_CLOSED",
@@ -136,7 +110,7 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_TIDAL_CURRENT",
+      "id": "MAIN_GAME_OFFLINE_STATUS_FIX",
       "status": "EXACT_CI_REQUIRED"
     },
     "previousStage": {
@@ -155,13 +129,13 @@
       "isolatedExperimentPrs": [],
       "miniGameExpansion": "HOLD",
       "experimentalIntegration": "HOLD",
-      "physical": "PARTIAL_CAMPAIGN_OWNER_PASS_13_17_18",
+      "physical": "NOT_RUN",
       "ci": "VERIFY_EXACT_PR_HEAD",
       "testingPolicy": {
         "main": "AI_STUDIO_TESTING",
         "stable": "archive/v0.3-family",
         "productionAutoDeploy": "DISABLED_IN_VERCEL_JSON",
-        "physicalAcceptance": "LEVELS_13_17_18_OWNER_REPORTED_PASS"
+        "physicalAcceptance": "PENDING"
       },
       "directImprovements": {
         "baseSha": "dfe6aa10823b4fcba9a8b8a824e95d2cb98cb255",
@@ -264,30 +238,6 @@
           "mainSha": "44d97cedff7b7df1267911642d95cb4108e5fa24",
           "pr": 53,
           "ciRun": 46195707158
-        },
-        "tideSurvey": {
-          "scope": "Existing Level 21 directly opens distinct reef seabed, free-steering, five proximity-gated scans in any order, return to dock and upload; optional original coding retained; no swim physics or robot transformation",
-          "base": "8612edffeea5069131382c0f8c1a3c667f998cbe",
-          "physical": "NOT_RUN",
-          "production": "HOLD",
-          "rollback": "Revert scoped PR"
-        },
-        "aqua": {
-          "base": "044f169cb001b49acc0fe206df321e33bb67f9b4",
-          "scope": "Existing Level 22 in main renderer: deploy attached fins/pods at dock, three bounded height bands, 3 observations and 3 samples gated by 3D proximity, current speed effect and collision columns, dock upload, optional original coding. No full fluid simulation or cave interiors.",
-          "physical": "NOT_RUN",
-          "production": "HOLD",
-          "rollback": "Revert scoped PR",
-          "mainSha": "ef66e5cdfafb43d85c4164a47872adba1b06cd7b",
-          "pr": 61,
-          "ciRun": 46210182956
-        },
-        "current": {
-          "base": "ef66e5cdfafb43d85c4164a47872adba1b06cd7b",
-          "scope": "Existing Level 23: separate 3D channel; three ordered gate crossings timed against live visual signal; side walls, no jump bypass, directional speed modulation and final supply delivery. Original optional coding remains. Not fluid simulation.",
-          "physical": "NOT_RUN",
-          "production": "HOLD",
-          "rollback": "Revert scoped PR"
         }
       }
     },
@@ -332,29 +282,7 @@
       "scope": "Owner screenshot: persistent bottom offline banner obscures coding controls. Move status inline into existing title/HUD; refresh browser network state on resume. No service worker, save or gameplay rule changes.",
       "physical": "NOT_RUN",
       "offlineColdStart": "NOT_RUN",
-      "rollback": "Revert scoped PR",
-      "mainSha": "b78ed421aa6cce474717ed5be13790bd9a5b76a6",
-      "pr": 57,
-      "ciRun": 46205717263
-    },
-    "studioReconciliation": {
-      "base": "25d7c29e989535dcf2ece73b29a67fa98c3c9f1e",
-      "scope": "Restore typed spatial mission dispatch overwritten by Studio village changes. Preserve unique sunlit village terrain, collision rules, emotes, travel UI and offline status. Correct stale test assertions and add renderer contract regression.",
-      "physical": "OWNER_REPORTED_PASS_8_OF_8",
-      "studioLocalSync": "NOT_VERIFIED",
-      "production": "HOLD",
-      "mainSha": "8612edffeea5069131382c0f8c1a3c667f998cbe",
-      "pr": 58,
-      "ciRun": 46206793864
-    },
-    "tideRestore": {
-      "regressionHead": "837276879aad34a954d2c6109ea596ed2945474a",
-      "verifiedSource": "fba7d251376f71dc900f5aa4ccc39034719f02eb",
-      "scope": "Restore 16 files whose blob hashes matched pre-Level-21 revision. Keep all other live content and history. Original PR #59 CI 46207737368 PASS; restore CI required. Physical Level 21 NOT_RUN; owner-reported 13/17/18 PASS retained.",
-      "rollback": "Revert scoped PR only if necessary.",
-      "mainSha": "044f169cb001b49acc0fe206df321e33bb67f9b4",
-      "pr": 60,
-      "ciRun": 46208420284
+      "rollback": "Revert scoped PR"
     }
   },
   "requiredReads": [

@@ -425,6 +425,7 @@ export interface SaveProfile {
   bonusStars: Record<string, { stars: number; bonusStar: boolean } | number>;
   muted: boolean;
   audio?: AudioSettings;
+  biomeAmbience?: import('./soundscape').BiomeAmbienceMap;
   gentleSpeed: boolean;
   lowGraphics?: boolean;
   graphicsQuality?: import('./graphicsConfig').GraphicsQualityMode;

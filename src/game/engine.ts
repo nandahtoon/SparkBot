@@ -5,6 +5,12 @@ import {
 } from './actionTrail';
 import { DEFAULT_AUDIO_SETTINGS, normalizeAudioSettings, type AudioSettings } from './audioConfig';
 import {
+  BIOME_AMBIENCE_META,
+  DEFAULT_BIOME_AMBIENCE,
+  normalizeBiomeAmbience,
+  type BiomeAmbienceMap
+} from './soundscape';
+import {
   BOT_CHARACTER_ORDER,
   BOT_CHARACTERS,
   BOT_EVOLUTION_TIERS,
@@ -127,6 +133,10 @@ export {
   DEFAULT_AUDIO_SETTINGS,
   normalizeAudioSettings,
   type AudioSettings,
+  BIOME_AMBIENCE_META,
+  DEFAULT_BIOME_AMBIENCE,
+  normalizeBiomeAmbience,
+  type BiomeAmbienceMap,
   BOT_CHARACTER_ORDER,
   BOT_CHARACTERS,
   BOT_EVOLUTION_TIERS,
@@ -980,6 +990,7 @@ export function defaultSaveProfile(): SaveProfile {
     bonusStars: {},
     muted: false,
     audio: { ...DEFAULT_AUDIO_SETTINGS },
+    biomeAmbience: { ...DEFAULT_BIOME_AMBIENCE },
     gentleSpeed: true,
     lowGraphics: false,
     graphicsQuality: 'auto',

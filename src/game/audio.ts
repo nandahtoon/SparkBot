@@ -22,8 +22,14 @@ import type { PartId } from './engine';
 import { getPartPlacementSoundProfile, getTransformTransitionSoundProfile } from './partAudio';
 import { MILESTONE_SOUND_PROFILES, type MilestoneUnlockKind } from './milestoneParticles';
 
+import type { BiomeId } from './biomes';
 import {
+  BIOME_AMBIENCE_META,
+  DEFAULT_BIOME_AMBIENCE,
+  isSoundscapeAmbienceEnabled,
+  normalizeBiomeAmbience,
   renderSoundscape,
+  type BiomeAmbienceMap,
   type Soundscape,
   type SoundscapeIntensity,
   type SoundscapeLayer
@@ -41,9 +47,18 @@ class SoundEngine {
   private voiceDucked=false;
   private activeCharacter:BotCharacterId='sparkbot';
   private bedCache=new Map<string,AudioBuffer>();
+  private biomeAmbience: BiomeAmbienceMap = { ...DEFAULT_BIOME_AMBIENCE };
+  private previewSource: AudioBufferSourceNode | null = null;
+  private previewGain: GainNode | null = null;
+  private previewTimer: number | null = null;
+  private previewOnEnded: (() => void) | null = null;
 
   public setActiveCharacter(charId:BotCharacterId){this.activeCharacter=charId;}
   public setSoundscape(scene:Soundscape|null){this.bedScene=scene;this.syncSoundscape();}
+  public setBiomeAmbience(next?: Partial<BiomeAmbienceMap> | null) {
+    this.biomeAmbience = normalizeBiomeAmbience(next);
+    this.syncSoundscape();
+  }
   public setSoundscapeIntensity(intensity:SoundscapeIntensity){
     if(this.bedIntensity===intensity)return;
     this.bedIntensity=intensity;
@@ -93,10 +108,87 @@ class SoundEngine {
       }catch{this.stopBed();return;}
     }
     const activeMix=this.bedIntensity==='celebrate'?0.92:this.bedIntensity==='active'?0.72:0;
+    const ambienceAllowed = isSoundscapeAmbienceEnabled(scene, this.biomeAmbience);
     for(const {gain,kind} of this.bedNodes){
-      const base=kind==='music'?this.musicVolume*.19:kind==='active'?this.musicVolume*.15*activeMix:this.ambienceVolume*.32;
+      const base =
+        kind === 'music'
+          ? this.musicVolume * 0.19
+          : kind === 'active'
+            ? this.musicVolume * 0.15 * activeMix
+            : ambienceAllowed
+              ? this.ambienceVolume * 0.32
+              : 0;
       const duckMult=this.bedDucked?(kind==='ambience'?.25:.14):this.voiceDucked?(kind==='ambience'?.56:.44):1;
       gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(base*duckMult,ctx.currentTime,.12);
+    }
+  }
+  public stopAmbiencePreview() {
+    if (this.previewTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.previewTimer);
+      this.previewTimer = null;
+    }
+    if (this.previewSource) {
+      try {
+        this.previewSource.stop();
+      } catch {}
+      this.previewSource.disconnect();
+      this.previewSource = null;
+    }
+    if (this.previewGain) {
+      this.previewGain.disconnect();
+      this.previewGain = null;
+    }
+    const cb = this.previewOnEnded;
+    this.previewOnEnded = null;
+    cb?.();
+  }
+  public previewBiomeAmbience(biomeId: BiomeId, onEnded?: () => void): boolean {
+    this.stopAmbiencePreview();
+    if (this.muted) {
+      onEnded?.();
+      return false;
+    }
+    this.unlock();
+    const ctx = this.ctx;
+    const meta = BIOME_AMBIENCE_META.find((b) => b.biomeId === biomeId);
+    if (!ctx || !meta) {
+      onEnded?.();
+      return false;
+    }
+    try {
+      const key = `${meta.scene}:ambience`;
+      let buffer = this.bedCache.get(key);
+      if (!buffer) {
+        const samples = renderSoundscape(meta.scene, 'ambience');
+        buffer = ctx.createBuffer(1, samples.length, 22050);
+        buffer.getChannelData(0).set(samples);
+        this.bedCache.set(key, buffer);
+        if (this.bedCache.size > 12) {
+          this.bedCache.delete(this.bedCache.keys().next().value!);
+        }
+      }
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      const previewGain = Math.max(0.24, this.ambienceVolume * 1.45);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(previewGain, ctx.currentTime + 0.14);
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.start();
+      this.previewSource = source;
+      this.previewGain = gain;
+      this.previewOnEnded = onEnded ?? null;
+      if (typeof window !== 'undefined') {
+        this.previewTimer = window.setTimeout(() => {
+          this.stopAmbiencePreview();
+        }, 4500);
+      }
+      return true;
+    } catch {
+      this.stopAmbiencePreview();
+      return false;
     }
   }
   private ctx: AudioContext | null = null;
@@ -184,6 +276,9 @@ class SoundEngine {
     this.ambienceVolume = norm.ambienceVolume ?? 0.22;
     this.syncSoundscape();
 
+    if (this.muted) {
+      this.stopAmbiencePreview();
+    }
     if (this.muted || this.sfxVolume <= 0) {
       if (this.glideGain && this.ctx) {
         this.glideGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
