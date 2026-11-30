@@ -82,6 +82,16 @@ try {
     async actionWalls(){
       world.setMode('TITLE');
       world.startActionDash(true,true);
+      // Test-only fixture: keep random lethal barriers well ahead of the bounded
+      // wall-steering scenario, even on slow GPU frames. Leave the real renderer,
+      // runner movement, steering, collision code and all other tests unchanged.
+      const barriers=world.runnerEntities.filter(entity=>entity.kind==='barrier');
+      if(!barriers.length)throw Error('Missing runner barrier fixture');
+      const startZ=world.botTrackZ;
+      barriers.forEach((entity,i)=>{
+        entity.z=startZ-1000000-i*16;
+        entity.group.position.z=entity.z;
+      });
       await frames(3);
       const evidence=[];
       const checkLane=async(dir,surface,lane,x,y)=>{
@@ -89,6 +99,8 @@ try {
         const deadline=performance.now()+60000;
         do {
           await frames(1);
+          if(world.runnerMetrics.finished || world.runnerMetrics.crashed)throw Error('Runner ended during wall steering fixture');
+          if(barriers.some(entity=>world.botTrackZ-entity.z<100))throw Error('Barrier fixture lost its safe separation');
           const p=world.scene.getObjectByName('companion-drone').position;
           if(Math.abs(p.x)>3.05 || p.y<0.7 || p.y>3.0)throw Error('Companion crossed tunnel clearance during transition');
           if(performance.now()>deadline)throw Error('Robot did not reach '+surface+'/'+lane);
@@ -106,7 +118,8 @@ try {
         [1,'floor',2,2.2,0],[1,'rightWall',0,3.33,1.5],[1,'rightWall',1,3.33,3.2],
         [-1,'rightWall',0,3.33,1.5],[-1,'floor',2,2.2,0],[-1,'floor',1,0,0]
       ])await checkLane(...args);
-      return evidence;
+      if(startZ-world.botTrackZ<0.01)throw Error('No real forward movement in wall fixture');
+      return {barrierCount:barriers.length,forwardDistance:startZ-world.botTrackZ,lanes:evidence};
     },
     async unequip(){
       world.setPlayerLoadout({...loadout,equippedDroneId:null});await frames(3);
@@ -129,7 +142,7 @@ try {
  results.push({check:'action runner and jump',status:'PASS',...await page.evaluate(()=>window.companionQA.action())});
  results.push({check:'unequip and re-equip',status:'PASS',...await page.evaluate(()=>window.companionQA.unequip())});
  await page.setViewportSize({width:1024,height:768});
- results.push({check:'action runner both wall lanes and transitions',status:'PASS',lanes:await page.evaluate(()=>window.companionQA.actionWalls())});
+ results.push({check:'action runner both wall lanes and transitions',status:'PASS',...await page.evaluate(()=>window.companionQA.actionWalls())});
  await page.evaluate(()=>window.companionQA.dispose());
  if(errors.length)throw Error(errors.join('; '));
 } finally {
