@@ -1,28 +1,83 @@
-export const TIDE_DOCK = { x: 0, z: 3.5, name: 'Research dock' } as const;
-export const TIDE_SITES = [
-  { id: 'shell', x: -8, z: -4, name: 'Shell garden' },
-  { id: 'coral', x: 9, z: -5, name: 'Coral fan' },
-  { id: 'kelp', x: -11, z: -17, name: 'Kelp grove' },
-  { id: 'arch', x: 10, z: -21, name: 'Reef arch' },
-  { id: 'star', x: 0, z: -28, name: 'Sea star bed' }
+export interface TidePosition {
+  x: number;
+  y?: number;
+  z: number;
+}
+
+export const TIDE_DOCK = {
+  x: 0,
+  y: 0,
+  z: 3.5,
+  label: 'Research dock'
+} as const;
+
+export const TIDE_SAMPLES = [
+  { id: 'shell-shelf', label: 'Shell shelf sample', x: -9.5, y: 0, z: -4.5 },
+  { id: 'kelp-bed', label: 'Kelp bed sample', x: 9.0, y: 0, z: -7.5 },
+  { id: 'coral-ridge', label: 'Coral ridge sample', x: -11.0, y: 0, z: -15.5 },
+  { id: 'tide-pool', label: 'Tide pool sample', x: 10.5, y: 0, z: -18.5 },
+  { id: 'deep-basin', label: 'Deep basin sample', x: 0, y: 0, z: -26.0 }
 ] as const;
-export type TideSiteId = typeof TIDE_SITES[number]['id'];
-export interface TideSurveyState { readonly scanned: readonly TideSiteId[]; readonly uploaded: boolean }
-export type TidePosition = { x: number; y: number; z: number };
-export const startTideSurvey = (): TideSurveyState => ({ scanned: [], uploaded: false });
-export function allTideSamples(s: TideSurveyState): boolean {
-  return s.scanned.length === TIDE_SITES.length && TIDE_SITES.every(site => s.scanned.includes(site.id));
+
+export type TideSampleId = (typeof TIDE_SAMPLES)[number]['id'];
+
+export interface TideSurveyState {
+  readonly scanned: readonly TideSampleId[];
+  readonly uploaded: boolean;
 }
-const distance = (p: TidePosition, t: {x:number;z:number}) => Math.hypot(p.x-t.x,p.z-t.z);
+
+const INTERACT_RADIUS = 2.1;
+
+export const startTideSurvey = (): TideSurveyState => ({
+  scanned: [],
+  uploaded: false
+});
+
+export const allTideSamples = (s: TideSurveyState): boolean =>
+  s.scanned.length === TIDE_SAMPLES.length &&
+  TIDE_SAMPLES.every((sample) => s.scanned.includes(sample.id));
+
+const flatDistance = (a: TidePosition, b: { x: number; z: number }): number =>
+  Math.hypot(a.x - b.x, a.z - b.z);
+
 export function tideGuide(s: TideSurveyState, p: TidePosition) {
-  const remaining = TIDE_SITES.filter(t => !s.scanned.includes(t.id));
-  const target = remaining.reduce<typeof TIDE_SITES[number] | undefined>((best,t) => !best || distance(p,t)<distance(p,best)?t:best, undefined) ?? TIDE_DOCK;
-  const ready = !s.uploaded && distance(p,target)<=2.1 && Math.abs(p.y)<=0.9;
-  return { label:target.name, distance:Math.round(distance(p,target)), angle:Math.atan2(target.x-p.x,-(target.z-p.z)), ready, action: remaining.length?'Scan sample':'Upload research' };
+  const remaining = TIDE_SAMPLES.filter((sample) => !s.scanned.includes(sample.id));
+  const target =
+    remaining.length === 0
+      ? TIDE_DOCK
+      : remaining.reduce((best, cur) =>
+          flatDistance(p, cur) < flatDistance(p, best) ? cur : best
+        );
+
+  const dist = flatDistance(p, target);
+  return {
+    label: target.label,
+    distance: Math.round(dist),
+    angle: Math.atan2(target.x - p.x, -(target.z - p.z)),
+    ready: !s.uploaded && dist <= INTERACT_RADIUS,
+    action: remaining.length === 0 ? 'Upload research' : 'Scan sample'
+  };
 }
-export function interactTide(s:TideSurveyState,p:TidePosition):TideSurveyState {
-  if(s.uploaded || Math.abs(p.y)>0.9)return s;
-  if(allTideSamples(s))return distance(p,TIDE_DOCK)<=2.1?{...s,uploaded:true}:s;
-  const site=TIDE_SITES.filter(t=>!s.scanned.includes(t.id)).find(t=>distance(p,t)<=2.1);
-  return site?{...s,scanned:[...s.scanned,site.id]}:s;
+
+export function interactTide(s: TideSurveyState, p: TidePosition): TideSurveyState {
+  if (s.uploaded) return s;
+
+  const sample = TIDE_SAMPLES.find(
+    (item) => !s.scanned.includes(item.id) && flatDistance(p, item) <= INTERACT_RADIUS
+  );
+  if (sample) {
+    return {
+      ...s,
+      scanned: [...s.scanned, sample.id]
+    };
+  }
+
+  if (allTideSamples(s) && flatDistance(p, TIDE_DOCK) <= INTERACT_RADIUS) {
+    return {
+      ...s,
+      uploaded: true
+    };
+  }
+
+  return s;
 }
