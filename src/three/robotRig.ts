@@ -24,12 +24,16 @@ import {
   buildExplorerSneakerBoot,
   buildGimbalJoint,
   buildSparkBotChestCore,
+  buildSparkHeroChestCore,
+  buildSparkHeroVisorFace,
+  buildSparkHeroWingsAndPack,
   type ChibiEyeHandle
 } from './botChibiCraft';
 import { disposeObject3D } from './disposeUtils';
 import { createCharacterArmorLibrary } from './characterArmorAssets';
 import { RobotKinematicsController } from '../game/springPhysics';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
+import { isSparkEditionCharacter, resolveBotTransformMode, type BotEvolutionTier, type BotTransformMode } from '../game/customization';
 import { createEnergyShieldMaterial, createPlasmaPlumeMaterial } from './plasmaShaders';
 
 export type BotMood =
@@ -114,6 +118,8 @@ export interface RobotRig {
   setAccessory: (accessoryId: import('../game/shopAndQuests').AccessoryId | null) => void;
   injectImpact: (strength: number, pitchKick?: number, rollKick?: number) => void;
   setQualityBudget: (budget: GraphicsQualityBudget) => void;
+  setEvolutionTier: (tier: BotEvolutionTier) => void;
+  setTransformModeOverride: (mode: BotTransformMode | null) => void;
   dispose: () => void;
 }
 
@@ -545,6 +551,13 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     amberGlowMat: mats.amberGlow
   });
   torsoGroup.add(sparkBotChestGroup);
+  const editionCyan=new THREE.MeshStandardMaterial({color:0x22d3ee,emissive:0x0891b2,emissiveIntensity:.9,roughness:.3});
+  const editionHighlight=new THREE.MeshBasicMaterial({color:0xa5f3fc});
+  const editionCore=buildSparkHeroChestCore({shellMat:mats.headShell,darkMat:mats.darkFrame,orangeMat:mats.brass,cyanMat:editionCyan,highlightCyanMat:editionHighlight});
+  editionCore.group.name='v3-edition-core';editionCore.group.visible=false;torsoGroup.add(editionCore.group);
+  const editionPack=buildSparkHeroWingsAndPack({shellMat:mats.headShell,darkMat:mats.darkFrame,orangeMat:mats.brass,cyanMat:editionCyan,highlightCyanMat:editionHighlight,flameMat:mats.boostCoreMat,flameCoreMat:editionHighlight});
+  editionPack.packGroup.name='v3-edition-pack';editionPack.packGroup.visible=false;visual.add(editionPack.packGroup);
+  editionPack.wingsGroup.name='v3-edition-wings';
 
   // ---------------------------------------------------------
   // 2. Sculpted Chubby Articulated Arms + Gimbal Joints + Cute Rounded Hands
@@ -837,6 +850,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   });
   visorHelmetGroup.visible = false;
   headGroup.add(visorHelmetGroup);
+  const editionFace=buildSparkHeroVisorFace({cyanMat:editionCyan,highlightCyanMat:editionHighlight,sparkleMat:mats.sparkleMat});
+  editionFace.group.name='v3-edition-face';editionFace.group.position.z=-.03;editionFace.group.visible=false;headGroup.add(editionFace.group);
 
   // ---- 4c. Layered Glossy Chibi Eyes (Luminous Iris + Triple Catchlights + Articulated Eyelids + Blush + Smile) ----
   const chibiEyes: ChibiEyeHandle[] = [];
@@ -2302,6 +2317,19 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   };
 
   let activeCharacter: BotCharacterId = 'sparkbot';
+  let evolutionTier:BotEvolutionTier=1;
+  let transformOverride:BotTransformMode|null=null;
+  function syncEditionForm(mode:BotTransformMode='standard') {
+    const edition=isSparkEditionCharacter(activeCharacter);
+    const rearOccupied=thrustersGroup.visible||boosterGroup.visible;
+    editionCore.group.visible=edition;
+    editionCore.heroAuraRing.visible=edition&&evolutionTier===4;
+    editionFace.group.visible=edition;
+    editionPack.packGroup.visible=edition&&!rearOccupied&&(evolutionTier>=3||mode==='flight');
+    editionPack.wingsGroup.visible=editionPack.packGroup.visible&&(evolutionTier===4||mode==='flight');
+  }
+  function setEvolutionTier(tier:BotEvolutionTier){evolutionTier=tier;syncEditionForm(transformOverride??'standard');}
+  function setTransformModeOverride(mode:BotTransformMode|null){transformOverride=mode;syncEditionForm(mode??'standard');}
   function syncArmorGeometry() {
     chassisMesh.geometry = armorLibrary.get(`${activeCharacter}-torso-${armorTier}`) ?? fallbackTorso;
     for (const mount of armorMounts) mount.mesh.geometry = armorLibrary.get(`${mount.kind}-${armorTier}`) ?? mount.fallback;
@@ -2378,7 +2406,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     const norm = normalizeBotCharacter(charId);
     activeCharacter = norm;
     syncArmorGeometry();
-    const isVisor = norm === 'sprout' || norm === 'nova' || norm === 'robobuddy';
+    const edition=isSparkEditionCharacter(norm);
+    const isVisor = norm === 'sprout' || norm === 'nova' || norm === 'robobuddy' || edition;
     const isLearn = norm === 'learnbot';
 
     podsGroup.visible = !isVisor;
@@ -2395,6 +2424,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     learnBotHeadGroup.visible = isLearn;
     learnBotBodyGroup.visible = isLearn;
     sparkBotChestGroup.visible = norm === 'sparkbot';
+    syncEditionForm(transformOverride??'standard');
 
     antennaStem.visible = norm === 'sparkbot' || norm === 'sprout' || norm === 'learnbot';
     antennaBulb.visible = norm === 'sparkbot' || norm === 'sprout';
@@ -2423,7 +2453,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       happyArcs[idx].scale.setScalar(isLearn ? 1.15 : 0.98);
       tears[idx].position.set(s * eyeXSpan, -0.09, eyeZ - 0.02);
       // Rosy chibi cheek blush visible on ALL 5 characters, positioned snugly under each eye/visor!
-      cheekBlushes[idx].visible = true;
+      cheekBlushes[idx].visible = !edition;
       cheekBlushes[idx].position.set(
         s * (isVisor ? 0.275 : isLearn ? 0.31 : 0.255),
         isVisor ? -0.068 : -0.115,
@@ -2433,7 +2463,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     });
 
     // Cute smiling mouth visible on SparkBot, Sprout, RoboBuddy, and LearnBot (Nova has a 3D golden beak!)
-    cuteMouthMesh.visible = norm !== 'nova';
+    cuteMouthMesh.visible = norm !== 'nova' && !edition;
     cuteMouthMesh.position.set(0, isVisor ? -0.058 : isLearn ? -0.088 : -0.072, eyeZ - 0.006);
     cuteMouthMesh.scale.setScalar(isLearn ? 0.85 : isVisor ? 1.0 : 0.76);
 
@@ -2468,6 +2498,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       prevVisible[pid] = vis;
     });
     syncCharacterEquipmentFit();
+    syncEditionForm(transformOverride??'standard');
 
     if (hoverSlot) {
       const off = CHASSIS_SLOT_OFFSETS[`${hoverSlot.r},${hoverSlot.c}`] || [0, 0.85, 0];
@@ -2820,10 +2851,25 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       saccadeY = Math.cos(p.time * 5.9) * 0.008;
     }
 
+    const edition=isSparkEditionCharacter(activeCharacter);
+    const editionMode=resolveBotTransformMode({activeCharacter,overrideMode:transformOverride,hasDrive:wheelsGroup.visible||treadsGroup.visible,isAirborne:p.isAirborne,isBoost:p.turboActive,isWorking:p.mood==='build'||p.mood==='scan'});
+    syncEditionForm(editionMode);
+    if(edition){
+      const happy=showHappy, surprised=p.mood==='surprised', thinking=showConfused||editionMode==='work';
+      editionFace.pillEyes.forEach(e=>e.visible=!happy&&!surprised&&!thinking);
+      editionFace.happyArcs.forEach(e=>e.visible=happy);
+      editionFace.surprisedRings.forEach(e=>e.visible=surprised&&!happy);
+      editionFace.thinkingDots.forEach(e=>e.visible=thinking&&!happy&&!surprised);
+      editionFace.smileSmall.visible=!happy;
+      editionFace.smileOpen.visible=happy;
+      editionFace.crestSparks.visible=happy;
+      editionPack.wingPivots.forEach((wing,i)=>{wing.rotation.z=THREE.MathUtils.damp(wing.rotation.z,(i===0?-1:1)*(editionMode==='flight'?.13:.48),8,dt);});
+      editionPack.jetFlames.forEach(f=>f.visible=false);
+    }
     const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.30 : activeCharacter === 'nova' ? 1.12 : 1.04;
     eyeGroups.forEach((eg, idx) => {
-      eg.visible = !showHappy;
-      happyArcs[idx].visible = showHappy;
+      eg.visible = !edition && !showHappy;
+      happyArcs[idx].visible = !edition && showHappy;
       eg.scale.setScalar(baseEyeScale);
 
       const eyeHandle = chibiEyes[idx];
@@ -2879,7 +2925,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       cuteMouthMesh.scale.set(mouthBase, mouthBase * talkOpen, 1);
     }
 
-    if (showSad) {
+    if (showSad && !edition) {
       tearPhase = (tearPhase + dt * 1.55) % 1;
       tears.forEach((tear, idx) => {
         tear.visible = true;
@@ -3272,6 +3318,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     setAccessory,
     injectImpact,
     setQualityBudget,
+    setEvolutionTier,
+    setTransformModeOverride,
     dispose
   };
 }
