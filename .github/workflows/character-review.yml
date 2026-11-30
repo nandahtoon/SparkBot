@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'src/three/robotRig.ts'
+      - 'src/three/botChibiCraft.ts'
       - 'src/three/characterArmorAssets.ts'
       - 'src/three/assets/characterArmor.v3.json'
       - 'scripts/author-character-armor.mjs'
