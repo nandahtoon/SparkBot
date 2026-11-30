@@ -2592,6 +2592,14 @@ export class UnifiedWorldController {
     }
   }
 
+  public setBotEvolutionTier(tier: import('../game/customization').BotEvolutionTier) {
+    this.rig.setEvolutionTier(tier);
+  }
+
+  public setBotTransformModeOverride(mode: import('../game/customization').BotTransformMode | null) {
+    this.rig.setTransformModeOverride(this.mode==='PAINT_BOOTH'?mode:null);
+  }
+
   public setBotCharacter(charId: BotCharacterId, celebrate = false) {
     const norm = normalizeBotCharacter(charId);
     this.rig.setCharacter(norm);
