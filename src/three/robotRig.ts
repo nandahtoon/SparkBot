@@ -2106,6 +2106,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   // 6e. Front Laser Emitter (Hex Collar, Cooling Fins, Copper Conduit, Sight, Crystal & Glass Dome)
   const laserGroup = new THREE.Group();
+  laserGroup.name='v3-front-tool-mount';
   laserGroup.position.set(0, 0.78, -0.49);
 
   // Hexagonal machined turret mounting flange + 6 chrome bolts
@@ -2339,7 +2340,22 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   let activeCharacter: BotCharacterId = 'sparkbot';
   let evolutionTier:BotEvolutionTier=1;
   let transformOverride:BotTransformMode|null=null;
+  function syncFrontEmblemFit(){
+    // Leave the functional emitter, collision and beam origin unchanged.
+    const compact=laserGroup.visible;
+    const heart=sparkBotChestGroup.getObjectByName('v3-heart-emblem');
+    const gauge=sparkBotChestGroup.getObjectByName('v3-heart-gauge');
+    const scale=compact?.35:1;
+    if(heart){
+      heart.scale.setScalar(scale);
+      heart.position.set(0,compact?1.09-.83*scale:0,compact?-.40+.385*scale:0);
+    }
+    if(gauge)gauge.visible=!compact;
+    editionCore.group.scale.setScalar(scale);
+    editionCore.group.position.set(0,compact?1.09-.86*scale:0,compact?-.40+.405*scale:0);
+  }
   function syncEditionForm(mode:BotTransformMode='standard') {
+    syncFrontEmblemFit();
     const edition=isSparkEditionCharacter(activeCharacter);
     const rearOccupied=thrustersGroup.visible||boosterGroup.visible;
     editionCore.group.visible=edition;
