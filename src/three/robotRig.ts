@@ -31,6 +31,7 @@ import {
 } from './botChibiCraft';
 import { disposeObject3D } from './disposeUtils';
 import { createCharacterArmorLibrary } from './characterArmorAssets';
+import { createEditionTransition } from './editionTransition';
 import { RobotKinematicsController } from '../game/springPhysics';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
 import { isSparkEditionCharacter, resolveBotTransformMode, type BotEvolutionTier, type BotTransformMode } from '../game/customization';
@@ -479,6 +480,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   let armorTier: 'detail' | 'eco' = isSoftwareGl ? 'eco' : 'detail';
   const armorMounts: Array<{mesh: THREE.Mesh; kind: 'shoulder' | 'forearm'; fallback: THREE.BufferGeometry}> = [];
   const editionArmorHinges: Array<{pivot:THREE.Group;side:number}> = [];
+  const editionWristPlates: Array<{pivot:THREE.Group;side:number}> = [];
+  const editionTransition=createEditionTransition();
   const torsoGroup = new THREE.Group();
   visual.add(torsoGroup);
 
@@ -640,6 +643,15 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     foreArm.name = `v3-forearm-${side}`;
     armorMounts.push({mesh:foreArm,kind:'forearm',fallback:foreArm.geometry});
     elbow.add(foreArm);
+    const toolPlate=new THREE.Group();
+    toolPlate.name=`v3-edition-toolplate-${side}`;
+    toolPlate.visible=false;toolPlate.position.set(side*.07,.025,-.13);
+    const plateShell=new THREE.Mesh(new RoundedBoxGeometry(.09,.12,.19,3,.035),mats.headShell);
+    plateShell.position.x=side*.045;
+    const plateRail=new THREE.Mesh(new RoundedBoxGeometry(.025,.035,.13,2,.01),editionCyan);
+    plateRail.position.set(side*.094,.026,0);
+    toolPlate.add(plateShell,plateRail);elbow.add(toolPlate);
+    editionWristPlates.push({pivot:toolPlate,side});
 
     const cuffRing = new THREE.Mesh(new THREE.TorusGeometry(0.084, 0.02, 10, 22), mats.chromeTrim);
     cuffRing.position.set(0, 0, -0.2);
@@ -2333,6 +2345,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     editionCore.group.visible=edition;
     editionCore.heroAuraRing.visible=edition&&evolutionTier===4;
     editionArmorHinges.forEach(({pivot})=>{pivot.visible=edition&&evolutionTier>=2;});
+    editionWristPlates.forEach(({pivot})=>{pivot.visible=edition&&evolutionTier>=2;});
     editionFace.group.visible=edition;
     editionPack.packGroup.visible=edition&&!rearOccupied&&(evolutionTier>=3||mode==='flight');
     editionPack.wingsGroup.visible=editionPack.packGroup.visible&&(evolutionTier===4||mode==='flight');
@@ -2425,6 +2438,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   function setCharacter(charId: BotCharacterId) {
     const norm = normalizeBotCharacter(charId);
+    if(activeCharacter!==norm){editionTransition.reset();}
     activeCharacter = norm;
     syncArmorGeometry();
     const edition=isSparkEditionCharacter(norm);
@@ -2884,9 +2898,13 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       editionFace.smileSmall.visible=!happy;
       editionFace.smileOpen.visible=happy;
       editionFace.crestSparks.visible=happy;
-      editionPack.wingPivots.forEach((wing,i)=>{wing.rotation.z=THREE.MathUtils.damp(wing.rotation.z,(i===0?-1:1)*(editionMode==='flight'?.13:.48),8,dt);});
+      const pose=editionTransition.step(editionMode,dt);
+      editionPack.wingPivots.forEach((wing,i)=>{const side=i===0?-1:1;wing.rotation.z=side*pose.wingFold;wing.rotation.y=-side*pose.wingSweep;});
       editionPack.jetFlames.forEach(f=>f.visible=false);
-      editionArmorHinges.forEach(({pivot,side})=>{const target=editionMode==='flight'?.76:editionMode==='work'?.42:editionMode==='drive'?.06:.22;pivot.rotation.z=THREE.MathUtils.damp(pivot.rotation.z,side*target,10,dt);});
+      editionArmorHinges.forEach(({pivot,side})=>{pivot.rotation.z=side*pose.shoulder;});
+      editionWristPlates.forEach(({pivot,side})=>{pivot.rotation.z=side*pose.wristPlate;});
+      editionCyan.emissiveIntensity=pose.reactor;
+      editionCore.heroAuraRing.scale.setScalar(1+.035*Math.sin(p.time*5));
     }
     const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.30 : activeCharacter === 'nova' ? 1.12 : 1.04;
     eyeGroups.forEach((eg, idx) => {
