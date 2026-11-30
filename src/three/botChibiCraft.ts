@@ -172,15 +172,15 @@ export function buildChibiEyeAssembly(params: {
   const pupilGroup = new THREE.Group();
   pupilGroup.position.set(0, 0, -0.006);
 
-  const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.072, 24), params.pupilMat);
+  const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.087, 28), params.pupilMat);
   pupil.rotation.y = Math.PI;
 
   // Signature twin pearl catchlights + tiny diamond glint
-  const catchMain = new THREE.Mesh(new THREE.CircleGeometry(0.036, 16), params.catchlightMat);
+  const catchMain = new THREE.Mesh(new THREE.CircleGeometry(0.026, 16), params.catchlightMat);
   catchMain.rotation.y = Math.PI;
   catchMain.position.set(-0.028, 0.036, -0.004);
 
-  const catchSub = new THREE.Mesh(new THREE.CircleGeometry(0.017, 14), params.catchlightMat);
+  const catchSub = new THREE.Mesh(new THREE.CircleGeometry(0.014, 14), params.catchlightMat);
   catchSub.rotation.y = Math.PI;
   catchSub.position.set(0.03, -0.026, -0.004);
 
@@ -275,23 +275,23 @@ export function buildExplorerSneakerBoot(params: {
   ankleRing.position.set(0, -0.23, -0.01);
 
   const bootUpper = new THREE.Mesh(
-    new RoundedBoxGeometry(0.245, 0.155, 0.355, 5, 0.075),
+    new RoundedBoxGeometry(0.32, 0.19, 0.40, 4, 0.085),
     params.shellMat
   );
-  bootUpper.position.set(0, -0.31, -0.055);
+  bootUpper.position.set(0, -0.29, -0.065);
   bootUpper.castShadow = !params.isSoftwareGl;
 
   // Glossy curved toe cap bumper
   const toeCap = new THREE.Mesh(
     new THREE.SphereGeometry(0.118, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
-    params.trimMat
+    params.rubberMat
   );
   toeCap.rotation.x = -Math.PI / 2;
-  toeCap.scale.set(1.02, 0.72, 0.62);
-  toeCap.position.set(0, -0.325, -0.175);
+  toeCap.scale.set(1.28, 0.86, 0.83);
+  toeCap.position.set(0, -0.307, -0.195);
 
   const bootMidStripe = new THREE.Mesh(
-    new RoundedBoxGeometry(0.258, 0.052, 0.368, 4, 0.022),
+    new RoundedBoxGeometry(0.335, 0.055, 0.415, 3, 0.022),
     params.trimMat
   );
   bootMidStripe.position.set(0, -0.358, -0.055);
@@ -304,12 +304,17 @@ export function buildExplorerSneakerBoot(params: {
   heelLed.position.set(0, -0.33, 0.125);
 
   const bootSole = new THREE.Mesh(
-    new RoundedBoxGeometry(0.27, 0.054, 0.39, 4, 0.022),
+    new RoundedBoxGeometry(0.35, 0.054, 0.44, 3, 0.022),
     params.rubberMat
   );
   bootSole.position.set(0, -0.393, -0.055);
 
-  g.add(ankleRing, bootUpper, toeCap, bootMidStripe, heelLed, bootSole);
+  const instep = new THREE.Mesh(new RoundedBoxGeometry(.21,.07,.12,3,.025),params.trimMat);
+  instep.position.set(0,-.205,-.105);
+  instep.rotation.x=.18;
+  const bootStatus = new THREE.Mesh(new RoundedBoxGeometry(.10,.022,.028,2,.009),params.glowMat);
+  bootStatus.position.set(0,-.192,-.163);
+  g.add(ankleRing, bootUpper, toeCap, bootMidStripe, heelLed, bootSole,instep,bootStatus);
   return g;
 }
 
@@ -329,46 +334,26 @@ export function buildSparkBotChestCore(params: {
 }): THREE.Group {
   const g = new THREE.Group();
 
-  // Beveled chrome outer frame
-  const outerBezel = new THREE.Mesh(
-    new RoundedBoxGeometry(0.62, 0.39, 0.085, 5, 0.036),
-    params.chromeMat
-  );
-  outerBezel.position.set(0, 0.81, -0.4);
-
-  // Dark recessed screen housing
-  const innerFrame = new THREE.Mesh(
-    new RoundedBoxGeometry(0.55, 0.32, 0.07, 4, 0.028),
-    params.darkMat
-  );
-  innerFrame.position.set(0, 0.81, -0.415);
-
-  // Glowing illuminated heart-spark telemetry panel
-  const coreScreenMat = new THREE.MeshStandardMaterial({
-    map: params.chestCoreTex,
-    emissive: 0x38bdf8,
-    emissiveMap: params.chestCoreTex,
-    emissiveIntensity: 0.72,
-    roughness: 0.14,
-    metalness: 0.08
-  });
-  const coreScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.28), coreScreenMat);
-  coreScreen.rotation.y = Math.PI;
-  coreScreen.position.set(0, 0.81, -0.454);
-
-  // 4 miniature brass corner rivets
-  const rivetGeo = new THREE.SphereGeometry(0.018, 10, 8);
-  [
-    [-0.27, 0.96],
-    [0.27, 0.96],
-    [-0.27, 0.66],
-    [0.27, 0.66]
-  ].forEach(([rx, ry]) => {
-    const rivet = new THREE.Mesh(rivetGeo, params.brassMat);
-    rivet.position.set(rx, ry, -0.442);
-    g.add(rivet);
-  });
-
+  // Sculpted layered heart-spark reactor, in the same chest mounting envelope.
+  const heart = new THREE.Shape();
+  heart.moveTo(0,-.205);
+  heart.bezierCurveTo(-.12,-.12,-.295,.015,-.275,.13);
+  heart.bezierCurveTo(-.255,.255,-.095,.285,0,.16);
+  heart.bezierCurveTo(.095,.285,.255,.255,.275,.13);
+  heart.bezierCurveTo(.295,.015,.12,-.12,0,-.205);
+  const bezelGeo=new THREE.ExtrudeGeometry(heart,{depth:.042,bevelEnabled:true,bevelThickness:.023,bevelSize:.023,bevelSegments:3,steps:1,curveSegments:14});
+  const bezel=new THREE.Mesh(bezelGeo,params.brassMat);
+  bezel.name='v3-heart-bezel';bezel.rotation.y=Math.PI;bezel.position.set(0,.83,-.385);g.add(bezel);
+  const gasket=new THREE.Mesh(bezelGeo,params.darkMat);
+  gasket.rotation.y=Math.PI;gasket.position.set(0,.83,-.427);gasket.scale.set(.84,.84,.6);g.add(gasket);
+  const core=new THREE.Mesh(bezelGeo,new THREE.MeshPhysicalMaterial({color:0x0e7490,emissive:0x0891b2,emissiveIntensity:.62,roughness:.25,metalness:.22,clearcoat:.8}));
+  core.name='v3-heart-core';core.rotation.y=Math.PI;core.position.set(0,.83,-.453);core.scale.set(.72,.72,.45);g.add(core);
+  const bolt=new THREE.Shape();
+  bolt.moveTo(.035,.13);bolt.lineTo(-.075,-.005);bolt.lineTo(-.01,-.005);bolt.lineTo(-.035,-.13);bolt.lineTo(.083,.035);bolt.lineTo(.019,.035);bolt.closePath();
+  const spark=new THREE.Mesh(new THREE.ExtrudeGeometry(bolt,{depth:.014,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:2}),new THREE.MeshBasicMaterial({color:0xbdfcff}));
+  spark.name='v3-heart-spark';spark.rotation.y=Math.PI;spark.position.set(0,.86,-.492);g.add(spark);
+  // Keep texture resource ownership with caller; V3 emblem is geometry, not a flat display.
+  void params.chestCoreTex;
   // Top sculpted status bar + twin micro indicator gems
   const chestGauge = new THREE.Mesh(
     new RoundedBoxGeometry(0.32, 0.052, 0.045, 3, 0.022),
@@ -389,6 +374,6 @@ export function buildSparkBotChestCore(params: {
   solarDeck.position.set(0, 1.24, 0.24);
   solarDeck.rotation.x = -0.22;
 
-  g.add(outerBezel, innerFrame, coreScreen, chestGauge, ledL, ledR, solarDeck);
+  g.add(chestGauge, ledL, ledR, solarDeck);
   return g;
 }
