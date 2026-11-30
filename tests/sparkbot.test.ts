@@ -1143,6 +1143,28 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
         assert.equal(roll.material.color.getHex(), id === 'sprout' ? 0x65a30d : 0x2563eb);
       }
     }
+    // Concurrent Spark editions must show actual geometry, not merely UI labels.
+    for(const id of ['sparkpure','sparkhero'] as const){
+      rig.setCharacter(id);rig.setEvolutionTier(1);rig.setTransformModeOverride(null);
+      assert.equal(visible('v3-edition-core'),true);
+      assert.equal(visible('v3-edition-face'),true);
+      assert.equal(visible('v3-heart-core'),false);
+      assert.equal(visible('v3-edition-pack'),false);
+      rig.setEvolutionTier(4);
+      assert.equal(visible('v3-edition-wings'),true);
+      const rear=E.createEmptyChassis();rear[0][0]='booster';rig.applyChassis(rear);
+      assert.equal(visible('v3-edition-pack'),false);
+      rig.applyChassis(E.createEmptyChassis());
+      assert.equal(visible('v3-edition-wings'),true);
+      rig.setEvolutionTier(1);rig.setTransformModeOverride('flight');
+      assert.equal(visible('v3-edition-wings'),true);
+      rig.setTransformModeOverride(null);
+      assert.equal(visible('v3-edition-wings'),false);
+    }
+    rig.setCharacter('sparkbot');
+    assert.equal(visible('v3-edition-core'),false);
+    assert.equal(visible('v3-edition-face'),false);
+    assert.equal(visible('v3-heart-core'),true);
     // Preserve every track hardware transform while reducing repeated draw submissions.
     const trackGrid = E.createEmptyChassis();
     trackGrid[2][0] = 'treads';
