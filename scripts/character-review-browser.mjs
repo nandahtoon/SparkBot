@@ -56,6 +56,14 @@ try {
       await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
     }
   }
+  for(const form of ['drive','flight','work']){
+    await page.selectOption('#form',form);
+    await page.waitForTimeout(1500);
+    const name='sparkhero-form-'+form;
+    results.push({name,metrics:await check()});
+    await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
+  }
+  await page.selectOption('#form','');
   await page.selectOption('#evolution','1');
   await page.selectOption('#character','sparkbot');
   await page.selectOption('#pose','neutral');
