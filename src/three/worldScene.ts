@@ -119,7 +119,7 @@ import {
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
 import type { SpatialMissionKind } from '../game/spatialMissionPolicy';
 import {createRescueScene, type RescueScene} from './rescueScene';
-import {interactRescue,rescueGuide} from '../game/spatialRescue';
+import {interactRescue,rescueGuide,getRescueGroundY,isPointBlockedInRescue} from '../game/spatialRescue';
 import {
   getVillageGroundY,
   interactSupply,
@@ -1977,18 +1977,22 @@ export class UnifiedWorldController {
       this.scene.background = new THREE.Color(0x87ceeb);
       this.scene.fog = new THREE.FogExp2(0xbfe6f7, 0.0078);
       this.env.setVillageLighting(true);
+    }else if(rescue){
+      if(this.planetWorld){
+        this.planetWorld.planetGroup.visible=false;
+        for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
+        for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
+      }
+      if(!this.rescueScene){this.rescueScene=createRescueScene(this.isSoftwareGl);this.scene.add(this.rescueScene.group);}
+      this.rescueScene.group.visible=true;
+      this.env.setVillageLighting(false);this.env.applyBiome(this.activeBiome);
+      this.scene.background=new THREE.Color(0x1a1230);this.scene.fog=new THREE.FogExp2(0x1a1230,.014);
     }else{
       if (!this.planetWorld) {
         this.planetWorld = buildAlienPlanetWorld(this.isSoftwareGl);
         this.scene.add(this.planetWorld.planetGroup);
       }
       this.planetWorld.resetCollectibles();
-      if(rescue){
-        if(!this.rescueScene){this.rescueScene=createRescueScene();this.planetWorld.planetGroup.add(this.rescueScene.group);}
-        this.rescueScene.group.visible=true;
-        for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
-        for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
-      }
       this.planetWorld.planetGroup.visible = true;
       this.env.setVillageLighting(false);
       this.env.applyBiome(this.activeBiome);
@@ -2025,7 +2029,7 @@ export class UnifiedWorldController {
     }
     this.planetBotX = PLANET_SPAWN.x;
     this.planetBotZ = PLANET_SPAWN.z;
-    this.planetBotY = tide || aqua || current ? 0 : supply
+    this.planetBotY = rescue ? getRescueGroundY(PLANET_SPAWN.x,PLANET_SPAWN.z) : tide || aqua || current ? 0 : supply
       ? getVillageGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z)
       : getPlanetGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z);
     this.planetBotYaw = PLANET_SPAWN.yaw;
@@ -2038,7 +2042,7 @@ export class UnifiedWorldController {
     if(current)this.updateCurrentGuide();else if(aqua)this.updateAquaGuide();else if(tide)this.updateTideGuide();else if(supply)this.updateSupplyGuide();else if(rescue)this.updateRescueGuide();
 
     if (this.planetWorld) {
-      this.planetWorld.magnetAuraMesh.visible = !current && !aqua && !tide && !supply && caps.hasMagnet;
+      this.planetWorld.magnetAuraMesh.visible = !rescue && !current && !aqua && !tide && !supply && caps.hasMagnet;
       this.planetWorld.magnetAuraMesh.position.set(this.planetBotX, this.planetBotY + 0.14, this.planetBotZ);
     }
 
@@ -2137,7 +2141,7 @@ export class UnifiedWorldController {
     }
     if(this.planetMetrics.current)return;
     if(this.planetMetrics.aqua){this.changePlanetAquaHeight(1);return;}
-    const groundY = this.planetMetrics.tide ? 0 : this.planetMetrics.supply
+    const groundY = this.planetMetrics.rescuePhase ? getRescueGroundY(this.planetBotX,this.planetBotZ) : this.planetMetrics.tide ? 0 : this.planetMetrics.supply
       ? getVillageGroundY(this.planetBotX, this.planetBotZ)
       : getPlanetGroundY(this.planetBotX, this.planetBotZ);
     const grounded = this.planetBotY <= groundY + 0.08;
@@ -2287,6 +2291,7 @@ export class UnifiedWorldController {
         this.supplyScene.group.visible = false;
       }
       if(this.tideScene)this.tideScene.group.visible=false;
+      if(this.rescueScene)this.rescueScene.group.visible=false;
       this.aquaScene?.hide();
       if(this.currentScene)this.currentScene.group.visible=false;
       this.env.setVillageLighting(false);
@@ -3793,14 +3798,15 @@ export class UnifiedWorldController {
     } else if (
       this.mode === 'PLANET_ADVENTURE_3D' &&
       this.planetMetrics &&
-      (this.planetMetrics.current ? this.currentScene : this.planetMetrics.aqua ? this.aquaScene : this.planetMetrics.tide ? this.tideScene : this.planetMetrics.supply ? this.supplyScene : this.planetWorld)
+      (this.planetMetrics.current ? this.currentScene : this.planetMetrics.aqua ? this.aquaScene : this.planetMetrics.tide ? this.tideScene : this.planetMetrics.supply ? this.supplyScene : this.planetMetrics.rescuePhase ? this.rescueScene : this.planetWorld)
     ) {
       const m = this.planetMetrics;
       const isVillage = Boolean(m.supply);
       const isTide = Boolean(m.tide);
       const isAqua=Boolean(m.aqua);
       const isCurrent=Boolean(m.current);
-      const pw = isVillage || isTide || isAqua || isCurrent ? null : this.planetWorld;
+      const isRescue=Boolean(m.rescuePhase);
+      const pw = isVillage || isTide || isAqua || isCurrent || isRescue ? null : this.planetWorld;
       const caps = m.capabilities;
 
       if (m.status === 'playing') {
@@ -3817,11 +3823,11 @@ export class UnifiedWorldController {
         }
 
         // Ground & Bog Detection (Level 18 Village uses flat sunlit terrain with zero spore bogs)
-        const groundHere = isTide || isAqua || isCurrent ? 0 : isVillage
+        const groundHere = isRescue ? getRescueGroundY(this.planetBotX,this.planetBotZ) : isTide || isAqua || isCurrent ? 0 : isVillage
           ? getVillageGroundY(this.planetBotX, this.planetBotZ)
           : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         const airborne = this.planetBotY > groundHere + 0.14;
-        const bogCheck = isVillage || isTide || isAqua || isCurrent
+        const bogCheck = isVillage || isTide || isAqua || isCurrent || isRescue
           ? { inBog: false, bogId: null }
           : isPointInPlanetBog(this.planetBotX, this.planetBotZ);
         m.inBog = bogCheck.inBog;
@@ -3850,6 +3856,7 @@ export class UnifiedWorldController {
             if(m.current)return currentMove(m.current,previous,{x:tx,z:tz},m.elapsedSeconds)!==null;
             if (isAqua) return !aquaBlocked(tx,tz);
             if (isTide) return true;
+            if (isRescue) return !isPointBlockedInRescue(tx,tz);
             if (isVillage) {
               return !isPointBlockedInVillage(tx, tz, 0.52);
             }
@@ -3893,7 +3900,7 @@ export class UnifiedWorldController {
         }
 
         // Vertical gravity + ground landing
-        const groundNow = isTide || isAqua || isCurrent ? 0 : isVillage
+        const groundNow = isRescue ? getRescueGroundY(this.planetBotX,this.planetBotZ) : isTide || isAqua || isCurrent ? 0 : isVillage
           ? getVillageGroundY(this.planetBotX, this.planetBotZ)
           : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         if(m.aqua){this.planetBotY=advanceAquaHeight(m.aqua,this.planetBotY,dt);this.planetBotVy=0;}
@@ -3976,6 +3983,9 @@ export class UnifiedWorldController {
             this.planetBotYaw,
             this.totalTime
           );
+        } else if (m.rescuePhase) {
+          this.updateRescueGuide();
+          this.rescueScene?.update(m.rescuePhase,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw,this.totalTime);
         } else if (pw) {
           // Core spin + Magnet Pull + Collection
           const pullRadius = getPlanetPullRadius(caps);
@@ -4041,10 +4051,7 @@ export class UnifiedWorldController {
             }
           }
 
-          if (m.rescuePhase) {
-            this.updateRescueGuide();
-            this.rescueScene?.update(m.rescuePhase, this.planetBotX, this.planetBotY, this.planetBotZ, this.planetBotYaw);
-          } else {
+          {
             // Waypoint compass update
             const guide = computePlanetObjectiveGuide(
               this.planetBotX,
@@ -4149,7 +4156,7 @@ export class UnifiedWorldController {
     // Contact shadow height offset (fed directly into articulated RobotRig)
     const shadowHeightOffset =
       this.mode === 'PLANET_ADVENTURE_3D'
-        ? Math.max(0, this.planetBotY - ((this.planetMetrics?.tide||this.planetMetrics?.aqua||this.planetMetrics?.current)?0:this.planetMetrics?.supply?getVillageGroundY(this.planetBotX,this.planetBotZ):getPlanetGroundY(this.planetBotX, this.planetBotZ)))
+        ? Math.max(0, this.planetBotY - ((this.planetMetrics?.tide||this.planetMetrics?.aqua||this.planetMetrics?.current)?0:this.planetMetrics?.supply?getVillageGroundY(this.planetBotX,this.planetBotZ):this.planetMetrics?.rescuePhase?getRescueGroundY(this.planetBotX,this.planetBotZ):getPlanetGroundY(this.planetBotX, this.planetBotZ)))
         : Math.max(0, this.botTrackY - (trackSurface?.y ?? 0));
 
     // Update Robot Articulated Animation Rig (spring kinematics, wheel suspension, plasma shaders)
