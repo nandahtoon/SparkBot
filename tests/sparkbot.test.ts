@@ -762,8 +762,8 @@ test('IF [GAP], IF [MUD], and IF [RAMP] buttons exist in code-dock and react to 
 });
 
 test('all 4 Bonus Sector levels (9-12) start unsolved, solve gently, and award Optional Bonus Stars within Par', () => {
-  assert.deepEqual(Array.from(E.BONUS_LEVELS, l => l.id), [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
-  const starportLevels = E.BONUS_LEVELS.filter(l => Number(l.id) >= 9 && Number(l.id) <= 12);
+  assert.equal(E.BONUS_LEVELS.length, 4);
+  assert.deepEqual(Array.from(E.BONUS_LEVELS, l => l.id), [9, 10, 11, 12]);
   for (const id of [9, 10, 11, 12]) {
     assert.equal(E.getLevelById(id)?.id, id);
     assert.equal(E.getLevelById(id)?.isBonus, true);
@@ -800,8 +800,8 @@ test('all 4 Bonus Sector levels (9-12) start unsolved, solve gently, and award O
     }
   ];
 
-  for (let i = 0; i < starportLevels.length; i++) {
-    const lvl = starportLevels[i];
+  for (let i = 0; i < E.BONUS_LEVELS.length; i++) {
+    const lvl = E.BONUS_LEVELS[i];
     const sol = bonusSolutions[i];
     assert.equal(lvl.ifUnlocked, true);
     assert.equal(lvl.loopUnlocked, true);
@@ -931,19 +931,14 @@ test('TitleOverlay and TopHud include temporary Muted / Sound On visual flash in
   assert.match(muteIndSrc, /anim-mute-flash/);
 });
 
-test('TitleOverlay renders unified Mission Launch Console with daily mode, reward ladder, and kid HUD animations', () => {
+test('TitleOverlay renders Daily Mission section with today challenge preview, reward ladder, and kid HUD animations', () => {
   const titleSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/TitleOverlay.tsx'), 'utf8');
   const topHudSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/TopHud.tsx'), 'utf8');
   const cssSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
 
   assert.match(titleSrc, /id="dailyMissionSection"/);
-  assert.match(titleSrc, /aria-label="Mission Launch Console"/);
-  assert.match(titleSrc, /id="modeDailyTab"/);
-  assert.match(titleSrc, /id="modeStoryTab"/);
-  assert.match(titleSrc, /aria-label="Choose Play Mode"/);
-  assert.match(titleSrc, /id=\{isDailyMode \? 'dailyMissionPlayBtn' : 'storyMissionPlayBtn'\}/);
-  assert.match(titleSrc, /Play Daily Mission/);
-  assert.match(titleSrc, /onStartDaily\(\)/);
+  assert.match(titleSrc, /aria-label="Daily Mission"/);
+  assert.match(titleSrc, /id="dailyMissionPlayBtn"/);
   assert.match(titleSrc, /getDailyDateKey/);
   assert.match(titleSrc, /generateDailyChallenge/);
   assert.match(titleSrc, /aria-label="Daily Return Reward Ladder"/);
@@ -959,9 +954,11 @@ test('TitleOverlay renders unified Mission Launch Console with daily mode, rewar
   ]) {
     assert.match(cssSrc, new RegExp(`\\.${animClass}\\b`), `Missing CSS animation class .${animClass}`);
   }
+  assert.match(titleSrc, /anim-calendar-pulse/);
+  assert.match(titleSrc, /anim-flame-flicker/);
   assert.match(titleSrc, /anim-reward-hop/);
   assert.match(titleSrc, /anim-dot-pulse/);
-  assert.match(topHudSrc, /aria-label=\{isDaily \? 'Daily Challenge'/);
+  assert.match(topHudSrc, /anim-flame-flicker/);
   assert.match(topHudSrc, /anim-stage-nudge/);
   assert.match(topHudSrc, /anim-reward-hop/);
 
@@ -1084,267 +1081,4 @@ test('Bot Painter provides 3 curated chassis color themes, normalizes safely, pe
   assert.match(worldSrc, /public setBotTheme\(/);
   assert.match(appSrc, /handleChangeBotTheme/);
   assert.match(appSrc, /onChangeBotTheme=\{handleChangeBotTheme\}/);
-});
-
-
-test('Character Collection V2 uses the shared rig and resets character-only meshes on selection', async () => {
-  const THREE = await import('three');
-  const { createRobotRig } = await import('../src/three/robotRig');
-  const tex = new THREE.CanvasTexture({} as HTMLCanvasElement);
-  const textures = {
-    hazard: tex, floorDeck: tex, floorBump: tex, magWall: tex, metalBump: tex,
-    ceramicNormal: tex, ceramicRoughness: tex, brushedMetalNormal: tex,
-    chassisPanel: tex, solarCells: tex, mudTex: tex, rampTex: tex,
-    shadowBlob: tex, skyDome: tex, skyDomeVillage: tex, skyDomeCrater: tex,
-    skyDomeCitadel: tex, skyDomeOcean: tex, villageGrass: tex, villageCobble: tex, villageWater: tex,
-    citadelDeck: tex, craterBasalt: tex, sporePool: tex,
-    turntableGlow: tex, chibiIris: tex, chestCore: tex,
-    decals: { none: tex, stripes: tex, stars: tex, lightning: tex, flames: tex, leaf: tex, hearts: tex, checker: tex },
-    dispose: () => tex.dispose()
-  };
-  const rig = createRobotRig(textures, false);
-  const {ECO_GRAPHICS_BUDGET,ULTRA_GRAPHICS_BUDGET}=await import('../src/game/graphicsConfig');
-  const get = (name: string) => {
-    const obj = rig.root.getObjectByName(name);
-    assert.ok(obj, name);
-    return obj;
-  };
-  const visible = (name: string) => {
-    let node: import('three').Object3D | null = get(name);
-    while (node) {
-      if (!node.visible) return false;
-      node = node.parent;
-    }
-    return true;
-  };
-  const markers = ['v2-sprout-crest', 'v2-nova-owl-mask', 'v2-learn-star-pupil--1', 'v2-learn-star-pupil-1', 'v2-learn-orbit', 'v2-explorer-pack'];
-  try {
-    for (const id of ['sparkbot', 'sprout', 'nova', 'robobuddy', 'learnbot', 'sparkbot'] as const) {
-      rig.setCharacter(id);
-      const torso = get('v3-torso') as import('three').Mesh;
-      const shoulder = get('v3-shoulder-1') as import('three').Mesh;
-      const forearm = get('v3-forearm-1') as import('three').Mesh;
-      rig.setQualityBudget(ULTRA_GRAPHICS_BUDGET);
-      assert.equal(torso.geometry.name,id+'-torso-detail');
-      assert.equal(torso.geometry.index!.count/3,336);
-      assert.equal(shoulder.geometry.name,'shoulder-detail');
-      assert.equal(forearm.geometry.name,'forearm-detail');
-      const material=torso.material;
-      rig.setQualityBudget(ECO_GRAPHICS_BUDGET);
-      assert.equal(torso.geometry.name,id+'-torso-eco');
-      assert.equal(torso.geometry.index!.count/3,168);
-      assert.equal(shoulder.geometry.name,'shoulder-eco');
-      assert.equal(forearm.geometry.name,'forearm-eco');
-      assert.equal(torso.material,material);
-      assert.equal((torso.material as import('three').MeshPhysicalMaterial).clearcoat,0);
-      rig.setQualityBudget(ULTRA_GRAPHICS_BUDGET);
-      assert.equal((torso.material as import('three').MeshPhysicalMaterial).clearcoat,.78);
-      assert.equal(visible('v3-heart-core'),id==='sparkbot');
-      assert.equal(visible('v3-heart-spark'),id==='sparkbot');
-      assert.equal(visible('v3-shin-guard-1'),true);
-      const expected = [id === 'sprout', id === 'nova', id === 'learnbot', id === 'learnbot', id === 'learnbot', id === 'sprout' || id === 'robobuddy'];
-      assert.deepEqual(markers.map(visible), expected, id);
-      if (id === 'sprout' || id === 'robobuddy') {
-        const roll = get('v2-explorer-roll') as import('three').Mesh<import('three').BufferGeometry, import('three').MeshStandardMaterial>;
-        assert.equal(roll.material.color.getHex(), id === 'sprout' ? 0x65a30d : 0x2563eb);
-      }
-    }
-    // Concurrent Spark editions must show actual geometry, not merely UI labels.
-    for(const id of ['sparkpure','sparkhero'] as const){
-      rig.setCharacter(id);rig.setEvolutionTier(1);rig.setTransformModeOverride(null);
-      assert.equal(visible('v3-edition-core'),true);
-      assert.equal(visible('v3-edition-face'),true);
-      assert.equal(visible('v3-heart-core'),false);
-      assert.equal(visible('v3-edition-pack'),false);
-      assert.equal(visible('v3-edition-pauldron-1'),false);
-      rig.setEvolutionTier(2);
-      assert.equal(visible('v3-edition-pauldron-1'),true);
-      assert.equal(visible('v3-edition-toolplate-1'),true);
-      assert.equal(visible('v3-edition-pack'),false);
-      rig.setEvolutionTier(4);
-      assert.equal(visible('v3-edition-wings'),true);
-      const rear=E.createEmptyChassis();rear[0][0]='booster';rig.applyChassis(rear);
-      assert.equal(visible('v3-edition-pack'),false);
-      rig.applyChassis(E.createEmptyChassis());
-      assert.equal(visible('v3-edition-wings'),true);
-      rig.setEvolutionTier(1);rig.setTransformModeOverride('flight');
-      assert.equal(visible('v3-edition-wings'),true);
-      rig.setTransformModeOverride(null);
-      assert.equal(visible('v3-edition-wings'),false);
-    }
-    rig.setCharacter('sparkbot');
-    assert.equal(visible('v3-edition-core'),false);
-    assert.equal(visible('v3-edition-face'),false);
-    assert.equal(visible('v3-heart-core'),true);
-    // Decorative chest identity must clear the functional front tool and restore on removal.
-    const toolGrid=E.createEmptyChassis();toolGrid[1][2]='laser';
-    const tool=get('v3-front-tool-mount');
-    const toolOrigin=tool.position.clone();
-    for(const id of ['sparkbot','sparkpure','sparkhero'] as const){
-      rig.setCharacter(id);
-      const emblem=get(id==='sparkbot'?'v3-heart-emblem':'v3-edition-core');
-      rig.applyChassis(toolGrid);
-      assert.equal(visible('v3-front-tool-mount'),true);
-      assert.equal(emblem.scale.x,.35);
-      assert.ok(emblem.position.y>0);
-      assert.deepEqual(tool.position.toArray(),toolOrigin.toArray());
-      rig.applyChassis(E.createEmptyChassis());
-      assert.equal(emblem.scale.x,1);
-      assert.deepEqual(emblem.position.toArray(),[0,0,0]);
-    }
-    rig.setCharacter('sparkbot');
-    // Preserve every track hardware transform while reducing repeated draw submissions.
-    const trackGrid = E.createEmptyChassis();
-    trackGrid[2][0] = 'treads';
-    rig.applyChassis(trackGrid);
-    assert.equal(visible('v3-shin-guard-1'),false);
-    const batches: import('three').InstancedMesh[] = [];
-    rig.root.traverse(obj => {
-      if (obj instanceof THREE.InstancedMesh && (obj.name === 'v2-track-cleats' || obj.name === 'v2-sprocket-teeth')) batches.push(obj);
-    });
-    assert.equal(batches.length, 8);
-    assert.equal(batches.filter(b => b.name === 'v2-track-cleats').reduce((sum,b) => sum + b.count, 0), 30);
-    assert.equal(batches.filter(b => b.name === 'v2-sprocket-teeth').reduce((sum,b) => sum + b.count, 0), 48);
-    for (const batch of batches) {
-      assert.ok(visible(batch.name));
-      const matrix = new THREE.Matrix4();
-      for(let i=0;i<batch.count;i++){
-        batch.getMatrixAt(i,matrix);
-        assert.ok(matrix.elements.every(Number.isFinite));
-      }
-    }
-    rig.applyChassis(E.createEmptyChassis());
-    assert.equal(visible('v2-track-cleats'), false);
-    // Exercise the actual wing hinges through boost and idle; no gameplay changes.
-    const boostGrid = E.createEmptyChassis();
-    boostGrid[0][0] = 'booster';
-    rig.applyChassis(boostGrid);
-    const wing = get('v2-booster-wing-1');
-    const frame = {dt: 1/60, time: 0, mood: 'neutral' as const, speed: 0, isMoving: false, isAirborne: false, tiltPitch: 0, tiltRoll: 0, lookX: 0, lookY: 0, buildTargetSlot: null, buildTimer: 0, celebrateTimer: 0, touchTimer: 0, scanMatch: null, shieldActive: false, turboActive: false};
-    for (let i = 0; i < 90; i++) rig.update({...frame, time: i/60, mood: 'boost', turboActive: true});
-    assert.ok(Math.abs(wing.rotation.y + 0.06) < 0.01);
-    for (let i = 90; i < 180; i++) rig.update({...frame, time: i/60});
-    assert.ok(Math.abs(wing.rotation.y + 0.55) < 0.01);
-    rig.applyChassis(E.createEmptyChassis());
-    // Real rig: cosmetics must never compete with rear equipment, in either order.
-    for (const id of ['sprout', 'robobuddy', 'nova'] as const) {
-      const cosmetic = id === 'nova' ? 'v2-nova-wing-1' : 'v2-explorer-pack';
-      for (const part of ['thrusters', 'booster'] as const) {
-        const empty = E.createEmptyChassis();
-        const equipped = E.createEmptyChassis();
-        equipped[1][0] = part;
-        rig.applyChassis(empty);
-        rig.setCharacter(id);
-        assert.equal(visible(cosmetic), true);
-        rig.applyChassis(equipped);
-        assert.equal(visible(cosmetic), false);
-        if (id === 'sprout') assert.equal(visible('v2-sprout-scarf-tail'), false);
-        rig.setCharacter('sparkbot');
-        rig.setCharacter(id);
-        assert.equal(visible(cosmetic), false);
-        rig.applyChassis(empty);
-        assert.equal(visible(cosmetic), true);
-        if (id === 'sprout') assert.equal(visible('v2-sprout-scarf-tail'), true);
-      }
-    }
-  } finally {
-    rig.dispose();
-    tex.dispose();
-  }
-});
-
-test('V2 Aqua attachment deploys, hides, resets and releases its parent', async () => {
-  const THREE = await import('three');
-  const { createAquaForm } = await import('../src/three/aquaForm');
-  const parent = new THREE.Group();
-  const aqua = createAquaForm(parent);
-  const left = aqua.group.getObjectByName('v2-aqua-hinge--1')!;
-  const right = aqua.group.getObjectByName('v2-aqua-hinge-1')!;
-  assert.equal(aqua.group.visible,false);
-  aqua.update(true,10);
-  assert.equal(aqua.group.visible,true);
-  assert.ok(Math.abs(right.rotation.z-1.32)<.001);
-  assert.ok(Math.abs(left.rotation.z+right.rotation.z)<.001);
-  aqua.update(true,10.7);
-  assert.ok(Math.abs(right.rotation.z)<.21);
-  assert.ok(Math.abs(right.rotation.y)<.001);
-  aqua.hide();
-  assert.equal(aqua.group.visible,false);
-  aqua.update(true,40);
-  assert.ok(Math.abs(right.rotation.z-1.32)<.001);
-  aqua.update(false,41);
-  assert.equal(aqua.group.visible,false);
-  aqua.dispose();
-  assert.equal(parent.children.length,0);
-});
-
-test('V2 Space studio prototype retains mirrored deployment and cleans up', async () => {
-  const THREE = await import('three');
-  const { createSpaceForm } = await import('../src/three/spaceForm');
-  const parent = new THREE.Group(), space = createSpaceForm(parent);
-  const left = space.group.getObjectByName('v2-space-panel--1')!;
-  const right = space.group.getObjectByName('v2-space-panel-1')!;
-  assert.equal(space.group.visible,false);
-  space.update(true,2);
-  assert.equal(space.group.visible,true);
-  assert.ok(Math.abs(right.rotation.z-1.42)<.001);
-  space.update(true,2.8);
-  assert.ok(Math.abs(right.rotation.z-.08)<.001);
-  assert.ok(Math.abs(left.rotation.z+right.rotation.z)<.001);
-  space.update(false,3);
-  assert.equal(space.group.visible,false);
-  space.update(true,20);
-  assert.ok(Math.abs(right.rotation.z-1.42)<.001);
-  space.dispose();
-  assert.equal(parent.children.length,0);
-});
-
-test('V3 embedded glTF library validates all 14 original meshes and releases unused geometry',async()=>{
- const {createCharacterArmorLibrary}=await import('../src/three/characterArmorAssets');
- const lib=createCharacterArmorLibrary();
- assert.equal(lib.count,14);
- const names=['sparkbot','sprout','nova','robobuddy','learnbot'].flatMap(id=>['detail','eco'].map(t=>id+'-torso-'+t)).concat(['shoulder-detail','shoulder-eco','forearm-detail','forearm-eco']);
- let released=0;
- for(const name of names){
-  const g=lib.get(name)!;assert.ok(g,name);
-  assert.ok(g.boundingBox && g.boundingSphere);
-  assert.ok(g.boundingSphere.radius>0 && g.boundingSphere.radius<.75,name);
-  const normal=g.getAttribute('normal');
-  for(let i=0;i<normal.count;i++)assert.ok(Math.abs(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))-1)<.0001,name);
-  g.addEventListener('dispose',()=>released++);
- }
- lib.disposeUnused(new Set());
- assert.equal(released,14);
-});
-
-test('V3 mechanical transition is continuous on interruption, converges and resets',async()=>{
- const {createEditionTransition}=await import('../src/three/editionTransition');
- const t=createEditionTransition();
- const initial={...t.step('standard',0)};
- const first={...t.step('flight',.05)};
- assert.ok(first.wingSweep<initial.wingSweep&&first.shoulder>initial.shoulder);
- for(let i=0;i<4;i++)t.step('flight',.05);
- const before={...t.step('flight',0)};
- assert.deepEqual(t.step('work',0),before);
- for(let i=0;i<13;i++)t.step('work',.05);
- assert.equal(t.step('work',0).wristPlate,1.02);
- assert.equal(t.step('work',0).wingSweep,.78);
- t.reset();assert.deepEqual(t.step('standard',0),initial);
- assert.deepEqual(t.step('standard',NaN),initial);
-});
-
-test('Studio recovery preserves V3 and normalizes six biome ambience preferences',async()=>{
- const {DEFAULT_BIOME_AMBIENCE,normalizeBiomeAmbience,isSoundscapeAmbienceEnabled,BIOME_AMBIENCE_META}=await import('../src/game/soundscape');
- const {normalizeSaveProfileData}=await import('../src/game/profileStorage');
- assert.equal(BIOME_AMBIENCE_META.length,6);
- assert.deepEqual(normalizeBiomeAmbience(undefined),DEFAULT_BIOME_AMBIENCE);
- const prefs=normalizeBiomeAmbience({ocean_discovery:false,reactor_citadel:false});
- assert.equal(isSoundscapeAmbienceEnabled('ocean',prefs),false);
- assert.equal(isSoundscapeAmbienceEnabled('citadel',prefs),false);
- assert.equal(isSoundscapeAmbienceEnabled('canyon',prefs),true);
- assert.equal(isSoundscapeAmbienceEnabled('workshop',prefs),true);
- const saved=normalizeSaveProfileData({...E.defaultSaveProfile(),botCharacter:'sparkhero',biomeAmbience:prefs});
- assert.equal(saved.botCharacter,'sparkhero');
- assert.deepEqual(saved.biomeAmbience,prefs);
- assert.equal(E.BOT_CHARACTER_ORDER.length,7);
 });

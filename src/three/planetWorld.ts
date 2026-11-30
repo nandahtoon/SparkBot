@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { ProceduralTextures } from './materials';
 import {
   PLANET_BOGS,
   PLANET_BOLTS,
@@ -56,19 +55,12 @@ export interface AlienPlanetWorldHandles {
   laserBeamMesh: THREE.Mesh;
   bogRipples: THREE.Mesh[];
   floraCaps: THREE.Mesh[];
-  applyTextures: (tex: ProceduralTextures) => void;
   setGateUnlocked: (unlocked: boolean) => void;
   resetCollectibles: () => void;
   dispose: () => void;
 }
 
-const _dummy = new THREE.Object3D();
-const _color = new THREE.Color();
-
-export function buildAlienPlanetWorld(
-  isSoftwareGl: boolean,
-  tex?: ProceduralTextures
-): AlienPlanetWorldHandles {
+export function buildAlienPlanetWorld(isSoftwareGl: boolean): AlienPlanetWorldHandles {
   const planetGroup = new THREE.Group();
   planetGroup.visible = false;
 
@@ -78,47 +70,22 @@ export function buildAlienPlanetWorld(
     return item;
   };
 
-  // 1. Alien Basalt Crater Floor, Bioluminescent Fissures & Layered Canyon Rim
-  const floorGeo = track(new THREE.BoxGeometry(58, 1.2, 68));
+  // 1. Alien Basalt Crater Floor & Distant Canyon Rim
+  const floorGeo = track(new THREE.BoxGeometry(48, 1.2, 56));
   const floorMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: tex?.craterBasalt ?? null,
+      color: 0x162238,
       roughness: 0.88,
       metalness: 0.14
     })
   );
-  if (!tex?.craterBasalt) {
-    floorMat.color.setHex(0x162238);
-  }
   const floor = new THREE.Mesh(floorGeo, floorMat);
-  floor.position.set(0, -0.6, -14);
+  floor.position.set(0, -0.6, -13);
   floor.receiveShadow = !isSoftwareGl;
   planetGroup.add(floor);
 
-  // Subtle glowing geothermal mineral veins across the crater basin floor
-  const veinMat = track(
-    new THREE.MeshBasicMaterial({
-      color: 0x14b8a6,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false
-    })
-  );
-  [
-    [-8, -7, 14, 0.35],
-    [7, -11, 16, -0.45],
-    [0, -21, 18, 0.12]
-  ].forEach(([vx, vz, vlen, rot]) => {
-    const vein = new THREE.Mesh(track(new THREE.PlaneGeometry(vlen, 0.26)), veinMat);
-    vein.rotation.x = -Math.PI / 2;
-    vein.rotation.z = rot;
-    vein.position.set(vx, 0.014, vz);
-    planetGroup.add(vein);
-  });
-
-  // Illuminated Spawn Landing Pad
-  const padGeo = track(new THREE.CylinderGeometry(2.15, 2.45, 0.1, 24));
+  // Subtle Bioluminescent Crater Floor Circuit Veins
+  const padGeo = track(new THREE.CylinderGeometry(2.1, 2.35, 0.08, 24));
   const padMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x1e293b,
@@ -127,9 +94,9 @@ export function buildAlienPlanetWorld(
     })
   );
   const spawnPad = new THREE.Mesh(padGeo, padMat);
-  spawnPad.position.set(PLANET_SPAWN.x, 0.05, PLANET_SPAWN.z);
+  spawnPad.position.set(PLANET_SPAWN.x, 0.04, PLANET_SPAWN.z);
   const spawnRing = new THREE.Mesh(
-    track(new THREE.TorusGeometry(1.85, 0.065, 8, 32)),
+    track(new THREE.TorusGeometry(1.8, 0.06, 8, 32)),
     track(
       new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
@@ -139,78 +106,51 @@ export function buildAlienPlanetWorld(
     )
   );
   spawnRing.rotation.x = Math.PI / 2;
-  spawnRing.position.set(PLANET_SPAWN.x, 0.09, PLANET_SPAWN.z);
+  spawnRing.position.set(PLANET_SPAWN.x, 0.08, PLANET_SPAWN.z);
   planetGroup.add(spawnPad, spawnRing);
 
-  // Layered Outer Crater Rim Boulders + Distant Canyon Cliffs (keep south camera corridor open)
+  // Outer Crater Rim Boulders framing the west, north, and east horizon (keep south camera corridor open)
   const rockGeo = track(new THREE.DodecahedronGeometry(1.6, 0));
   const rockMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: tex?.craterBasalt ?? null,
+      color: 0x26354d,
       roughness: 0.9,
       metalness: 0.1
     })
   );
-  const rimCoords: Array<[number, number, number, number, number]> = [];
-  for (let i = 0; i < 36; i++) {
-    const t = i / 36;
+  const rimCoords: Array<[number, number, number, number]> = [];
+  for (let i = 0; i < 28; i++) {
+    const t = i / 28;
     const angle = t * Math.PI * 2;
-    const rx = Math.cos(angle) * 23.2;
-    const rz = -14.5 + Math.sin(angle) * 25.0;
+    const rx = Math.cos(angle) * 22.4;
+    const rz = -14.5 + Math.sin(angle) * 24.0;
     if (rz > 4.5) continue;
-    const sc = 1.05 + (i % 5) * 0.42;
-    rimCoords.push([rx, sc * 0.62, rz, sc, i % 3 === 0 ? 0x2c405e : 0x22334d]);
+    const sc = 1.0 + (i % 4) * 0.45;
+    rimCoords.push([rx, sc * 0.6, rz, sc]);
   }
   const rimInst = new THREE.InstancedMesh(rockGeo, rockMat, rimCoords.length);
-  rimCoords.forEach(([x, y, z, s, hex], idx) => {
-    _dummy.position.set(x, y, z);
-    _dummy.scale.set(s * 1.25, s * 1.4, s * 1.15);
-    _dummy.rotation.set(idx * 0.4, idx * 0.9, idx * 0.2);
-    _dummy.updateMatrix();
-    rimInst.setMatrixAt(idx, _dummy.matrix);
-    _color.setHex(hex);
-    rimInst.setColorAt(idx, _color);
+  const dummy = new THREE.Object3D();
+  rimCoords.forEach(([x, y, z, s], idx) => {
+    dummy.position.set(x, y, z);
+    dummy.scale.set(s * 1.25, s * 1.35, s * 1.15);
+    dummy.rotation.set(idx * 0.4, idx * 0.9, idx * 0.2);
+    dummy.updateMatrix();
+    rimInst.setMatrixAt(idx, dummy.matrix);
   });
   rimInst.instanceMatrix.needsUpdate = true;
-  if (rimInst.instanceColor) rimInst.instanceColor.needsUpdate = true;
   planetGroup.add(rimInst);
-
-  // Towering distant volcanic spires beyond the crater edge
-  const spireGeo = track(new THREE.ConeGeometry(3.4, 14, 7));
-  const spireMat = track(
-    new THREE.MeshStandardMaterial({
-      color: 0x16243a,
-      roughness: 0.94,
-      metalness: 0.08
-    })
-  );
-  [
-    [-26, -24, 1.1],
-    [-16, -39, 1.35],
-    [0, -43, 1.4],
-    [17, -38, 1.25],
-    [27, -23, 1.15]
-  ].forEach(([sx, sz, ss]) => {
-    const spire = new THREE.Mesh(spireGeo, spireMat);
-    spire.position.set(sx, 5.4 * ss, sz);
-    spire.scale.setScalar(ss);
-    planetGroup.add(spire);
-  });
 
   // 2. Stepped Ochre-Slate Alien Plateaus & Walk-up Ramps
   const plateauBodyMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x334155,
-      map: tex?.craterBasalt ?? null,
       roughness: 0.78,
       metalness: 0.16
     })
   );
   const plateauTopMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xb45309,
-      map: tex?.craterBasalt ?? null,
+      color: 0x9a3412,
       roughness: 0.72,
       metalness: 0.12
     })
@@ -219,7 +159,7 @@ export function buildAlienPlanetWorld(
     new THREE.MeshStandardMaterial({
       color: 0x14b8a6,
       emissive: 0x0d9488,
-      emissiveIntensity: 0.8,
+      emissiveIntensity: 0.75,
       roughness: 0.25
     })
   );
@@ -239,17 +179,17 @@ export function buildAlienPlanetWorld(
     body.receiveShadow = !isSoftwareGl;
 
     const cap = new THREE.Mesh(
-      track(new RoundedBoxGeometry(w + 0.14, 0.22, d + 0.14, 2, 0.06)),
+      track(new RoundedBoxGeometry(w + 0.12, 0.2, d + 0.12, 2, 0.06)),
       plateauTopMat
     );
-    cap.position.set(cx, p.height - 0.11, cz);
+    cap.position.set(cx, p.height - 0.1, cz);
     cap.receiveShadow = !isSoftwareGl;
 
     const trim = new THREE.Mesh(
-      track(new THREE.BoxGeometry(w + 0.18, 0.065, d + 0.18)),
+      track(new THREE.BoxGeometry(w + 0.16, 0.06, d + 0.16)),
       plateauEdgeMat
     );
-    trim.position.set(cx, p.height - 0.23, cz);
+    trim.position.set(cx, p.height - 0.22, cz);
 
     planetGroup.add(body, cap, trim);
   }
@@ -257,16 +197,15 @@ export function buildAlienPlanetWorld(
   const rampMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x475569,
-      map: tex?.floorDeck ?? null,
-      roughness: 0.56,
-      metalness: 0.32
+      roughness: 0.6,
+      metalness: 0.28
     })
   );
   const chevronMat = track(
     new THREE.MeshBasicMaterial({
       color: 0x2dd4bf,
       transparent: true,
-      opacity: 0.88
+      opacity: 0.85
     })
   );
 
@@ -281,100 +220,80 @@ export function buildAlienPlanetWorld(
 
     const widthAcross = r.axis === 'z' ? w : d;
     const plank = new THREE.Mesh(
-      track(
-        new RoundedBoxGeometry(
-          r.axis === 'z' ? widthAcross : slopeLen,
-          0.26,
-          r.axis === 'z' ? slopeLen : widthAcross,
-          2,
-          0.04
-        )
-      ),
+      track(new THREE.BoxGeometry(r.axis === 'z' ? widthAcross : slopeLen, 0.24, r.axis === 'z' ? slopeLen : widthAcross)),
       rampMat
     );
     plank.position.set(cx, r.height * 0.5 - 0.06, cz);
 
     if (r.axis === 'z') {
+      // highCoord < lowCoord means rises toward -Z
       plank.rotation.x = r.highCoord < r.lowCoord ? pitchAngle : -pitchAngle;
     } else {
+      // highCoord > lowCoord means rises toward +X
       plank.rotation.z = r.highCoord > r.lowCoord ? pitchAngle : -pitchAngle;
     }
     plank.receiveShadow = !isSoftwareGl;
     planetGroup.add(plank);
 
+    // Subtle glowing guide strip down ramp center
     const strip = new THREE.Mesh(
-      track(
-        new THREE.BoxGeometry(
-          r.axis === 'z' ? 0.34 : slopeLen * 0.88,
-          0.045,
-          r.axis === 'z' ? slopeLen * 0.88 : 0.34
-        )
-      ),
+      track(new THREE.BoxGeometry(r.axis === 'z' ? 0.32 : slopeLen * 0.88, 0.04, r.axis === 'z' ? slopeLen * 0.88 : 0.32)),
       chevronMat
     );
-    strip.position.set(cx, r.height * 0.5 + 0.075, cz);
+    strip.position.set(cx, r.height * 0.5 + 0.07, cz);
     strip.rotation.copy(plank.rotation);
     planetGroup.add(strip);
   }
 
-  // 3. Alien Spore Bogs (sticky mud-purple pools with swirling procedural texture & glowing bubbles)
-  let sporeTex = tex?.sporePool ? tex.sporePool.clone() : null;
-  if (sporeTex) {
-    sporeTex.needsUpdate = true;
-    track(sporeTex);
-  }
+  // 3. Alien Spore Bogs (sticky mud-purple pools with glowing spore bubbles)
   const bogMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: sporeTex,
-      emissive: 0x6b21a8,
-      emissiveIntensity: 0.42,
-      roughness: 0.18,
+      color: 0x581c87,
+      emissive: 0x7e22ce,
+      emissiveIntensity: 0.45,
+      roughness: 0.2,
       metalness: 0.1
     })
   );
-  if (!sporeTex) {
-    bogMat.color.setHex(0x6b21a8);
-  }
   const bogRimMat = track(
     new THREE.MeshBasicMaterial({
       color: 0x2dd4bf,
       transparent: true,
-      opacity: 0.62
+      opacity: 0.55
     })
   );
   const bogRipples: THREE.Mesh[] = [];
   for (const bog of PLANET_BOGS) {
     const pool = new THREE.Mesh(
-      track(new THREE.CylinderGeometry(bog.radius, bog.radius * 1.05, 0.065, 28)),
+      track(new THREE.CylinderGeometry(bog.radius, bog.radius * 1.04, 0.06, 28)),
       bogMat
     );
-    pool.position.set(bog.x, 0.032, bog.z);
+    pool.position.set(bog.x, 0.03, bog.z);
     const rim = new THREE.Mesh(
-      track(new THREE.TorusGeometry(bog.radius * 0.96, 0.06, 8, 32)),
+      track(new THREE.TorusGeometry(bog.radius * 0.96, 0.055, 8, 32)),
       bogRimMat
     );
     rim.rotation.x = Math.PI / 2;
-    rim.position.set(bog.x, 0.068, bog.z);
+    rim.position.set(bog.x, 0.065, bog.z);
 
     const bubble = new THREE.Mesh(
-      track(new THREE.TorusGeometry(bog.radius * 0.45, 0.048, 8, 24)),
+      track(new THREE.TorusGeometry(bog.radius * 0.45, 0.045, 8, 24)),
       bogRimMat
     );
     bubble.rotation.x = Math.PI / 2;
-    bubble.position.set(bog.x, 0.08, bog.z);
+    bubble.position.set(bog.x, 0.075, bog.z);
     bogRipples.push(bubble);
     planetGroup.add(pool, rim, bubble);
   }
 
-  // 4. Bioluminescent Alien Flora Clusters (multi-part glowing mushrooms & crystal buds)
-  const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.58 }));
+  // 4. Bioluminescent Alien Flora Clusters (teal glow mushrooms & crystal tufts)
+  const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.6 }));
   const capMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x2dd4bf,
       emissive: 0x0d9488,
-      emissiveIntensity: 1.08,
-      roughness: 0.24
+      emissiveIntensity: 1.05,
+      roughness: 0.25
     })
   );
   const floraPositions: Array<[number, number, number]> = [
@@ -394,16 +313,12 @@ export function buildAlienPlanetWorld(
     const g = new THREE.Group();
     g.position.set(fx, gy, fz);
     g.scale.setScalar(scale);
-    const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.14, 0.92, 8)), stemMat);
-    stem.position.y = 0.46;
-    const cap = new THREE.Mesh(track(new THREE.ConeGeometry(0.48, 0.36, 10)), capMat);
-    cap.position.y = 0.96;
-    const budStem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.06, 0.45, 6)), stemMat);
-    budStem.position.set(0.32, 0.22, 0.18);
-    const budCap = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 8, 8)), capMat);
-    budCap.position.set(0.32, 0.46, 0.18);
+    const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.13, 0.9, 8)), stemMat);
+    stem.position.y = 0.45;
+    const cap = new THREE.Mesh(track(new THREE.ConeGeometry(0.45, 0.34, 10)), capMat);
+    cap.position.y = 0.95;
     floraCaps.push(cap);
-    g.add(stem, cap, budStem, budCap);
+    g.add(stem, cap);
     planetGroup.add(g);
   }
 
@@ -412,35 +327,20 @@ export function buildAlienPlanetWorld(
     new THREE.MeshStandardMaterial({
       color: 0xf472b6,
       emissive: 0xd946ef,
-      emissiveIntensity: 0.92,
-      roughness: 0.14,
-      metalness: 0.28
-    })
-  );
-  const barrierBaseRingMat = track(
-    new THREE.MeshBasicMaterial({
-      color: 0xf472b6,
-      transparent: true,
-      opacity: 0.45
+      emissiveIntensity: 0.9,
+      roughness: 0.16,
+      metalness: 0.25
     })
   );
   const barrierGeo = track(new THREE.OctahedronGeometry(0.55, 0));
   const barriers: PlanetBarrierHandle[] = PLANET_CRYSTAL_BARRIERS.map((b) => {
     const group = new THREE.Group();
     group.position.set(b.x, b.y, b.z);
-    const fissureRing = new THREE.Mesh(
-      track(new THREE.TorusGeometry(0.95, 0.05, 8, 24)),
-      barrierBaseRingMat
-    );
-    fissureRing.rotation.x = Math.PI / 2;
-    fissureRing.position.y = 0.04;
-    group.add(fissureRing);
-    [-0.56, 0, 0.56].forEach((ox, idx) => {
+    [-0.52, 0, 0.52].forEach((ox, idx) => {
       const shard = new THREE.Mesh(barrierGeo, barrierCrystalMat);
-      shard.position.set(ox, idx === 1 ? 0.96 : 0.68, idx === 1 ? 0 : idx === 0 ? 0.18 : -0.18);
-      shard.scale.set(0.76, idx === 1 ? 1.75 : 1.28, 0.76);
+      shard.position.set(ox, idx === 1 ? 0.92 : 0.65, idx === 1 ? 0 : (idx === 0 ? 0.18 : -0.18));
+      shard.scale.set(0.75, idx === 1 ? 1.7 : 1.25, 0.75);
       shard.rotation.y = idx * 0.7;
-      shard.rotation.z = ox * -0.14;
       group.add(shard);
     });
     planetGroup.add(group);
@@ -458,7 +358,7 @@ export function buildAlienPlanetWorld(
       metalness: 0.35
     })
   );
-  const coreRingGeo = track(new THREE.TorusGeometry(0.64, 0.055, 8, 24));
+  const coreRingGeo = track(new THREE.TorusGeometry(0.62, 0.055, 8, 24));
   const coreRingMat = track(
     new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
@@ -475,10 +375,7 @@ export function buildAlienPlanetWorld(
     const crystal = new THREE.Mesh(coreGeo, coreMat);
     const ring = new THREE.Mesh(coreRingGeo, coreRingMat);
     ring.rotation.x = Math.PI / 3;
-    const outerRing = new THREE.Mesh(coreRingGeo, coreMat);
-    outerRing.scale.setScalar(1.22);
-    outerRing.rotation.y = Math.PI / 4;
-    group.add(crystal, ring, outerRing);
+    group.add(crystal, ring);
     planetGroup.add(group);
     return {
       id: c.id,
@@ -498,7 +395,7 @@ export function buildAlienPlanetWorld(
     new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xd97706,
-      emissiveIntensity: 0.78,
+      emissiveIntensity: 0.75,
       roughness: 0.22,
       metalness: 0.82
     })
@@ -556,24 +453,21 @@ export function buildAlienPlanetWorld(
     })
   );
 
-  const plinth = new THREE.Mesh(track(new RoundedBoxGeometry(5.2, 0.24, 2.2, 2, 0.06)), gatePillarMat);
-  plinth.position.set(0, 0.12, 0);
-  gateGroup.add(plinth);
-  const pillarGeo = track(new RoundedBoxGeometry(0.62, 3.85, 0.62, 2, 0.08));
-  [-2.08, 2.08].forEach((px) => {
+  const pillarGeo = track(new RoundedBoxGeometry(0.58, 3.8, 0.58, 2, 0.08));
+  [-2.05, 2.05].forEach((px) => {
     const pMesh = new THREE.Mesh(pillarGeo, gatePillarMat);
-    pMesh.position.set(px, 1.95, 0);
+    pMesh.position.set(px, 1.9, 0);
     gateGroup.add(pMesh);
   });
   const archTop = new THREE.Mesh(
-    track(new RoundedBoxGeometry(4.8, 0.58, 0.72, 2, 0.08)),
+    track(new RoundedBoxGeometry(4.7, 0.55, 0.65, 2, 0.08)),
     gatePillarMat
   );
-  archTop.position.set(0, 3.95, 0);
-  const gateRing = new THREE.Mesh(track(new THREE.TorusGeometry(1.78, 0.15, 12, 32)), exitRingMat);
-  gateRing.position.set(0, 2.02, 0);
-  const exitPortalMesh = new THREE.Mesh(track(new THREE.CircleGeometry(1.64, 28)), exitPortalMat);
-  exitPortalMesh.position.set(0, 2.02, 0);
+  archTop.position.set(0, 3.9, 0);
+  const gateRing = new THREE.Mesh(track(new THREE.TorusGeometry(1.75, 0.14, 12, 32)), exitRingMat);
+  gateRing.position.set(0, 2.0, 0);
+  const exitPortalMesh = new THREE.Mesh(track(new THREE.CircleGeometry(1.62, 28)), exitPortalMat);
+  exitPortalMesh.position.set(0, 2.0, 0);
   const exitBeaconMesh = new THREE.Mesh(
     track(new THREE.CylinderGeometry(0.65, 1.35, 24, 16, 1, true)),
     exitBeaconMat
@@ -582,7 +476,7 @@ export function buildAlienPlanetWorld(
   gateGroup.add(archTop, gateRing, exitPortalMesh, exitBeaconMesh);
   planetGroup.add(gateGroup);
 
-  // 9. Robot Magnet Field Aura & Laser Beam Pulse VFX
+  // 9. Robot Magnet Field Aura & Laser Beam Pulse VFX (attached/positioned dynamically)
   const magnetAuraMesh = new THREE.Mesh(
     track(new THREE.TorusGeometry(2.1, 0.05, 8, 36)),
     track(
@@ -669,37 +563,6 @@ export function buildAlienPlanetWorld(
     laserBeamMesh,
     bogRipples,
     floraCaps,
-    applyTextures(nextTex: ProceduralTextures) {
-      if (floorMat.map !== nextTex.craterBasalt) {
-        floorMat.map = nextTex.craterBasalt;
-        floorMat.color.setHex(0xffffff);
-        floorMat.needsUpdate = true;
-      }
-      if (rockMat.map !== nextTex.craterBasalt) {
-        rockMat.map = nextTex.craterBasalt;
-        rockMat.needsUpdate = true;
-      }
-      if (plateauBodyMat.map !== nextTex.craterBasalt) {
-        plateauBodyMat.map = nextTex.craterBasalt;
-        plateauBodyMat.needsUpdate = true;
-      }
-      if (plateauTopMat.map !== nextTex.craterBasalt) {
-        plateauTopMat.map = nextTex.craterBasalt;
-        plateauTopMat.needsUpdate = true;
-      }
-      if (rampMat.map !== nextTex.floorDeck) {
-        rampMat.map = nextTex.floorDeck;
-        rampMat.needsUpdate = true;
-      }
-      if (!sporeTex && nextTex.sporePool) {
-        sporeTex = nextTex.sporePool.clone();
-        sporeTex.needsUpdate = true;
-        track(sporeTex);
-        bogMat.map = sporeTex;
-        bogMat.color.setHex(0xffffff);
-        bogMat.needsUpdate = true;
-      }
-    },
     setGateUnlocked,
     resetCollectibles,
     dispose: () => {

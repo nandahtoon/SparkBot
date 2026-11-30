@@ -16,23 +16,17 @@ import {
 import {
   BOT_CHARACTER_ORDER,
   BOT_CHARACTERS,
-  getBotCharacterProfile,
-  shouldTriggerPortraitSyncGlow,
   type BotCharacterId,
-  type BotEvolutionInfo,
-  type CharacterRigSyncEvent,
   type SavedPaintTheme
 } from '../game/engine';
 import { MAX_PROFILE_NAME_LENGTH } from '../game/profileStorage';
 import { MAX_PROFILE_SLOTS, type RosterSlotSummary } from '../game/profileRoster';
-import { CharacterPortrait } from './CharacterPortrait';
+import { SparkBotEmblem } from './Icons';
 
 interface BotProfileModalProps {
   visible: boolean;
   profileName: string;
   activeCharacter: BotCharacterId;
-  evolutionInfo?: BotEvolutionInfo;
-  characterRigSync?: CharacterRigSyncEvent | null;
   totalStars: number;
   totalBolts: number;
   savedThemes: SavedPaintTheme[];
@@ -53,8 +47,6 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
   visible,
   profileName,
   activeCharacter,
-  evolutionInfo,
-  characterRigSync = null,
   totalStars,
   totalBolts,
   savedThemes,
@@ -75,16 +67,12 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
   const [draftName, setDraftName] = useState(profileName);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [justRenamed, setJustRenamed] = useState(false);
-  const [syncGlowEvent, setSyncGlowEvent] = useState<CharacterRigSyncEvent | null>(null);
 
   const [newCadetName, setNewCadetName] = useState('');
   const [newCadetBot, setNewCadetBot] = useState<BotCharacterId>('sparkbot');
   const [slotError, setSlotError] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const prevVisibleRef = useRef(false);
-  const lastSeenSyncIdRef = useRef(0);
-  const syncTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!visible) {
@@ -98,50 +86,6 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
     }
     setDraftName(profileName);
   }, [visible, profileName]);
-
-  useEffect(() => {
-    const wasVisible = prevVisibleRef.current;
-    prevVisibleRef.current = visible;
-    if (!visible) {
-      setSyncGlowEvent(null);
-      if (syncTimerRef.current !== null) {
-        window.clearTimeout(syncTimerRef.current);
-        syncTimerRef.current = null;
-      }
-      return;
-    }
-    if (!wasVisible) {
-      lastSeenSyncIdRef.current = characterRigSync?.syncId ?? 0;
-      return;
-    }
-    if (
-      characterRigSync &&
-      shouldTriggerPortraitSyncGlow(
-        visible,
-        characterRigSync,
-        lastSeenSyncIdRef.current,
-        activeCharacter
-      )
-    ) {
-      lastSeenSyncIdRef.current = characterRigSync.syncId;
-      setSyncGlowEvent(characterRigSync);
-      if (syncTimerRef.current !== null) {
-        window.clearTimeout(syncTimerRef.current);
-      }
-      syncTimerRef.current = window.setTimeout(() => {
-        setSyncGlowEvent(null);
-        syncTimerRef.current = null;
-      }, 1100);
-    }
-  }, [visible, characterRigSync, activeCharacter]);
-
-  useEffect(() => {
-    return () => {
-      if (syncTimerRef.current !== null) {
-        window.clearTimeout(syncTimerRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     if (!editingName) return;
@@ -168,9 +112,6 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
   if (!visible) return null;
 
   const activeDef = BOT_CHARACTERS[activeCharacter];
-  const isSyncGlowActive = Boolean(
-    syncGlowEvent && syncGlowEvent.characterId === activeCharacter
-  );
 
   function startRename() {
     setDraftName(profileName);
@@ -228,50 +169,22 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 bg-slate-950/70 px-4 py-3 sm:items-center sm:px-6 sm:py-4">
           <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
             <div
-              data-testid="profile-header-portrait"
-              data-sync-state={isSyncGlowActive ? 'synced' : 'idle'}
-              data-sync-id={syncGlowEvent?.syncId ?? 0}
-              className="relative h-14 w-14 shrink-0 sm:h-16 sm:w-16"
+              className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 bg-slate-800 shadow-lg sm:h-16 sm:w-16"
+              style={{ borderColor: activeDef.accentCss }}
             >
-              {isSyncGlowActive && syncGlowEvent && (
-                <span
-                  key={`header-ping-${syncGlowEvent.syncId}`}
-                  aria-hidden="true"
-                  className="anim-portrait-sync-ping pointer-events-none absolute -inset-1.5 rounded-[1.15rem] border-2"
-                  style={{ borderColor: activeDef.accentCss }}
-                />
-              )}
-              <div
-                key={isSyncGlowActive && syncGlowEvent ? `header-glow-${syncGlowEvent.syncId}` : 'header-idle'}
-                className={`relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border-2 bg-slate-800 shadow-lg ${
-                  isSyncGlowActive ? 'anim-portrait-sync-glow' : ''
-                }`}
-                style={
-                  {
-                    borderColor: activeDef.accentCss,
-                    '--sync-glow-color': `${activeDef.accentCss}99`
-                  } as React.CSSProperties
-                }
-              >
-                <CharacterPortrait
-                  characterId={activeCharacter}
-                  evolutionTier={evolutionInfo?.tier ?? 1}
-                  variant="avatar"
+              {activeDef.portraitUrl ? (
+                <img
+                  src={activeDef.portraitUrl}
                   alt={activeDef.name}
-                  fallbackClassName="h-11 w-11 sm:h-12 sm:w-12"
+                  className="h-full w-full object-cover"
+                  style={{
+                    objectPosition: activeDef.portraitPosition,
+                    transform: `scale(${activeDef.portraitScale})`,
+                    transformOrigin: activeDef.portraitOrigin
+                  }}
                 />
-                {isSyncGlowActive && syncGlowEvent && (
-                  <span
-                    key={`header-sheen-${syncGlowEvent.syncId}`}
-                    aria-hidden="true"
-                    className="anim-portrait-sync-sheen pointer-events-none absolute inset-y-0 left-0 w-2/3 bg-gradient-to-r from-transparent via-white/35 to-transparent"
-                  />
-                )}
-              </div>
-              {isSyncGlowActive && (
-                <span className="sr-only" aria-live="polite">
-                  3D character synchronized with profile portrait
-                </span>
+              ) : (
+                <SparkBotEmblem className="h-11 w-11 sm:h-12 sm:w-12" />
               )}
             </div>
             <div className="min-w-0 flex-1">
@@ -326,7 +239,7 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                       </span>
                     ) : (
                       <span id="profileNameHint" className="font-medium text-slate-400">
-                        Make your SparkBot profile your own
+                        Personalize your Engineering Academy save profile
                       </span>
                     )}
                     <span className="tabular shrink-0 font-mono text-slate-400">
@@ -367,14 +280,6 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                     <span className="text-sky-200">{activeDef.name}</span>
                     <span className="text-slate-600" aria-hidden="true">·</span>
                     <span className="truncate text-slate-400">{activeDef.title}</span>
-                    {evolutionInfo && (activeCharacter === 'sparkpure' || activeCharacter === 'sparkhero') && (
-                      <>
-                        <span className="text-slate-600" aria-hidden="true">·</span>
-                        <span className="rounded-md border border-cyan-400/50 bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-black text-cyan-200">
-                          {evolutionInfo.levelBadge} {evolutionInfo.title}
-                        </span>
-                      </>
-                    )}
                   </div>
                 </>
               )}
@@ -475,9 +380,6 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {BOT_CHARACTER_ORDER.map((charId) => {
                   const def = BOT_CHARACTERS[charId];
-                  const profile = getBotCharacterProfile(charId);
-                  const primarySparkCss = `#${profile.primarySparkHex.toString(16).padStart(6, '0')}`;
-                  const secondarySparkCss = `#${profile.secondarySparkHex.toString(16).padStart(6, '0')}`;
                   const isSelected = activeCharacter === charId;
                   return (
                     <button
@@ -492,39 +394,22 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                           : 'border-slate-700/90 bg-slate-800/80 hover:border-sky-400'
                       }`}
                     >
-                      <div
-                        data-testid="profile-card-portrait"
-                        data-sync-state={
-                          isSyncGlowActive && isSelected && syncGlowEvent?.characterId === charId
-                            ? 'synced'
-                            : 'idle'
-                        }
-                        className="relative flex h-40 w-full items-center justify-center overflow-hidden bg-slate-950 p-1.5"
-                        style={{
-                          background: `radial-gradient(circle at 50% 44%, ${def.accentCss}2c 0%, #0f172a 72%, #020617 100%)`
-                        }}
-                      >
-                        <CharacterPortrait
-                          characterId={charId}
-                          evolutionTier={evolutionInfo?.tier ?? 1}
-                          variant="card"
-                          alt={`${def.name} 3D character`}
-                        />
-
-                        {isSyncGlowActive && isSelected && syncGlowEvent?.characterId === charId && (
-                          <>
-                            <span
-                              key={`card-ping-${syncGlowEvent.syncId}`}
-                              aria-hidden="true"
-                              className="anim-portrait-sync-ping pointer-events-none absolute inset-4 rounded-2xl border-2"
-                              style={{ borderColor: def.accentCss }}
-                            />
-                            <span
-                              key={`card-sheen-${syncGlowEvent.syncId}`}
-                              aria-hidden="true"
-                              className="anim-portrait-sync-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/25 to-transparent"
-                            />
-                          </>
+                      <div className="relative h-36 w-full overflow-hidden bg-slate-950">
+                        {def.portraitUrl ? (
+                          <img
+                            src={def.portraitUrl}
+                            alt={`${def.name} character portrait`}
+                            className="h-full w-full object-cover transition-transform duration-300"
+                            style={{
+                              objectPosition: def.portraitPosition,
+                              transform: `scale(${def.portraitScale})`,
+                              transformOrigin: def.portraitOrigin
+                            }}
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-amber-950/60">
+                            <SparkBotEmblem className="h-24 w-24 transition-transform duration-300 group-hover:scale-110" />
+                          </div>
                         )}
 
                         {isSelected && (
@@ -561,39 +446,23 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                           <p className="mt-0.5 text-xs font-bold text-sky-300">{def.title}</p>
                         </div>
                         <div
-                          className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-900/75 px-2.5 py-1.5"
+                          className="mt-2.5 flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/75 px-2.5 py-1.5"
+                          aria-hidden="true"
                         >
-                          <div className="flex items-center gap-2" aria-hidden="true">
-                            <Music2 className="h-3.5 w-3.5 shrink-0" style={{ color: def.accentCss }} />
-                            <div className="flex h-3.5 items-end gap-1">
-                              {[0.45, 0.85, 0.65, 1, 0.55].map((bar, i) => (
-                                <span
-                                  key={i}
-                                  className="w-1 rounded-full"
-                                  style={{
-                                    height: `${Math.round(
-                                      bar * (9 + Math.max(0, (def.voicePitch - 0.95) * 14))
-                                    )}px`,
-                                    backgroundColor: def.accentCss
-                                  }}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-extrabold text-slate-200">
-                              {profile.signatureLabel}
-                            </span>
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: primarySparkCss }}
-                              aria-hidden="true"
-                            />
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: secondarySparkCss }}
-                              aria-hidden="true"
-                            />
+                          <Music2 className="h-3.5 w-3.5 shrink-0" style={{ color: def.accentCss }} />
+                          <div className="flex h-3.5 items-end gap-1">
+                            {[0.45, 0.85, 0.65, 1, 0.55].map((bar, i) => (
+                              <span
+                                key={i}
+                                className="w-1 rounded-full"
+                                style={{
+                                  height: `${Math.round(
+                                    bar * (9 + Math.max(0, (def.voicePitch - 0.95) * 14))
+                                  )}px`,
+                                  backgroundColor: def.accentCss
+                                }}
+                              />
+                            ))}
                           </div>
                         </div>
                       </div>
@@ -633,12 +502,15 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                           className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 bg-slate-900"
                           style={{ borderColor: charDef.accentCss }}
                         >
-                          <CharacterPortrait
-                            characterId={slot.botCharacter}
-                            variant="avatar"
-                            alt={charDef.name}
-                            fallbackClassName="h-8 w-8"
-                          />
+                          {charDef.portraitUrl ? (
+                            <img
+                              src={charDef.portraitUrl}
+                              alt={charDef.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <SparkBotEmblem className="h-8 w-8" />
+                          )}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">

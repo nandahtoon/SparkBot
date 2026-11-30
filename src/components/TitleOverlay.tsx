@@ -1,22 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
-  Wand2,
   Calendar,
   Check,
   Crown,
   Flame,
-  Gamepad2,
   Gem,
   Gift,
+  Hammer,
+  KeyRound,
   LayoutGrid,
-  Map,
   Play,
-  Rocket,
+  Rabbit,
   Settings,
-  ShoppingBag,
   Star,
-  Target,
   Trophy,
+  Turtle,
   Volume2,
   VolumeX,
   Zap
@@ -25,36 +23,12 @@ import {
   BOT_CHARACTERS,
   generateDailyChallenge,
   getDailyDateKey,
-  getLevelById,
-  LEVELS,
+  getDailyStreakProgress,
   type BotCharacterId,
-  type SensorCondition,
-  type TrackTile
+  type SensorCondition
 } from '../game/engine';
-import { SFX } from '../game/audio';
-import { HazardIcon } from './Icons';
-import { CharacterPortrait } from './CharacterPortrait';
+import { HazardIcon, SparkBotEmblem } from './Icons';
 import { MuteIndicator, useMuteFlash } from './MuteIndicator';
-import { OfflineIndicator } from './OfflineIndicator';
-import { FullscreenToggleButton } from './FullscreenToggleButton';
-
-import { getMissionLearningGoal } from '../game/missionCurriculum';
-import { getStoryChapterForLevel } from '../game/educationStrategy';
-
-type LaunchMode = 'story' | 'daily';
-
-function extractTrackHazards(track: TrackTile[], hasDynamicHazards = false): SensorCondition[] {
-  const seen: SensorCondition[] = [];
-  for (const tile of track) {
-    const cond: SensorCondition | null =
-      tile.type === 'gap' ? 'GAP' : tile.type === 'mud' ? 'MUD' : tile.type === 'ramp' ? 'RAMP' : null;
-    if (cond && !seen.includes(cond)) seen.push(cond);
-  }
-  if (hasDynamicHazards && !seen.includes('HAZARD')) {
-    seen.push('HAZARD');
-  }
-  return seen.slice(0, 3);
-}
 
 interface TitleOverlayProps {
   nextLevelId: number;
@@ -65,19 +39,19 @@ interface TitleOverlayProps {
   streak: number;
   dailyStars: number;
   trophyTiers: number;
-  claimableQuestsCount?: number;
   muted: boolean;
-  onStartJunior?: () => void;
+  gentleSpeed: boolean;
   onStartMission: () => void;
   onStartDaily: () => void;
-  onOpenGameRoom?: () => void;
-  onOpenShop?: () => void;
-  onOpenQuests?: () => void;
+  onStartActionDash: () => void;
   onOpenLevelMap: () => void;
+  onOpenSandbox: () => void;
+  onOpenClassCode: () => void;
   onOpenTrophies: () => void;
   onOpenSettings: () => void;
   onOpenProfile: () => void;
   onToggleMute: () => void;
+  onToggleSpeed: () => void;
 }
 
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
@@ -89,47 +63,43 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   streak,
   dailyStars,
   trophyTiers,
-  claimableQuestsCount = 0,
   muted,
-  onStartJunior,
+  gentleSpeed,
   onStartMission,
   onStartDaily,
-  onOpenGameRoom,
-  onOpenShop,
-  onOpenQuests,
+  onStartActionDash,
   onOpenLevelMap,
+  onOpenSandbox,
+  onOpenClassCode,
   onOpenTrophies,
   onOpenSettings,
   onOpenProfile,
-  onToggleMute
+  onToggleMute,
+  onToggleSpeed
 }) => {
-  const [launchMode, setLaunchMode] = useState<LaunchMode>('story');
   const charDef = BOT_CHARACTERS[activeCharacter];
   const { visible: muteFlashVisible, flashKey: muteFlashKey } = useMuteFlash(muted);
+  const streakInfo = getDailyStreakProgress(streak);
+  const radius = 22;
+  const circ = 2 * Math.PI * radius;
+  const offset = circ * (1 - Math.max(0, Math.min(1, streakInfo.progress)));
 
   const todayKey = getDailyDateKey();
   const [, rawMonth = '01', rawDay = '01'] = todayKey.split('-');
   const monthNum = Number(rawMonth) || 1;
   const dayNum = Number(rawDay) || 1;
 
-  const nextLevel = useMemo(() => getLevelById(nextLevelId) || LEVELS[0], [nextLevelId]);
-  const storyLearningGoal = getMissionLearningGoal(nextLevel);
-  const chapter = getStoryChapterForLevel(nextLevelId);
-  const storyHazards = useMemo(
-    () => extractTrackHazards(nextLevel.track, Boolean(nextLevel.hazards?.length)),
-    [nextLevel]
-  );
-  const storyCrystals = useMemo(
-    () => nextLevel.track.filter((t) => t.crystal).length,
-    [nextLevel]
-  );
-
   const dailyChallenge = useMemo(() => generateDailyChallenge(todayKey), [todayKey]);
 
-  const dailyHazards = useMemo(
-    () => extractTrackHazards(dailyChallenge.track, Boolean(dailyChallenge.hazards?.length)),
-    [dailyChallenge]
-  );
+  const dailyHazards = useMemo(() => {
+    const seen: SensorCondition[] = [];
+    for (const tile of dailyChallenge.track) {
+      const cond: SensorCondition | null =
+        tile.type === 'gap' ? 'GAP' : tile.type === 'mud' ? 'MUD' : tile.type === 'ramp' ? 'RAMP' : null;
+      if (cond && !seen.includes(cond)) seen.push(cond);
+    }
+    return seen.slice(0, 3);
+  }, [dailyChallenge]);
 
   const dailyCrystals = useMemo(
     () => dailyChallenge.track.filter((t) => t.crystal).length,
@@ -142,403 +112,379 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
       ? Math.min(7, clampedStreak + 1)
       : Math.max(1, Math.min(7, clampedStreak || 1));
 
-  const isDailyMode = launchMode === 'daily';
+  const tierStyle =
+    streakInfo.tier >= 7
+      ? 'border-amber-300 bg-gradient-to-br from-amber-500/30 via-rose-500/25 to-cyan-500/30 shadow-[0_0_24px_rgba(251,191,36,0.45)]'
+      : streakInfo.tier >= 3
+        ? 'border-emerald-400 bg-gradient-to-br from-emerald-500/25 to-amber-500/20 shadow-[0_0_18px_rgba(52,211,153,0.35)]'
+        : 'border-sky-400/70 bg-slate-900/92';
 
-  const handleSelectMode = (mode: LaunchMode) => {
-    if (mode !== launchMode) {
-      SFX.uiTick();
-      setLaunchMode(mode);
-    }
-  };
-
-  const handlePrimaryPlay = () => {
-    if (isDailyMode) {
-      onStartDaily();
-    } else {
-      onStartMission();
-    }
-  };
+  const ringStroke =
+    streakInfo.tier >= 7 ? '#fde047' : streakInfo.tier >= 3 ? '#34d399' : '#38bdf8';
 
   return (
-    <div className="pointer-events-none safe-top safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2.5 py-1.5 sm:px-5 sm:py-4">
-      {/* Clean Single-Row Top Bar: Identity & System (Left) · Trophies & Level Map (Right) */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+    <div className="pointer-events-none safe-top safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2.5 sm:px-6 sm:py-5">
+      {/* Top Bar */}
+      <div className="flex items-start justify-between gap-1.5 sm:gap-3">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5">
           <button
             id="titleProfileBtn"
             type="button"
             onClick={onOpenProfile}
             aria-label={`Open Save Profile (${profileName} — ${charDef.name})`}
-            className="flex h-11 min-w-0 items-center gap-2 rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 px-2 text-left shadow-md transition-transform hover:border-sky-400 active:scale-95 sm:h-11 sm:px-2.5"
+            className="flex h-10 items-center gap-1.5 rounded-xl border border-slate-600/80 bg-slate-900/94 px-1.5 py-1 text-left shadow-xl transition-transform hover:border-sky-400 active:scale-95 sm:h-14 sm:gap-2.5 sm:rounded-2xl sm:px-3 sm:py-1.5"
           >
             <div
-              className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-slate-800 sm:h-8 sm:w-8"
+              className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 bg-slate-800 sm:h-11 sm:w-11 sm:rounded-xl"
               style={{ borderColor: charDef.accentCss }}
             >
-              <CharacterPortrait
-                characterId={activeCharacter}
-                variant="avatar"
-                alt={charDef.name}
-              />
+              {charDef.portraitUrl ? (
+                <img
+                  src={charDef.portraitUrl}
+                  alt={charDef.name}
+                  className="h-full w-full object-cover"
+                  style={{
+                    objectPosition: charDef.portraitPosition,
+                    transform: `scale(${charDef.portraitScale})`,
+                    transformOrigin: charDef.portraitOrigin
+                  }}
+                />
+              ) : (
+                <SparkBotEmblem className="h-6 w-6 sm:h-10 sm:w-10" />
+              )}
             </div>
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex min-w-0 flex-col gap-0.5">
               <span
                 data-testid="title-profile-name"
-                className="max-w-[100px] truncate text-xs font-black leading-none text-white sm:max-w-[156px]"
+                className="max-w-[96px] truncate text-[11px] font-black leading-tight text-white sm:max-w-[140px] sm:text-xs"
               >
                 {profileName}
               </span>
-              <span className="hidden items-center gap-0.5 text-xs font-extrabold text-amber-300 tabular sm:inline-flex">
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                {totalStars}
-              </span>
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="flex items-center gap-0.5 text-[11px] font-extrabold text-amber-300 tabular sm:text-sm">
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-400 sm:h-3.5 sm:w-3.5" />
+                  {totalStars}
+                </span>
+                <span className="hidden items-center gap-0.5 text-[10px] font-bold text-sky-300 tabular sm:flex sm:text-xs">
+                  <Zap className="h-3 w-3 fill-sky-400 text-sky-400 sm:h-3.5 sm:w-3.5" />
+                  {totalBolts}
+                </span>
+              </div>
             </div>
           </button>
 
-          <div className="relative shrink-0">
+          <div className="relative">
             <button
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform active:scale-95 hover:border-sky-400 sm:h-11 sm:w-11"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-600/80 bg-slate-900/94 text-slate-100 shadow-lg transition-transform active:scale-95 hover:border-sky-400 sm:h-14 sm:w-14 sm:rounded-2xl"
             >
-              {muted ? (
-                <VolumeX className="h-4.5 w-4.5 text-rose-400" />
-              ) : (
-                <Volume2 className="h-4.5 w-4.5 text-sky-300" />
-              )}
+              {muted ? <VolumeX className="h-4.5 w-4.5 text-rose-400 sm:h-6 sm:w-6" /> : <Volume2 className="h-4.5 w-4.5 text-sky-300 sm:h-6 sm:w-6" />}
             </button>
             <MuteIndicator muted={muted} visible={muteFlashVisible} flashKey={muteFlashKey} />
           </div>
 
           <button
+            type="button"
+            onClick={onToggleSpeed}
+            aria-label={gentleSpeed ? 'Gentle Pace' : 'Fast Pace'}
+            className={`hidden h-10 w-10 items-center justify-center rounded-xl border shadow-lg transition-transform active:scale-95 sm:flex sm:h-14 sm:w-14 sm:rounded-2xl ${
+              gentleSpeed
+                ? 'border-emerald-400/80 bg-slate-900/94 text-emerald-300'
+                : 'border-amber-400/80 bg-slate-900/94 text-amber-300'
+            }`}
+          >
+            {gentleSpeed ? <Turtle className="h-5 w-5 sm:h-7 sm:w-7" /> : <Rabbit className="h-5 w-5 sm:h-7 sm:w-7" />}
+          </button>
+
+          <button
             id="titleSettingsBtn"
             type="button"
             onClick={onOpenSettings}
-            aria-label="Audio, Speed, and App Settings"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform active:scale-95 hover:border-sky-400 sm:h-11 sm:w-11"
+            aria-label="Audio and Settings"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-600/80 bg-slate-900/94 text-slate-100 shadow-lg transition-transform active:scale-95 hover:border-sky-400 sm:h-14 sm:w-14 sm:rounded-2xl"
           >
-            <Settings className="h-4.5 w-4.5 text-sky-300" />
+            <Settings className="h-4.5 w-4.5 text-sky-300 sm:h-6 sm:w-6" />
           </button>
-
-          <FullscreenToggleButton />
         </div>
 
-        {/* Right Controls: Bolt Shop, Skill Quests, Trophies & Level Map */}
-        <details className="pointer-events-auto relative shrink-0">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-900/95 px-3 text-sm font-bold text-sky-100 shadow-md focus-visible:outline-2 focus-visible:outline-sky-300" aria-label="More activities">
-            <LayoutGrid className="h-5 w-5" aria-hidden="true" /> More
-          </summary>
-          <div className="absolute right-0 top-full z-30 mt-2 grid w-48 grid-cols-2 gap-2 rounded-2xl border border-slate-600 bg-slate-950/95 p-3 shadow-2xl" onClick={e => { if ((e.target as HTMLElement).closest('button')) e.currentTarget.parentElement?.removeAttribute('open'); }}>
-          <button type="button" onClick={()=>handleSelectMode(isDailyMode?'story':'daily')} className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-amber-400 bg-slate-900 px-2 text-xs font-bold text-amber-100"><Calendar className="h-4 w-4" aria-hidden="true"/>{isDailyMode?'Adventure':'Daily'}</button>
-          {onOpenGameRoom && <button id="titleGameRoomBtn" type="button" onClick={onOpenGameRoom} aria-label="Open Mini-Games Arcade" className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-indigo-400 bg-slate-900 px-2 text-xs font-bold text-indigo-100"><Gamepad2 className="h-4 w-4" aria-hidden="true"/> Games</button>}
-          {onStartJunior && <button type="button" onClick={onStartJunior} className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-sky-500 bg-slate-900 px-2 text-xs font-bold text-sky-100"><Wand2 className="h-4 w-4" aria-hidden="true"/> Guide</button>}
-          {onOpenShop && (
-            <button
-              id="titleBoltShopBtn"
-              type="button"
-              onClick={onOpenShop}
-              aria-label={`Bolt Upgrade Shop (${totalBolts} Bolts)`}
-              className="flex h-10 items-center gap-1 rounded-xl border border-amber-400/75 bg-slate-900/95 px-2.5 text-amber-200 shadow-md transition-transform active:scale-95 hover:border-amber-300 sm:px-3"
-            >
-              <ShoppingBag className="h-4 w-4 text-amber-300 sm:h-4.5 sm:w-4.5" />
-              <span className="tabular text-xs font-black sm:text-sm">{totalBolts}</span>
-            </button>
-          )}
-
-          {onOpenQuests && (
-            <button
-              id="titleQuestsBtn"
-              type="button"
-              onClick={onOpenQuests}
-              aria-label={
-                claimableQuestsCount > 0
-                  ? `Mastery Skill Quests (${claimableQuestsCount} ready to claim)`
-                  : 'Mastery Skill Quests'
-              }
-              className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-400/70 bg-slate-900/95 text-emerald-300 shadow-md transition-transform active:scale-95 hover:border-emerald-300 sm:w-auto sm:gap-1 sm:px-3"
-            >
-              <Target className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-              <span className="hidden text-xs font-black text-emerald-200 sm:inline">Quests</span>
-              {claimableQuestsCount > 0 && (
-                <span
-                  data-testid="title-quests-badge"
-                  className="tabular absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border border-amber-200 bg-amber-400 px-1 text-[10px] font-black text-slate-950 shadow"
-                >
-                  {claimableQuestsCount}
-                </span>
+        {/* Right Controls */}
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2">
+          <button
+            id="dailyChallengeBtn"
+            type="button"
+            onClick={onStartDaily}
+            aria-label={`Daily Challenge Streak ${streak}`}
+            data-tier={streakInfo.tier}
+            className={`relative flex h-10 items-center gap-1 rounded-xl border-2 px-1.5 shadow-xl transition-transform active:scale-95 hover:scale-[1.03] sm:h-14 sm:gap-2 sm:rounded-2xl sm:px-3 lg:h-16 ${tierStyle}`}
+          >
+            <div className="relative flex h-7 w-7 items-center justify-center sm:h-11 sm:w-11 lg:h-12 lg:w-12">
+              <svg className="h-7 w-7 -rotate-90 sm:h-11 sm:w-11 lg:h-12 lg:w-12" viewBox="0 0 56 56" aria-hidden="true">
+                <circle
+                  cx="28"
+                  cy="28"
+                  r={radius}
+                  fill="none"
+                  stroke="rgba(148,163,184,0.22)"
+                  strokeWidth="5"
+                />
+                <circle
+                  cx="28"
+                  cy="28"
+                  r={radius}
+                  fill="none"
+                  stroke={ringStroke}
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  strokeDasharray={circ}
+                  strokeDashoffset={offset}
+                  style={
+                    {
+                      '--ring-circ': circ,
+                      '--ring-offset': offset
+                    } as React.CSSProperties
+                  }
+                  className="anim-ring-sweep"
+                />
+              </svg>
+              <span className="anim-flame-flicker absolute inline-flex items-center justify-center">
+                <Flame
+                  className={`h-3.5 w-3.5 sm:h-5 sm:w-5 ${
+                    streakInfo.tier >= 7
+                      ? 'fill-amber-300 text-amber-300'
+                      : streakInfo.tier >= 3
+                        ? 'fill-emerald-300 text-emerald-300'
+                        : 'fill-orange-400 text-orange-400'
+                  }`}
+                />
+              </span>
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="tabular text-sm font-black leading-none text-white sm:text-lg">{streak}</span>
+              {dailyStars > 0 && (
+                <div className="mt-0.5 flex gap-0.5 sm:mt-1">
+                  {[1, 2, 3].map((s) => (
+                    <Star
+                      key={s}
+                      className={`h-2 w-2 sm:h-3 sm:w-3 ${
+                        s <= dailyStars ? 'fill-amber-400 text-amber-400' : 'text-slate-600'
+                      }`}
+                    />
+                  ))}
+                </div>
               )}
-            </button>
-          )}
+            </div>
+          </button>
 
           <button
             id="trophyShelfBtn"
             type="button"
             onClick={onOpenTrophies}
             aria-label="STEM Trophy Shelf"
-            className="flex h-10 items-center gap-1 rounded-xl border border-amber-400/70 bg-slate-900/95 px-2.5 text-amber-300 shadow-md transition-transform active:scale-95 hover:border-amber-300 sm:px-3"
+            className="flex h-10 items-center gap-1 rounded-xl border border-amber-400/75 bg-slate-900/94 px-2 text-amber-300 shadow-xl transition-transform active:scale-95 hover:border-amber-300 sm:h-14 sm:gap-2 sm:rounded-2xl sm:px-3 lg:h-16"
           >
-            <Trophy className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-            <span className="tabular text-xs font-black text-amber-200 sm:text-sm">{trophyTiers}</span>
+            <Trophy className="h-4 w-4 sm:h-6 sm:w-6 lg:h-7 lg:w-7" />
+            <span className="tabular text-xs font-black text-amber-200 sm:text-base lg:text-lg">{trophyTiers}</span>
+          </button>
+
+          <button
+            id="titleSandboxBtn"
+            type="button"
+            onClick={onOpenSandbox}
+            aria-label="Sandbox Level Creator"
+            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-amber-400/75 bg-slate-900/94 text-amber-300 shadow-xl transition-transform active:scale-95 hover:border-amber-300 sm:flex sm:h-14 sm:w-14 sm:rounded-2xl lg:h-16 lg:w-16"
+          >
+            <Hammer className="h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7" />
+          </button>
+
+          <button
+            id="titleClassCodeBtn"
+            type="button"
+            onClick={onOpenClassCode}
+            aria-label="Classroom Challenge Code"
+            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/75 bg-slate-900/94 text-cyan-300 shadow-xl transition-transform active:scale-95 hover:border-cyan-300 sm:flex sm:h-14 sm:w-14 sm:rounded-2xl lg:h-16 lg:w-16"
+          >
+            <KeyRound className="h-5 w-5 sm:h-6 sm:w-6 lg:h-7 lg:w-7" />
           </button>
 
           <button
             type="button"
             onClick={onOpenLevelMap}
-            aria-label="Level Map, Bug Buster, Sandbox, and Class Code"
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-600/80 bg-slate-900/95 text-sky-300 shadow-md transition-transform active:scale-95 hover:border-sky-400"
+            aria-label="Level Select Map"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-600/80 bg-slate-900/94 text-sky-300 shadow-xl transition-transform active:scale-95 hover:border-sky-400 sm:h-14 sm:w-14 sm:rounded-2xl lg:h-16 lg:w-16"
           >
-            <LayoutGrid className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+            <LayoutGrid className="h-4.5 w-4.5 sm:h-6 sm:w-6 lg:h-7 lg:w-7" />
           </button>
-          </div>
-        </details>
+
+          <button
+            type="button"
+            onClick={onStartActionDash}
+            aria-label="Endless 3D Wall-Run Dash"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-fuchsia-400/80 bg-slate-900/94 text-fuchsia-300 shadow-xl transition-transform active:scale-95 hover:scale-105 sm:h-14 sm:w-14 sm:rounded-2xl lg:h-16 lg:w-16"
+          >
+            <Zap className="h-4.5 w-4.5 fill-fuchsia-400 text-fuchsia-300 sm:h-6 sm:w-6 lg:h-7 lg:w-7" />
+          </button>
+        </div>
       </div>
 
-      {/* Subtle Brand Wordmark Lockup (flows cleanly from Splash into 3D Hero Workshop) */}
-      <div
-        data-testid="title-brand-lockup"
-        className="pointer-events-none mb-auto mt-2 flex flex-col items-center text-center sm:mt-3"
-      >
-        <h1 className="text-3xl font-black tracking-tight text-white drop-shadow-[0_4px_18px_rgba(2,6,23,0.85)] sm:text-4xl">
-          <span className="text-amber-300">Spark</span>Bot
-        </h1>
-        <p className="mt-0.5 text-[11px] font-semibold tracking-[0.14em] text-sky-200/90 drop-shadow-[0_2px_10px_rgba(2,6,23,0.9)] sm:text-xs">
-          Play &amp; Learn
-        </p>
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-2"><span className="text-[10px] text-slate-300" data-testid="release-version">V0.3.1 RC1 · Living Adventure</span><span className="text-[10px] text-cyan-200" data-testid="character-release">Character V3 RC2</span><OfflineIndicator /></div>
-      </div>
+      {/* Bottom Bar */}
+      <div className="flex flex-col-reverse items-stretch gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-2 sm:pb-2">
+        <button
+          type="button"
+          data-start="true"
+          onClick={onStartMission}
+          aria-label={`Start Level ${nextLevelId}`}
+          className="pointer-events-auto flex h-14 w-full items-center justify-center gap-3 rounded-3xl border-4 border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 text-slate-950 shadow-[0_7px_0_#047857,0_16px_32px_rgba(16,185,129,0.45)] transition-transform active:translate-y-1 active:shadow-[0_3px_0_#047857] sm:h-20 sm:w-auto sm:min-w-[172px] sm:gap-4 sm:px-7 sm:shadow-[0_10px_0_#047857,0_18px_36px_rgba(16,185,129,0.45)]"
+        >
+          <span className="anim-bob inline-flex items-center gap-2.5 sm:gap-4">
+            <Play className="h-7 w-7 fill-slate-950 text-slate-950 sm:h-10 sm:w-10" />
+            <span className="tabular rounded-2xl bg-slate-950/20 px-2.5 py-0.5 text-xl font-black text-slate-950 sm:px-3.5 sm:py-1 sm:text-2xl">
+              {nextLevelId}
+            </span>
+          </span>
+        </button>
 
-      {/* Compact Unified Bottom Launch Console: One Mode Switcher + One Unmistakable Play CTA */}
-      <div className="flex justify-center pb-0.5 sm:pb-1">
+        {/* Daily Mission Section */}
         <section
           id="dailyMissionSection"
-          aria-label="Mission Launch Console"
+          aria-label="Daily Mission"
           data-daily-date={todayKey}
           data-streak={streak}
-          className={`pointer-events-auto flex max-h-[45dvh] w-full max-w-[480px] flex-col gap-1.5 overflow-y-auto rounded-2xl border bg-slate-950/90 p-2.5 shadow-[0_14px_32px_rgba(2,6,23,0.55)] backdrop-blur-md transition-colors sm:gap-2.5 sm:p-2.5 ${
-            isDailyMode ? 'border-amber-400/55' : 'border-emerald-400/40'
-          }`}
+          className="pointer-events-auto flex w-full flex-col gap-2 rounded-3xl border-2 border-amber-400/80 bg-slate-900/95 p-2.5 shadow-[0_14px_34px_rgba(245,158,11,0.22)] sm:w-[308px] sm:gap-2.5 sm:p-3.5"
         >
-          {/* Mode Switcher: Mission vs Daily (Clear Segmented Choice, Zero Duplicate Play Buttons) */}
-          {isDailyMode && <div
-            role="tablist"
-            aria-label="Choose Play Mode"
-            className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-900/95 p-1"
-          >
-            <button
-              id="modeStoryTab"
-              aria-label="Story Missions"
-              type="button"
-              role="tab"
-              aria-selected={!isDailyMode}
-              onClick={() => handleSelectMode('story')}
-              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-black transition-all active:scale-[0.98] sm:text-sm ${
-                !isDailyMode
-                  ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/60 shadow-sm'
-                  : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
-              }`}
+          <div className="flex items-center justify-between gap-1.5">
+            <div
+              aria-label={`Today ${todayKey}`}
+              className="flex items-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/15 px-2 py-1 text-amber-200 sm:px-2.5"
             >
-              <Rocket className={`h-4 w-4 ${!isDailyMode ? 'text-emerald-300' : 'text-slate-400'}`} />
-              <span>Story · {nextLevelId}</span>
-            </button>
-
-            <button
-              id="modeDailyTab"
-              aria-label="Daily Challenge"
-              type="button"
-              role="tab"
-              aria-selected={isDailyMode}
-              onClick={() => handleSelectMode('daily')}
-              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-black transition-all active:scale-[0.98] sm:text-sm ${
-                isDailyMode
-                  ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/60 shadow-sm'
-                  : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
-              }`}
-            >
-              <Calendar className={`h-4 w-4 ${isDailyMode ? 'text-amber-300' : 'text-amber-400/80'}`} />
-              <span
-                aria-label={`Streak ${streak}`}
-                className="inline-flex items-center gap-0.5 text-xs font-black text-orange-300 tabular"
-              >
-                <Flame
-                  className={`h-3.5 w-3.5 fill-orange-400 text-orange-400 ${
-                    streak > 0 ? 'anim-flame-flicker' : ''
-                  }`}
-                />
-                {streak}
+              <span className="anim-calendar-pulse inline-flex items-center justify-center">
+                <Calendar className="h-4 w-4 text-amber-300 sm:h-4.5 sm:w-4.5" />
               </span>
-              <span>Daily</span>
-              {dailyStars > 0 ? (
-                <Check className="h-4 w-4 stroke-[3] text-emerald-300" aria-label="Daily Complete" />
-              ) : (
-                <Gift className="h-3.5 w-3.5 text-amber-300" aria-label="Daily Reward Ready" />
-              )}
-            </button>
-          </div>}
-
-          {!isDailyMode && <div className="flex items-center justify-between gap-2 px-1 text-xs text-sky-200"><span className="truncate">{chapter.title}</span><span className="shrink-0 font-bold">Level {nextLevelId} / 24</span></div>}
-          {/* Flat Contextual Mission Info Strip (Zero Card-Inside-Card Nesting) */}
-          {!isDailyMode ? (
-            <div className="flex items-center justify-between gap-2 px-1 text-xs">
-              <div className="flex min-w-0 items-center gap-1.5">
-                {nextLevel.isBoss && (
-                  <Crown className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-label="Boss Mission" />
-                )}
-                <span className="truncate font-extrabold text-slate-100">
-                  {nextLevel.name}
-                </span>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1.5" aria-label="Mission Preview">
-                {storyHazards.map((cond) => (
-                  <HazardIcon key={cond} cond={cond} className="h-4 w-4 shrink-0" />
-                ))}
-                {storyCrystals > 0 && (
-                  <span className="inline-flex items-center gap-0.5 text-[11px] font-black text-cyan-200 tabular">
-                    <Gem className="h-3 w-3 fill-cyan-300 text-cyan-200" />
-                    {storyCrystals}
-                  </span>
-                )}
-              </div>
+              <span className="tabular text-xs font-black tracking-tight sm:text-sm">
+                {monthNum}·{dayNum}
+              </span>
             </div>
-          ) : (
-            <div className="flex flex-col gap-1.5 px-1">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span aria-label={`Today ${todayKey}`} className="font-extrabold text-amber-200 tabular">
-                    {monthNum}·{dayNum}
-                  </span>
-                  <span aria-hidden="true" className="text-slate-600">·</span>
-                  <div className="flex items-center gap-1.5" aria-label="Today Track Preview">
-                    {dailyHazards.map((cond) => (
-                      <HazardIcon key={cond} cond={cond} className="h-4 w-4 shrink-0" />
-                    ))}
-                    <span className="inline-flex items-center gap-0.5 text-[11px] font-black text-cyan-200 tabular">
-                      <Gem className="h-3 w-3 fill-cyan-300 text-cyan-200" />
-                      {dailyCrystals}
-                    </span>
-                  </div>
-                </div>
 
-                {dailyStars > 0 ? (
-                  <div
-                    aria-label={`Daily Mission Complete ${dailyStars} Stars`}
-                    className="flex items-center gap-0.5 text-emerald-300"
-                  >
+            <div className="flex items-center gap-1.5">
+              <div
+                aria-label={`Streak ${streak}`}
+                className="flex items-center gap-1 rounded-xl border border-orange-400/50 bg-orange-500/15 px-2 py-1 text-orange-300"
+              >
+                <span className="anim-flame-flicker inline-flex">
+                  <Flame className="h-3.5 w-3.5 fill-orange-400 text-orange-400 sm:h-4 sm:w-4" />
+                </span>
+                <span className="tabular text-xs font-black sm:text-sm">{streak}</span>
+              </div>
+
+              {dailyStars > 0 ? (
+                <div
+                  aria-label={`Daily Mission Complete ${dailyStars} Stars`}
+                  className="flex items-center gap-1 rounded-xl border border-emerald-400/70 bg-emerald-500/20 px-2 py-1 text-emerald-300"
+                >
+                  <span className="anim-reward-hop inline-flex">
+                    <Check className="h-3.5 w-3.5 stroke-[3] text-emerald-300 sm:h-4 sm:w-4" />
+                  </span>
+                  <div className="flex gap-0.5">
                     {[1, 2, 3].map((s) => (
                       <Star
                         key={s}
-                        className={`h-3 w-3 ${
+                        className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${
                           s <= dailyStars ? 'fill-amber-300 text-amber-300' : 'text-slate-600'
                         }`}
                       />
                     ))}
                   </div>
-                ) : (
-                  <span
-                    aria-label="Daily Reward 50 Bolts"
-                    className="inline-flex items-center gap-0.5 text-[11px] font-black text-amber-300 tabular"
-                  >
-                    <Zap className="h-3 w-3 fill-amber-300 text-amber-300" />
-                    +50
+                </div>
+              ) : (
+                <div
+                  aria-label="Daily Reward 50 Bolts"
+                  className="flex items-center gap-1 rounded-xl border border-sky-400/60 bg-sky-500/15 px-2 py-1 text-sky-200"
+                >
+                  <span className="anim-reward-hop inline-flex">
+                    <Zap className="h-3.5 w-3.5 fill-amber-300 text-amber-300 sm:h-4 sm:w-4" />
                   </span>
-                )}
-              </div>
+                  <span className="tabular text-xs font-black text-amber-200 sm:text-sm">+50</span>
+                </div>
+              )}
+            </div>
+          </div>
 
-              {/* Compact 7-Day Reward Trail */}
-              <div className="flex items-center justify-between gap-1" aria-label="Daily Return Reward Ladder">
-                {[1, 2, 3, 4, 5, 6, 7].map((day) => {
-                  const completed =
-                    day < clampedStreak || (day === clampedStreak && dailyStars > 0);
-                  const isBeacon = day === beaconDay && !completed;
-                  const isGiftMilestone = day === 3;
-                  const isCrownMilestone = day === 7;
-
-                  return (
-                    <div
-                      key={day}
-                      aria-label={`Day ${day}${isGiftMilestone ? ' Gift Reward' : isCrownMilestone ? ' Crown Reward' : ''}`}
-                      className={`relative flex h-5 w-5 items-center justify-center rounded-full border text-[9px] font-black tabular sm:h-5.5 sm:w-5.5 sm:text-[10px] ${
-                        completed
-                          ? 'border-emerald-300 bg-emerald-500/30 text-emerald-200'
-                          : isBeacon
-                            ? 'border-amber-300 bg-amber-400/25 text-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.4)]'
-                            : isCrownMilestone
-                              ? 'border-amber-400/60 bg-amber-500/10 text-amber-300'
-                              : isGiftMilestone
-                                ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300'
-                                : 'border-slate-700 bg-slate-800/80 text-slate-400'
-                      }`}
-                    >
-                      <span
-                        className={`inline-flex items-center justify-center ${
-                          isBeacon
-                            ? 'anim-dot-pulse'
-                            : (isGiftMilestone || isCrownMilestone) && (completed || isBeacon)
-                              ? 'anim-reward-hop'
-                              : ''
-                        }`}
-                      >
-                        {completed ? (
-                          <Check className="h-2.5 w-2.5 stroke-[3]" />
-                        ) : isCrownMilestone ? (
-                          <Crown className="h-3 w-3 text-amber-300" />
-                        ) : isGiftMilestone ? (
-                          <Gift className="h-3 w-3 text-emerald-300" />
-                        ) : (
-                          <span>{day}</span>
-                        )}
-                      </span>
-                    </div>
-                  );
-                })}
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-700/90 bg-slate-950/75 px-2 py-1.5 sm:px-3 sm:py-2">
+            <div className="flex items-center gap-1.5 sm:gap-2" aria-label="Today Track Preview">
+              {dailyHazards.map((cond) => (
+                <div
+                  key={cond}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/90 sm:h-8 sm:w-8"
+                >
+                  <HazardIcon cond={cond} className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+                </div>
+              ))}
+              <div className="flex h-7 items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-1.5 text-cyan-200 sm:h-8 sm:px-2">
+                <Gem className="h-3.5 w-3.5 fill-cyan-300 text-cyan-200 sm:h-4 sm:w-4" />
+                <span className="tabular text-xs font-black sm:text-sm">{dailyCrystals}</span>
               </div>
             </div>
-          )}
 
-          {/* Junior guided entry: reuses the existing Level 1 tutorial without resetting saves. */}
-          {onStartJunior && !isDailyMode && nextLevelId===1 && (
             <button
-              id="juniorGuidedStartBtn"
+              id="dailyMissionPlayBtn"
               type="button"
-              onClick={onStartJunior}
-              aria-label="Learn to Play: guided first mission"
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-cyan-300/70 bg-cyan-950/80 px-3 py-2 text-sm font-extrabold text-cyan-100 transition-colors hover:bg-cyan-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200"
+              onClick={onStartDaily}
+              aria-label="Play Daily Mission"
+              className="flex h-10 min-w-[46px] items-center justify-center rounded-xl border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-orange-500 px-3 text-slate-950 shadow-[0_4px_0_#b45309] transition-transform active:translate-y-0.5 active:shadow-[0_2px_0_#b45309] hover:brightness-105 sm:h-11 sm:min-w-[54px] sm:px-3.5"
             >
-              <Wand2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>Learn to Play</span>
-              
-            </button>
-          )}
-
-          {!isDailyMode && storyLearningGoal && (
-            <p data-testid="mission-learning-goal" className="px-1 text-xs font-semibold leading-tight text-sky-200">{storyLearningGoal.goal}</p>
-          )}
-
-          {/* Primary Action Row: Chunky 3D Play CTA + Distinct Mini-Games Button */}
-          <div className="flex items-center gap-2">
-            <button
-              id={isDailyMode ? 'dailyMissionPlayBtn' : 'storyMissionPlayBtn'}
-              type="button"
-              data-start="true"
-              onClick={handlePrimaryPlay}
-              aria-label={isDailyMode ? 'Play Daily Mission' : `Play Mission ${nextLevelId}`}
-              className={`flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border-2 px-2 text-sm font-black text-slate-950 transition-all active:translate-y-0.5 sm:text-lg ${
-                isDailyMode
-                  ? 'border-amber-200 bg-gradient-to-b from-amber-300 to-orange-500 shadow-[0_5px_0_#b45309,0_10px_22px_rgba(245,158,11,0.32)] active:shadow-[0_1px_0_#b45309]'
-                  : 'border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 shadow-[0_5px_0_#047857,0_10px_22px_rgba(16,185,129,0.36)] active:shadow-[0_1px_0_#047857]'
-              }`}
-            >
-              <Play className="h-6 w-6 fill-slate-950 text-slate-950" />
-              <span className="tabular">
-                {isDailyMode ? (dailyStars > 0 ? 'DAILY' : 'PLAY') : (nextLevelId===1?'Start Adventure':'Continue Adventure')}
+              <span className="anim-stage-nudge inline-flex items-center justify-center">
+                <Play className="h-5 w-5 fill-slate-950 text-slate-950 sm:h-5.5 sm:w-5.5" />
               </span>
             </button>
+          </div>
 
-            <button type="button" id="titleAdventureMapBtn" onClick={onOpenLevelMap} aria-label="Adventure Journey"
-              className="flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl border border-sky-400 bg-slate-900 px-3 text-sm font-bold text-sky-100">
-              <Map className="h-5 w-5" aria-hidden="true"/> Journey
-            </button>
+          <div className="flex items-center justify-between gap-1" aria-label="Daily Return Reward Ladder">
+            {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+              const completed =
+                day < clampedStreak || (day === clampedStreak && dailyStars > 0);
+              const isBeacon = day === beaconDay && !completed;
+              const isGiftMilestone = day === 3;
+              const isCrownMilestone = day === 7;
+
+              return (
+                <div
+                  key={day}
+                  aria-label={`Day ${day}${isGiftMilestone ? ' Gift Reward' : isCrownMilestone ? ' Crown Reward' : ''}`}
+                  className={`relative flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-black tabular sm:h-8 sm:w-8 sm:text-xs ${
+                    completed
+                      ? 'border-emerald-300 bg-emerald-500/30 text-emerald-200'
+                      : isBeacon
+                        ? 'border-amber-300 bg-amber-400/25 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.45)]'
+                        : isCrownMilestone
+                          ? 'border-amber-400/60 bg-amber-500/10 text-amber-300'
+                          : isGiftMilestone
+                            ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300'
+                            : 'border-slate-700 bg-slate-800/80 text-slate-400'
+                  }`}
+                >
+                  <span
+                    className={`inline-flex items-center justify-center ${
+                      isBeacon
+                        ? 'anim-dot-pulse'
+                        : (isGiftMilestone || isCrownMilestone) && (completed || isBeacon)
+                          ? 'anim-reward-hop'
+                          : ''
+                    }`}
+                  >
+                    {completed ? (
+                      <Check className="h-3 w-3 stroke-[3] sm:h-3.5 sm:w-3.5" />
+                    ) : isCrownMilestone ? (
+                      <Crown className="h-3.5 w-3.5 text-amber-300 sm:h-4 sm:w-4" />
+                    ) : isGiftMilestone ? (
+                      <Gift className="h-3.5 w-3.5 text-emerald-300 sm:h-4 sm:w-4" />
+                    ) : (
+                      <span>{day}</span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </section>
       </div>

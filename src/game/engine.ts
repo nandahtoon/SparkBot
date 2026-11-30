@@ -1,31 +1,11 @@
-import {
-  computeFlightWingTrailConfig,
-  getBotThemeTrailPalette,
-  type FlightWingTrailConfig
-} from './actionTrail';
 import { DEFAULT_AUDIO_SETTINGS, normalizeAudioSettings, type AudioSettings } from './audioConfig';
 import {
-  BIOME_AMBIENCE_META,
-  DEFAULT_BIOME_AMBIENCE,
-  normalizeBiomeAmbience,
-  type BiomeAmbienceMap
-} from './soundscape';
-import {
   BOT_CHARACTER_ORDER,
-  BOT_CHARACTER_PROFILES,
   BOT_CHARACTERS,
-  BOT_EVOLUTION_TIERS,
-  BOT_TRANSFORM_MODES,
-  computeBotEvolutionInfo,
   createDefaultPaintConfig,
   DECAL_LABELS,
   DECAL_ORDER,
   deleteSavedPaintTheme,
-  detectEvolutionTierUpgrade,
-  ENERGY_WING_BRIGHTNESS_PROFILES,
-  getBotCharacterProfile,
-  getEnergyWingParticleProfile,
-  isSparkEditionCharacter,
   MAX_SAVED_PAINT_THEMES,
   normalizeBotCharacter,
   normalizeDecalId,
@@ -35,23 +15,11 @@ import {
   PAINT_COLOR_SWATCHES,
   PAINT_PART_LABELS,
   PAINT_PART_ORDER,
-  pickHigherPriorityRigSyncKind,
-  resolveBotTransformMode,
   setPartPaint,
-  shouldTriggerPortraitSyncGlow,
   upsertSavedPaintTheme,
   type BotCharacterDef,
   type BotCharacterId,
-  type BotCharacterVisualProfile,
-  type BotEvolutionInfo,
-  type BotEvolutionTier,
-  type BotSignaturePoseStyle,
-  type BotTransformMode,
-  type BotTransformModeDef,
-  type CharacterRigSyncEvent,
-  type CharacterRigSyncKind,
   type DecalId,
-  type EnergyWingParticleProfile,
   type PaintBoothConfig,
   type PaintPartKey,
   type PartPaintSpec,
@@ -98,7 +66,6 @@ import {
   PARTS,
   SAVE_KEY,
   type BlockType,
-  type BossMeta,
   type BotThemeDef,
   type BotThemeId,
   type ChassisGrid,
@@ -110,14 +77,10 @@ import {
   type CircuitTraceResult,
   type CodeBlock,
   type DailyState,
-  type DynamicHazardDef,
-  type HazardTickSnapshot,
-  type LaserBarrierHazard,
   type LevelDef,
   type PartDef,
   type PartId,
   type PartTooltipInfo,
-  type PatrolDroneHazard,
   type SandboxMissionDraft,
   type SaveProfile,
   type SensorCondition,
@@ -127,40 +90,17 @@ import {
   type TileType,
   type TrackTile
 } from './types';
-import {
-  detectHazardAheadForNextTick,
-  evaluateAllHazardsAtTick,
-  evaluateHazardAtTick,
-  getBlockingHazardAtTile,
-  levelHasDynamicHazards
-} from './hazards';
 
 export {
-  computeFlightWingTrailConfig,
-  getBotThemeTrailPalette,
-  type FlightWingTrailConfig,
   DEFAULT_AUDIO_SETTINGS,
   normalizeAudioSettings,
   type AudioSettings,
-  BIOME_AMBIENCE_META,
-  DEFAULT_BIOME_AMBIENCE,
-  normalizeBiomeAmbience,
-  type BiomeAmbienceMap,
   BOT_CHARACTER_ORDER,
-  BOT_CHARACTER_PROFILES,
   BOT_CHARACTERS,
-  BOT_EVOLUTION_TIERS,
-  BOT_TRANSFORM_MODES,
-  computeBotEvolutionInfo,
   createDefaultPaintConfig,
   DECAL_LABELS,
   DECAL_ORDER,
   deleteSavedPaintTheme,
-  detectEvolutionTierUpgrade,
-  ENERGY_WING_BRIGHTNESS_PROFILES,
-  getBotCharacterProfile,
-  getEnergyWingParticleProfile,
-  isSparkEditionCharacter,
   MAX_SAVED_PAINT_THEMES,
   normalizeBotCharacter,
   normalizeDecalId,
@@ -170,23 +110,11 @@ export {
   PAINT_COLOR_SWATCHES,
   PAINT_PART_LABELS,
   PAINT_PART_ORDER,
-  pickHigherPriorityRigSyncKind,
-  resolveBotTransformMode,
   setPartPaint,
-  shouldTriggerPortraitSyncGlow,
   upsertSavedPaintTheme,
   type BotCharacterDef,
   type BotCharacterId,
-  type BotCharacterVisualProfile,
-  type BotEvolutionInfo,
-  type BotEvolutionTier,
-  type BotSignaturePoseStyle,
-  type BotTransformMode,
-  type BotTransformModeDef,
-  type CharacterRigSyncEvent,
-  type CharacterRigSyncKind,
   type DecalId,
-  type EnergyWingParticleProfile,
   type PaintBoothConfig,
   type PaintPartKey,
   type PartPaintSpec,
@@ -222,11 +150,6 @@ export {
   type GhostPreviewPlan,
   type SimStepInspection,
   type TutorialStep,
-  detectHazardAheadForNextTick,
-  evaluateAllHazardsAtTick,
-  evaluateHazardAtTick,
-  getBlockingHazardAtTile,
-  levelHasDynamicHazards,
   SAVE_KEY,
   MAGBOT_PASSES_KEY,
   MAGBOT_BOLTS_KEY,
@@ -240,7 +163,6 @@ export {
   normalizeBotTheme,
   parseNonNegInt,
   type BlockType,
-  type BossMeta,
   type BotThemeDef,
   type BotThemeId,
   type ChassisGrid,
@@ -252,14 +174,10 @@ export {
   type CircuitTraceResult,
   type CodeBlock,
   type DailyState,
-  type DynamicHazardDef,
-  type HazardTickSnapshot,
-  type LaserBarrierHazard,
   type LevelDef,
   type PartDef,
   type PartId,
   type PartTooltipInfo,
-  type PatrolDroneHazard,
   type SandboxMissionDraft,
   type SaveProfile,
   type SensorCondition,
@@ -921,7 +839,6 @@ function hasBlockTypeInProgram(blocks: CodeBlock[], target: BlockType): boolean 
   for (const b of blocks || []) {
     if (b.type === target) return true;
     if (b.children && hasBlockTypeInProgram(b.children, target)) return true;
-    if (b.elseChildren && hasBlockTypeInProgram(b.elseChildren, target)) return true;
   }
   return false;
 }
@@ -931,18 +848,11 @@ export function recordSkillMastery(
   level: LevelDef,
   chassis: ChassisGrid,
   program: CodeBlock[],
-  sim: SimResult,
-  functionBody: CodeBlock[] = []
+  sim: SimResult
 ): { next: SkillStats; upgradedPillars: StemPillarId[] } {
   const cur: SkillStats = { ...defaultSkillStats(), ...(prevStats || {}) };
   const info = computeChassisInfo(chassis);
-  const blkCount = countBlocks(program, functionBody);
-  const usedIf =
-    hasBlockTypeInProgram(program, 'IF') || hasBlockTypeInProgram(functionBody, 'IF');
-  const usedLoop =
-    hasBlockTypeInProgram(program, 'LOOP') || hasBlockTypeInProgram(functionBody, 'LOOP');
-  const usedFunc = Boolean(sim.usedFunctionCall && functionBody.length > 0);
-  const usedElse = Boolean(sim.usedElseBranch);
+  const blkCount = countBlocks(program);
 
   const next: SkillStats = {
     chassisBuilds: cur.chassisBuilds + (info.cost <= level.budget && info.hasDrive ? 1 : 0),
@@ -958,33 +868,20 @@ export function recordSkillMastery(
       cur.mudCleared +
       (sim.status === 'win' && level.track.some((t) => t.type === 'mud') && info.hasTreads ? 1 : 0),
     loopsCompressed:
-      cur.loopsCompressed + (sim.status === 'win' && usedLoop && blkCount <= level.parBlocks ? 1 : 0),
+      cur.loopsCompressed +
+      (sim.status === 'win' && hasBlockTypeInProgram(program, 'LOOP') && blkCount <= level.parBlocks
+        ? 1
+        : 0),
     sensorsUsed:
       cur.sensorsUsed +
       (sim.status === 'win' &&
-      usedIf &&
+      hasBlockTypeInProgram(program, 'IF') &&
       sim.events.some((ev) => ev.action === 'SCAN' && ev.scanMatch)
         ? 1
         : 0),
-    circuitsSolved: cur.circuitsSolved + (level.objective && level.objective.kind !== 'power' ? 0 : 1),
+    circuitsSolved: cur.circuitsSolved + 1,
     ...(cur.bugsDebugged !== undefined ? { bugsDebugged: cur.bugsDebugged } : {}),
-    ...(cur.logicGatesSolved !== undefined ? { logicGatesSolved: cur.logicGatesSolved } : {}),
-    ...(cur.functionsUsed !== undefined || usedFunc
-      ? { functionsUsed: parseNonNegInt(cur.functionsUsed) + (sim.status === 'win' && usedFunc ? 1 : 0) }
-      : {}),
-    ...(cur.elseBranchesUsed !== undefined || usedElse
-      ? {
-          elseBranchesUsed:
-            parseNonNegInt(cur.elseBranchesUsed) + (sim.status === 'win' && usedElse ? 1 : 0)
-        }
-      : {}),
-    ...(cur.predictionsCorrect !== undefined ? { predictionsCorrect: cur.predictionsCorrect } : {}),
-    ...(cur.bossesDefeated !== undefined || level.isBoss
-      ? {
-          bossesDefeated:
-            parseNonNegInt(cur.bossesDefeated) + (sim.status === 'win' && level.isBoss ? 1 : 0)
-        }
-      : {})
+    ...(cur.logicGatesSolved !== undefined ? { logicGatesSolved: cur.logicGatesSolved } : {})
   };
 
   const beforeBadges = computeStemSkillBadges(cur);
@@ -1008,14 +905,10 @@ export function defaultSaveProfile(): SaveProfile {
     bonusStars: {},
     muted: false,
     audio: { ...DEFAULT_AUDIO_SETTINGS },
-    biomeAmbience: { ...DEFAULT_BIOME_AMBIENCE },
     gentleSpeed: true,
     lowGraphics: false,
-    graphicsQuality: 'auto',
     challengeTimerEnabled: false,
     readAloudEnabled: false,
-    idleChatterEnabled: true,
-    hapticsEnabled: true,
     bestTimes: {},
     tutorialDone: false,
     botTheme: 'amber',
@@ -1036,7 +929,6 @@ export function defaultSaveProfile(): SaveProfile {
     streakShields: 0,
     unlockedFactIds: [],
     adaptiveHintsEnabled: true,
-    predictQuizEnabled: false,
     sandbox: {
       name: 'My Custom Lab',
       budget: 120,

@@ -6,7 +6,6 @@ import {
   defaultSkillStats,
   getDailyDateKey,
   normalizeAudioSettings,
-  normalizeBiomeAmbience,
   normalizeBotCharacter,
   normalizeBotTheme,
   normalizePaintConfig,
@@ -18,15 +17,10 @@ import {
   type SaveProfile
 } from './engine';
 import { normalizeBestTimes } from './challengeTimer';
-import { normalizeGraphicsQualityMode } from './graphicsConfig';
 import {
   normalizeLearningTelemetry,
   normalizeStreakShields
 } from './educationStrategy';
-import {
-  normalizePlayerLoadout,
-  normalizeQuestCounters
-} from './shopAndQuests';
 
 export const DEFAULT_PROFILE_NAME = 'Cadet Engineer';
 export const MAX_PROFILE_NAME_LENGTH = 24;
@@ -92,24 +86,14 @@ export function normalizeSaveProfileData(parsed: Partial<SaveProfile> | null | u
   if (!parsed || typeof parsed !== 'object') return base;
   const botTheme = normalizeBotTheme(parsed.botTheme);
   const botCharacter = normalizeBotCharacter(parsed.botCharacter);
-  const resolvedQuality =
-    parsed.lowGraphics === true &&
-    (parsed.graphicsQuality === undefined || parsed.graphicsQuality === 'auto')
-      ? 'eco'
-      : normalizeGraphicsQualityMode(parsed.graphicsQuality, Boolean(parsed.lowGraphics));
   return {
     ...base,
     ...parsed,
     profileName: normalizeProfileName(parsed.profileName),
     audio: normalizeAudioSettings(parsed.audio),
-    biomeAmbience: normalizeBiomeAmbience(parsed.biomeAmbience),
-    lowGraphics: resolvedQuality === 'eco',
-    graphicsQuality: resolvedQuality,
+    lowGraphics: Boolean(parsed.lowGraphics),
     challengeTimerEnabled: Boolean(parsed.challengeTimerEnabled),
     readAloudEnabled: Boolean(parsed.readAloudEnabled),
-    idleChatterEnabled:
-      parsed.idleChatterEnabled === undefined ? true : Boolean(parsed.idleChatterEnabled),
-    hapticsEnabled: parsed.hapticsEnabled === undefined ? true : Boolean(parsed.hapticsEnabled),
     bestTimes: normalizeBestTimes(parsed.bestTimes),
     botTheme,
     botCharacter,
@@ -127,20 +111,7 @@ export function normalizeSaveProfileData(parsed: Partial<SaveProfile> | null | u
       : [],
     adaptiveHintsEnabled:
       parsed.adaptiveHintsEnabled === undefined ? true : Boolean(parsed.adaptiveHintsEnabled),
-    predictQuizEnabled: parsed.predictQuizUserSet ? Boolean(parsed.predictQuizEnabled) : false,
-    predictQuizUserSet: Boolean(parsed.predictQuizUserSet),
     learningTelemetry: normalizeLearningTelemetry(parsed.learningTelemetry),
-    loadout: normalizePlayerLoadout(parsed.loadout),
-    debugCompleted:
-      parsed.debugCompleted && typeof parsed.debugCompleted === 'object'
-        ? Object.fromEntries(
-            Object.entries(parsed.debugCompleted).filter(([, v]) => Boolean(v))
-          )
-        : {},
-    questCounters: normalizeQuestCounters(parsed.questCounters),
-    claimedQuestIds: Array.isArray(parsed.claimedQuestIds)
-      ? Array.from(new Set(parsed.claimedQuestIds.filter((x): x is string => typeof x === 'string')))
-      : [],
     sandbox: parsed.sandbox ? { ...base.sandbox, ...parsed.sandbox } : base.sandbox
   };
 }

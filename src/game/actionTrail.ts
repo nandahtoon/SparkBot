@@ -1,6 +1,4 @@
-import { getEnergyWingParticleProfile } from './customization';
 import { getGraphicsQualityBudget, scaleParticleCount } from './graphicsConfig';
-import { BOT_THEMES, normalizeBotTheme, type BotThemeId } from './types';
 
 export type ActionSurface = 'floor' | 'leftWall' | 'rightWall';
 
@@ -241,71 +239,4 @@ export function computeRibbonSegmentSample(
     b
   };
 }
-
-export interface FlightWingTrailConfig {
-  palette: readonly number[];
-  spawnRatePerSec: number;
-  brightness: number;
-  baseWidth: number;
-  streakLength: number;
-  particleLife: number;
-}
-
-const THEME_TRAIL_PALETTES: Record<BotThemeId, readonly number[]> = {
-  amber: [BOT_THEMES.amber.bodyHex, 0xfef08a, 0xf59e0b, 0xffffff],
-  cobalt: [BOT_THEMES.cobalt.bodyHex, 0xbae6fd, 0x22d3ee, 0xe0f2fe],
-  emerald: [BOT_THEMES.emerald.bodyHex, 0xa7f3d0, 0x10b981, 0xecfdf5]
-};
-
-/**
- * Returns the cycling particle color palette for the bot's active theme,
- * optionally blending in a custom accent color from Paint Booth customization.
- */
-export function getBotThemeTrailPalette(
-  themeId?: BotThemeId | null,
-  customAccentHex?: number | null
-): readonly number[] {
-  const norm = normalizeBotTheme(themeId);
-  const base = THEME_TRAIL_PALETTES[norm];
-  if (
-    typeof customAccentHex === 'number' &&
-    Number.isFinite(customAccentHex) &&
-    customAccentHex > 0 &&
-    !base.includes(customAccentHex)
-  ) {
-    return [base[0], customAccentHex, base[1], base[3]];
-  }
-  return base;
-}
-
-/**
- * Computes Flight-mode energy-wing trailing particle density, brightness, and streak shape
- * scaled by evolution tier and graphics quality budget.
- */
-export function computeFlightWingTrailConfig(params: {
-  tier?: number | null;
-  themeId?: BotThemeId | null;
-  customAccentHex?: number | null;
-  speed?: number;
-  lowGraphics?: boolean;
-}): FlightWingTrailConfig {
-  const wingProfile = getEnergyWingParticleProfile(params.tier);
-  const budget = getGraphicsQualityBudget(Boolean(params.lowGraphics));
-  const palette = getBotThemeTrailPalette(params.themeId, params.customAccentHex);
-  const speed = Math.max(0, Math.min(36, params.speed ?? 0));
-  const speedNorm = Math.min(1.4, speed / 18);
-
-  const rawRate = Math.round(14 + wingProfile.tier * 6 + speedNorm * 22);
-  const spawnRatePerSec = scaleParticleCount(rawRate, budget.trailRateScale, 6);
-
-  return {
-    palette,
-    spawnRatePerSec,
-    brightness: Number(Math.max(0.75, wingProfile.brightness * 0.95).toFixed(3)),
-    baseWidth: Number((0.68 + wingProfile.particleScale * 0.28).toFixed(3)),
-    streakLength: Number((0.46 + speedNorm * 0.42 + wingProfile.tier * 0.08).toFixed(3)),
-    particleLife: Number((0.3 + wingProfile.tier * 0.045).toFixed(3))
-  };
-}
-
 

@@ -1,8 +1,3 @@
-import type { CurrentState } from './spatialCurrent';
-import type { AquaState } from './spatialAqua';
-import type { TideSurveyState } from './spatialTideSurvey';
-import type {SupplyState,SupplyAction} from './spatialSupply';
-import type { RescuePhase } from './spatialRescue';
 import type { ChassisInfo, PartId } from './engine';
 
 export interface PlanetCapabilities {
@@ -292,34 +287,6 @@ export function getPlanetGroundY(x: number, z: number): number {
   return maxY;
 }
 
-export function getPlanetTerrainTilt(
-  x: number,
-  z: number,
-  yaw: number
-): { pitch: number; roll: number } {
-  const sample = 0.45;
-  const fx = -Math.sin(yaw);
-  const fz = -Math.cos(yaw);
-  const rx = Math.cos(yaw);
-  const rz = -Math.sin(yaw);
-
-  const hFront = getPlanetGroundY(x + fx * sample, z + fz * sample);
-  const hBack = getPlanetGroundY(x - fx * sample, z - fz * sample);
-  const hRight = getPlanetGroundY(x + rx * sample, z + rz * sample);
-  const hLeft = getPlanetGroundY(x - rx * sample, z - rz * sample);
-
-  // Ignore steep vertical cliff drops (> 0.65m over 0.9m) so chassis tilts smoothly on ramps only
-  const diffPitch = hFront - hBack;
-  const diffRoll = hRight - hLeft;
-  const rawPitch = Math.abs(diffPitch) < 0.65 ? Math.atan2(diffPitch, sample * 2) : 0;
-  const rawRoll = Math.abs(diffRoll) < 0.65 ? -Math.atan2(diffRoll, sample * 2) : 0;
-
-  return {
-    pitch: Math.max(-0.28, Math.min(0.28, rawPitch)),
-    roll: Math.max(-0.24, Math.min(0.24, rawRoll))
-  };
-}
-
 export function clampPlanetPosition(x: number, z: number): { x: number; z: number } {
   return {
     x: Math.max(PLANET_BOUNDS.minX, Math.min(PLANET_BOUNDS.maxX, x)),
@@ -436,22 +403,6 @@ export function computePlanetObjectiveGuide(
 }
 
 export interface PlanetAdventureMetrics {
-  current?: CurrentState;
-  currentOpen?: boolean;
-  currentSeconds?: number;
-  currentReady?: boolean;
-  aqua?: AquaState;
-  aquaReady?: boolean;
-  aquaAction?: string;
-  aquaHeight?: number;
-  aquaTargetHeight?: number;
-  tide?: TideSurveyState;
-  tideReady?: boolean;
-  tideAction?: string;
-  supply?: SupplyState;
-  supplyActions?: SupplyAction[];
-  rescuePhase?: RescuePhase;
-  rescueReady?: boolean;
   coresCollected: number;
   totalCores: number;
   boltsCollected: number;

@@ -8,189 +8,16 @@ import {
   type AudioSettings
 } from './audioConfig';
 import {
-  composeDronePhrase,
   composeWallEPhrase,
-  DRONE_VOCAL_PROFILE,
-  getCharacterVocalProfile,
   VOWEL_FORMANTS,
-  type CharacterVocalProfile,
   type RobotVoiceMood,
   type WallEPhraseId
 } from './robotVoice';
-import type { BotCharacterId, BotTransformMode } from './customization';
 import type { PartId } from './engine';
-import { getPartPlacementSoundProfile, getTransformTransitionSoundProfile } from './partAudio';
+import { getPartPlacementSoundProfile } from './partAudio';
 import { MILESTONE_SOUND_PROFILES, type MilestoneUnlockKind } from './milestoneParticles';
 
-import type { BiomeId } from './biomes';
-import {
-  BIOME_AMBIENCE_META,
-  DEFAULT_BIOME_AMBIENCE,
-  isSoundscapeAmbienceEnabled,
-  normalizeBiomeAmbience,
-  renderSoundscape,
-  type BiomeAmbienceMap,
-  type Soundscape,
-  type SoundscapeIntensity,
-  type SoundscapeLayer
-} from './soundscape';
-
 class SoundEngine {
-  private bedScene:Soundscape|null=null;
-  private bedIntensity:SoundscapeIntensity='calm';
-  private playingBed:Soundscape|null=null;
-  private bedNodes:{source:AudioBufferSourceNode;gain:GainNode;kind:SoundscapeLayer}[]=[];
-  private musicVolume=0.28;
-  private ambienceVolume=0.22;
-  private bedDucked=false;
-  private voiceDuckTimer:number|null=null;
-  private voiceDucked=false;
-  private activeCharacter:BotCharacterId='sparkbot';
-  private bedCache=new Map<string,AudioBuffer>();
-  private biomeAmbience: BiomeAmbienceMap = { ...DEFAULT_BIOME_AMBIENCE };
-  private previewSource: AudioBufferSourceNode | null = null;
-  private previewGain: GainNode | null = null;
-  private previewTimer: number | null = null;
-  private previewOnEnded: (() => void) | null = null;
-
-  public setActiveCharacter(charId:BotCharacterId){this.activeCharacter=charId;}
-  public setSoundscape(scene:Soundscape|null){this.bedScene=scene;this.syncSoundscape();}
-  public setBiomeAmbience(next?: Partial<BiomeAmbienceMap> | null) {
-    this.biomeAmbience = normalizeBiomeAmbience(next);
-    this.syncSoundscape();
-  }
-  public setSoundscapeIntensity(intensity:SoundscapeIntensity){
-    if(this.bedIntensity===intensity)return;
-    this.bedIntensity=intensity;
-    this.syncSoundscape();
-  }
-  public setNarrationActive(active:boolean){
-    if(active)this.cancelSpeech();
-    this.bedDucked=active;
-    this.syncSoundscape();
-  }
-  private clearVoiceDuck(){
-    if(this.voiceDuckTimer!==null&&typeof window!=='undefined'){
-      window.clearTimeout(this.voiceDuckTimer);
-      this.voiceDuckTimer=null;
-    }
-    this.voiceDucked=false;
-  }
-  private pulseVoiceDuck(durationSec:number){
-    if(typeof window==='undefined')return;
-    this.clearVoiceDuck();
-    this.voiceDucked=true;
-    this.syncSoundscape();
-    const holdMs=Math.max(240,Math.min(1800,Math.round((durationSec+0.14)*1000)));
-    this.voiceDuckTimer=window.setTimeout(()=>{
-      this.voiceDuckTimer=null;
-      this.voiceDucked=false;
-      this.syncSoundscape();
-    },holdMs);
-  }
-  private stopBed(){
-    for(const {source,gain} of this.bedNodes){try{source.stop();}catch{}source.disconnect();gain.disconnect();}
-    this.bedNodes=[];this.playingBed=null;
-  }
-  private syncSoundscape(){
-    const ctx=this.ctx,scene=this.bedScene;
-    if(!scene||!ctx||!this.unlocked||ctx.state!=='running'||this.muted||(this.musicVolume<=0&&this.ambienceVolume<=0)){this.stopBed();return;}
-    if(this.playingBed!==scene){
-      this.stopBed();
-      try{
-        for(const kind of ['music','active','ambience'] as const){
-          const key=scene+':'+kind;let buffer=this.bedCache.get(key);
-          if(!buffer){const samples=renderSoundscape(scene,kind);buffer=ctx.createBuffer(1,samples.length,22050);buffer.getChannelData(0).set(samples);this.bedCache.set(key,buffer);if(this.bedCache.size>12)this.bedCache.delete(this.bedCache.keys().next().value!);}
-          const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;source.loop=true;gain.gain.value=0;
-          source.connect(gain);gain.connect(ctx.destination);source.start();this.bedNodes.push({source,gain,kind});
-        }
-        this.playingBed=scene;
-      }catch{this.stopBed();return;}
-    }
-    const activeMix=this.bedIntensity==='celebrate'?0.92:this.bedIntensity==='active'?0.72:0;
-    const ambienceAllowed = isSoundscapeAmbienceEnabled(scene, this.biomeAmbience);
-    for(const {gain,kind} of this.bedNodes){
-      const base =
-        kind === 'music'
-          ? this.musicVolume * 0.19
-          : kind === 'active'
-            ? this.musicVolume * 0.15 * activeMix
-            : ambienceAllowed
-              ? this.ambienceVolume * 0.32
-              : 0;
-      const duckMult=this.bedDucked?(kind==='ambience'?.25:.14):this.voiceDucked?(kind==='ambience'?.56:.44):1;
-      gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.setTargetAtTime(base*duckMult,ctx.currentTime,.12);
-    }
-  }
-  public stopAmbiencePreview() {
-    if (this.previewTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.previewTimer);
-      this.previewTimer = null;
-    }
-    if (this.previewSource) {
-      try {
-        this.previewSource.stop();
-      } catch {}
-      this.previewSource.disconnect();
-      this.previewSource = null;
-    }
-    if (this.previewGain) {
-      this.previewGain.disconnect();
-      this.previewGain = null;
-    }
-    const cb = this.previewOnEnded;
-    this.previewOnEnded = null;
-    cb?.();
-  }
-  public previewBiomeAmbience(biomeId: BiomeId, onEnded?: () => void): boolean {
-    this.stopAmbiencePreview();
-    if (this.muted) {
-      onEnded?.();
-      return false;
-    }
-    this.unlock();
-    const ctx = this.ctx;
-    const meta = BIOME_AMBIENCE_META.find((b) => b.biomeId === biomeId);
-    if (!ctx || !meta) {
-      onEnded?.();
-      return false;
-    }
-    try {
-      const key = `${meta.scene}:ambience`;
-      let buffer = this.bedCache.get(key);
-      if (!buffer) {
-        const samples = renderSoundscape(meta.scene, 'ambience');
-        buffer = ctx.createBuffer(1, samples.length, 22050);
-        buffer.getChannelData(0).set(samples);
-        this.bedCache.set(key, buffer);
-        if (this.bedCache.size > 12) {
-          this.bedCache.delete(this.bedCache.keys().next().value!);
-        }
-      }
-      const source = ctx.createBufferSource();
-      const gain = ctx.createGain();
-      source.buffer = buffer;
-      source.loop = true;
-      const previewGain = Math.max(0.24, this.ambienceVolume * 1.45);
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(previewGain, ctx.currentTime + 0.14);
-      source.connect(gain);
-      gain.connect(ctx.destination);
-      source.start();
-      this.previewSource = source;
-      this.previewGain = gain;
-      this.previewOnEnded = onEnded ?? null;
-      if (typeof window !== 'undefined') {
-        this.previewTimer = window.setTimeout(() => {
-          this.stopAmbiencePreview();
-        }, 4500);
-      }
-      return true;
-    } catch {
-      this.stopAmbiencePreview();
-      return false;
-    }
-  }
   private ctx: AudioContext | null = null;
   private masterBus: GainNode | null = null;
   private masterComp: DynamicsCompressorNode | null = null;
@@ -198,73 +25,10 @@ class SoundEngine {
   private glideNode: AudioBufferSourceNode | null = null;
   private glideGain: GainNode | null = null;
   private activeVoiceNodes: AudioNode[] = [];
-  private unlocked = false;
   public muted = false;
   public sfxVolume = DEFAULT_AUDIO_SETTINGS.sfxVolume;
   public uiVolume = DEFAULT_AUDIO_SETTINGS.uiVolume;
   public voiceVolume = DEFAULT_AUDIO_SETTINGS.voiceVolume;
-
-  constructor() {
-    this.installGestureUnlocker();
-  }
-
-  private installGestureUnlocker() {
-    if (typeof window === 'undefined') return;
-    const handleUnlock = () => {
-      this.unlock();
-      if (this.unlocked) {
-        window.removeEventListener('pointerdown', handleUnlock, true);
-        window.removeEventListener('touchstart', handleUnlock, true);
-        window.removeEventListener('click', handleUnlock, true);
-        window.removeEventListener('keydown', handleUnlock, true);
-      }
-    };
-    window.addEventListener('pointerdown', handleUnlock, { capture: true, passive: true });
-    window.addEventListener('touchstart', handleUnlock, { capture: true, passive: true });
-    window.addEventListener('click', handleUnlock, { capture: true, passive: true });
-    window.addEventListener('keydown', handleUnlock, { capture: true, passive: true });
-  }
-
-  /**
-   * Unlocks & primes Web Audio on the first user gesture (required by mobile/Android/Chrome autoplay policies).
-   */
-  public unlock() {
-    if (typeof window === 'undefined') return;
-    if (!this.ctx) {
-      const AC =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return;
-      try {
-        this.ctx = new AC();
-      } catch {
-        return;
-      }
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx
-        .resume()
-        .then(() => {
-          this.unlocked = this.ctx?.state === 'running';
-          this.syncSoundscape();
-        })
-        .catch(() => {});
-    }
-    try {
-      // 1-sample silent buffer pulse unlocks iOS / Android WebView audio immediately
-      const silent = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
-      const src = this.ctx.createBufferSource();
-      src.buffer = silent;
-      src.connect(this.ctx.destination);
-      src.start(0);
-      if (this.ctx.state === 'running') {
-        this.unlocked = true;
-        this.syncSoundscape();
-      }
-    } catch {
-      // Ignore if context cannot accept buffer yet
-    }
-  }
 
   public applySettings(muted: boolean, audio?: Partial<AudioSettings> | null) {
     this.muted = Boolean(muted);
@@ -272,13 +36,7 @@ class SoundEngine {
     this.sfxVolume = norm.sfxVolume;
     this.uiVolume = norm.uiVolume;
     this.voiceVolume = norm.voiceVolume;
-    this.musicVolume = norm.musicVolume ?? 0.28;
-    this.ambienceVolume = norm.ambienceVolume ?? 0.22;
-    this.syncSoundscape();
 
-    if (this.muted) {
-      this.stopAmbiencePreview();
-    }
     if (this.muted || this.sfxVolume <= 0) {
       if (this.glideGain && this.ctx) {
         this.glideGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
@@ -355,35 +113,6 @@ class SoundEngine {
     return { ctx: this.ctx, out: this.masterBus ?? this.ctx.destination, gainScale };
   }
 
-  /**
-   * Executes audio synthesis synchronously when AudioContext is running,
-   * or right after `ctx.resume()` resolves if it was suspended so sounds are never dropped.
-   */
-  private withReadyAudio(
-    channel: AudioChannel,
-    fn: (env: { ctx: AudioContext; out: AudioNode; gainScale: number }) => void
-  ) {
-    const env = this.ensure(channel);
-    if (!env) return;
-    if (env.ctx.state === 'running') {
-      fn(env);
-      return;
-    }
-    env.ctx
-      .resume()
-      .then(() => {
-        if (!this.ctx || this.ctx.state !== 'running') return;
-        const freshGain = this.getChannelOutputGain(channel);
-        if (freshGain <= 0.001) return;
-        fn({
-          ctx: this.ctx,
-          out: this.masterBus ?? this.ctx.destination,
-          gainScale: freshGain
-        });
-      })
-      .catch(() => {});
-  }
-
   private noiseBurst(
     channel: AudioChannel,
     dur: number,
@@ -392,26 +121,26 @@ class SoundEngine {
     vol: number,
     delay = 0
   ) {
-    this.withReadyAudio(channel, ({ ctx, out, gainScale }) => {
-      if (!this.noiseBuf) return;
-      const t = ctx.currentTime + delay;
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuf;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(filterFreq, t);
-      filter.Q.setValueAtTime(q, t);
-      const gain = ctx.createGain();
-      const scaledVol = Math.max(0.0002, vol * gainScale);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(scaledVol, t + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(out);
-      src.start(t);
-      src.stop(t + dur + 0.02);
-    });
+    const env = this.ensure(channel);
+    if (!env || !this.noiseBuf) return;
+    const { ctx, out, gainScale } = env;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(filterFreq, t);
+    filter.Q.setValueAtTime(q, t);
+    const gain = ctx.createGain();
+    const scaledVol = Math.max(0.0002, vol * gainScale);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(scaledVol, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    src.start(t);
+    src.stop(t + dur + 0.02);
   }
 
   private filteredTone(
@@ -424,34 +153,35 @@ class SoundEngine {
     cutoffHz: number,
     delay = 0
   ) {
-    this.withReadyAudio(channel, ({ ctx, out, gainScale }) => {
-      const scaledVol = Math.max(0.0002, vol * gainScale);
-      const t = ctx.currentTime + delay;
-      const osc = ctx.createOscillator();
-      const lp = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
+    const env = this.ensure(channel);
+    if (!env) return;
+    const { ctx, out, gainScale } = env;
+    const scaledVol = Math.max(0.0002, vol * gainScale);
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
 
-      osc.type = type;
-      osc.frequency.setValueAtTime(Math.max(20, freq), t);
-      if (endFreq !== freq) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
-      }
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, freq), t);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+    }
 
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(cutoffHz, t);
-      lp.Q.setValueAtTime(0.8, t);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(cutoffHz, t);
+    lp.Q.setValueAtTime(0.8, t);
 
-      const attack = Math.min(0.016, dur * 0.25);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(scaledVol, t + attack);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const attack = Math.min(0.016, dur * 0.25);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(scaledVol, t + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-      osc.connect(lp);
-      lp.connect(gain);
-      gain.connect(out);
-      osc.start(t);
-      osc.stop(t + dur + 0.03);
-    });
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(out);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
   }
 
   // ---------- UI CHANNEL SOUNDS ----------
@@ -460,53 +190,8 @@ class SoundEngine {
     this.filteredTone('ui', 820, 1020, 0.038, 'triangle', 0.032, 2400, 0.01);
   }
 
-  // Soft original quiz motifs, separate from speech and governed by UI volume.
-  public predictionCue(kind:'invite'|'correct'|'try') {
-    const notes=kind==='correct'?[523.25,659.25,783.99]:kind==='try'?[392,440]:[440,587.33];
-    notes.forEach((note,i)=>this.filteredTone('ui',note,note*1.035,0.105,'sine',0.045,1800,i*0.09));
-  }
-
   public uiTick() {
     this.filteredTone('ui', 650, 840, 0.04, 'sine', 0.058, 2100);
-  }
-
-  public travelChime() {
-    this.noiseBurst('ui', 0.08, 1900, 1.3, 0.025, 0.01);
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((f, idx) => {
-      this.filteredTone('ui', f, f * 1.04, 0.11, 'sine', 0.048, 2400, idx * 0.065);
-    });
-  }
-
-  public blockPlace(kind: 'move' | 'dynamic' | 'control' | 'wait' = 'move', stackSize = 1) {
-    const scale = [392, 440, 493.88, 523.25, 587.33, 659.25, 783.99];
-    const base = scale[Math.max(0, stackSize - 1) % scale.length];
-    const lift = kind === 'control' ? 1.25 : kind === 'dynamic' ? 1.12 : kind === 'wait' ? 0.94 : 1.0;
-    this.noiseBurst('ui', 0.018, 2400, 2.4, 0.022, 0);
-    this.filteredTone('ui', base * lift, base * lift * 1.18, 0.068, 'triangle', 0.072, 2300, 0);
-    this.filteredTone('ui', base * lift * 1.5, base * lift * 1.52, 0.055, 'sine', 0.042, 2600, 0.02);
-  }
-
-  public blockRemove() {
-    this.filteredTone('ui', 540, 310, 0.065, 'sine', 0.064, 1800, 0);
-    this.noiseBurst('ui', 0.02, 1600, 1.8, 0.018, 0);
-  }
-
-  public stepTick(stepIndex = 0) {
-    const notes = [440, 493.88, 523.25, 587.33, 659.25, 783.99];
-    const f = notes[Math.abs(stepIndex) % notes.length];
-    this.filteredTone('ui', f, f * 1.04, 0.048, 'sine', 0.05, 2200, 0);
-  }
-
-  public victoryStars(stars: number) {
-    const count = Math.max(1, Math.min(3, Math.round(stars)));
-    const notes = [659.25, 783.99, 1046.5];
-    for (let i = 0; i < count; i++) {
-      const f = notes[i];
-      const delay = 0.14 + i * 0.19;
-      this.filteredTone('sfx', f, f * 1.015, 0.22, 'sine', 0.095, 3200, delay);
-      this.filteredTone('sfx', f * 2, f * 2.02, 0.14, 'triangle', 0.04, 3800, delay + 0.01);
-    }
   }
 
   public orbitNudge() {
@@ -750,110 +435,8 @@ class SoundEngine {
     this.filteredTone('sfx', 360, 620, 0.12, 'sine', 0.082, 2200, 0.02);
   }
 
-  public modeTransform(toMode: BotTransformMode, fromMode?: BotTransformMode | null) {
-    const profile = getTransformTransitionSoundProfile(fromMode, toMode);
-    const s0 = profile.stageOffsetsMs[0] / 1000;
-    const s1 = profile.stageOffsetsMs[1] / 1000;
-    const s2 = profile.stageOffsetsMs[2] / 1000;
-
-    switch (profile.key) {
-      case 'drive_to_flight':
-        // Stage 1: hydraulic wheel-well tuck + latch snap
-        this.noiseBurst('sfx', 0.032, 2100, 3.2, 0.044, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 128, 0.11, 'triangle', 0.088, 1500, s0);
-        // Stage 2: wing mount unfold + turbine spool
-        this.noiseBurst('sfx', 0.14, 2450, 1.4, 0.048, s1);
-        this.filteredTone('sfx', 320, profile.midFreqHz, 0.19, 'triangle', 0.082, 2400, s1);
-        // Stage 3: energy-wing plasma ignition whoosh + bright harmonic lock
-        this.noiseBurst('sfx', 0.22, 3200, 0.95, 0.062, s2);
-        this.filteredTone('sfx', profile.midFreqHz, profile.accentFreqHz, 0.24, 'sine', 0.098, 3600, s2);
-        this.filteredTone('sfx', 880, profile.accentFreqHz * 1.25, 0.18, 'triangle', 0.048, 3800, s2 + 0.05);
-        break;
-
-      case 'flight_to_work':
-        // Stage 1: plasma thruster power-down + airbrake hiss
-        this.noiseBurst('sfx', 0.15, 2900, 1.15, 0.052, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 260, 0.16, 'sine', 0.088, 2600, s0);
-        // Stage 2: wing fold servo + heavy stabilizer touchdown
-        this.noiseBurst('sfx', 0.042, 1400, 2.8, 0.052, s1);
-        this.filteredTone('sfx', profile.midFreqHz, 138, 0.12, 'triangle', 0.105, 1350, s1);
-        // Stage 3: twin precision builder-clamp snaps + calibration chime
-        this.noiseBurst('sfx', 0.025, 2800, 3.0, 0.038, s2);
-        this.filteredTone('sfx', 659.25, 783.99, 0.085, 'triangle', 0.086, 2500, s2);
-        this.filteredTone('sfx', 783.99, profile.accentFreqHz, 0.16, 'sine', 0.09, 2900, s2 + 0.075);
-        break;
-
-      case 'work_to_drive':
-        // Stage 1: builder-arm clamp retract zip + tool-bay latch
-        this.noiseBurst('sfx', 0.028, 2550, 2.9, 0.038, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 275, 0.11, 'triangle', 0.082, 2200, s0);
-        // Stage 2: coil-over wheel axle drop thump + metallic ratchet
-        this.noiseBurst('sfx', 0.05, 1350, 3.2, 0.058, s1);
-        this.filteredTone('sfx', profile.midFreqHz, 78, 0.14, 'sine', 0.118, 780, s1);
-        this.filteredTone('sfx', 240, 390, 0.07, 'triangle', 0.068, 1750, s1 + 0.04);
-        // Stage 3: rover drivetrain rev-up + twin-tone ready cadence
-        this.filteredTone('sfx', 220, 440, 0.16, 'triangle', 0.088, 1850, s2);
-        this.filteredTone('sfx', 440, profile.accentFreqHz, 0.15, 'sine', 0.086, 2500, s2 + 0.065);
-        break;
-
-      case 'flight_to_drive':
-        this.noiseBurst('sfx', 0.13, 2500, 1.2, 0.046, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 290, 0.14, 'sine', 0.082, 2400, s0);
-        this.noiseBurst('sfx', 0.045, 1450, 2.6, 0.052, s1);
-        this.filteredTone('sfx', profile.midFreqHz, 92, 0.13, 'sine', 0.11, 900, s1);
-        this.filteredTone('sfx', 261.63, profile.accentFreqHz, 0.15, 'triangle', 0.086, 2200, s2);
-        break;
-
-      case 'drive_to_work':
-        this.noiseBurst('sfx', 0.035, 1750, 2.5, 0.042, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 170, 0.1, 'triangle', 0.088, 1550, s0);
-        this.filteredTone('sfx', profile.midFreqHz, 740, 0.12, 'triangle', 0.082, 2300, s1);
-        this.noiseBurst('sfx', 0.026, 2750, 2.8, 0.032, s2);
-        this.filteredTone('sfx', 783.99, profile.accentFreqHz, 0.15, 'sine', 0.09, 2800, s2);
-        break;
-
-      case 'work_to_flight':
-        this.noiseBurst('sfx', 0.028, 2500, 2.6, 0.036, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 290, 0.095, 'triangle', 0.078, 2100, s0);
-        this.noiseBurst('sfx', 0.16, 2750, 1.2, 0.05, s1);
-        this.filteredTone('sfx', 440, profile.midFreqHz, 0.16, 'triangle', 0.084, 2800, s1);
-        this.filteredTone('sfx', profile.midFreqHz, profile.accentFreqHz, 0.22, 'sine', 0.096, 3500, s2);
-        break;
-
-      case 'to_drive':
-        this.noiseBurst('sfx', 0.06, 2100, 1.8, 0.04, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, profile.midFreqHz, 0.1, 'triangle', 0.086, 1850, s0);
-        this.filteredTone('sfx', 196, 392, 0.16, 'triangle', 0.092, 1650, s1);
-        this.filteredTone('sfx', 392, profile.accentFreqHz, 0.14, 'sine', 0.084, 2400, s2);
-        break;
-
-      case 'to_flight':
-        this.noiseBurst('sfx', 0.08, 2200, 1.6, 0.042, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, profile.midFreqHz, 0.12, 'triangle', 0.085, 2200, s0);
-        this.noiseBurst('sfx', 0.2, 3000, 1.05, 0.056, s1);
-        this.filteredTone('sfx', 440, 880, 0.2, 'sine', 0.094, 3200, s1);
-        this.filteredTone('sfx', profile.midFreqHz, profile.accentFreqHz, 0.19, 'triangle', 0.06, 3500, s2);
-        break;
-
-      case 'to_work':
-        this.noiseBurst('sfx', 0.06, 2250, 1.9, 0.04, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, profile.midFreqHz, 0.1, 'triangle', 0.084, 2100, s0);
-        this.filteredTone('sfx', 523.25, 659.25, 0.09, 'triangle', 0.084, 2400, s1);
-        this.noiseBurst('sfx', 0.025, 2700, 2.8, 0.032, s2);
-        this.filteredTone('sfx', 783.99, profile.accentFreqHz, 0.14, 'sine', 0.088, 2800, s2);
-        break;
-
-      default:
-        this.noiseBurst('sfx', 0.05, 2000, 1.6, 0.035, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, profile.midFreqHz, 0.12, 'triangle', 0.075, 2100, s0);
-        this.filteredTone('sfx', profile.midFreqHz, profile.accentFreqHz, 0.14, 'sine', 0.072, 2200, s1);
-        break;
-    }
-  }
-
   // ---------- PURE WALL-E FORMANT ROBOT VOICE ENGINE (ZERO HUMAN TTS) ----------
   public cancelSpeech() {
-    this.clearVoiceDuck();
     const nodes = this.activeVoiceNodes;
     this.activeVoiceNodes = [];
     for (const node of nodes) {
@@ -866,261 +449,205 @@ class SoundEngine {
     }
   }
 
-  private renderWallESyllables(
-    syllables: ReturnType<typeof composeWallEPhrase>,
-    profile: CharacterVocalProfile
-  ) {
-    this.withReadyAudio('voice', ({ ctx, out, gainScale }) => {
-      if(this.bedDucked)return;
-      this.cancelSpeech();
-
-      const now = ctx.currentTime;
-      const totalDur = syllables.reduce((max, s) => Math.max(max, s.delay + s.dur), 0.3);
-      this.pulseVoiceDuck(totalDur);
-
-      // Master vocal presence bus: warm mid-range vocal boost + character warmth lowpass + cute studio echo
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(Math.max(0.0002, 0.72 * gainScale), now);
-
-      const presenceEq = ctx.createBiquadFilter();
-      presenceEq.type = 'peaking';
-      presenceEq.frequency.setValueAtTime(1150 * profile.formantScale, now);
-      presenceEq.Q.setValueAtTime(0.9, now);
-      presenceEq.gain.setValueAtTime(4.5, now);
-
-      const warmthLp = ctx.createBiquadFilter();
-      warmthLp.type = 'lowpass';
-      warmthLp.frequency.setValueAtTime(profile.warmthCutoffHz, now);
-      warmthLp.Q.setValueAtTime(0.65, now);
-
-      const echoDelay = ctx.createDelay(0.25);
-      echoDelay.delayTime.setValueAtTime(0.058, now);
-      const echoGain = ctx.createGain();
-      echoGain.gain.setValueAtTime(0.16, now);
-      const echoLp = ctx.createBiquadFilter();
-      echoLp.type = 'lowpass';
-      echoLp.frequency.setValueAtTime(2400, now);
-
-      masterGain.connect(presenceEq);
-      presenceEq.connect(warmthLp);
-      warmthLp.connect(out);
-      warmthLp.connect(echoDelay);
-      echoDelay.connect(echoLp);
-      echoLp.connect(echoGain);
-      echoGain.connect(out);
-
-      this.activeVoiceNodes.push(masterGain);
-
-      for (const syl of syllables) {
-        const t0 = now + syl.delay;
-        const tMid = t0 + syl.dur * 0.48;
-        const tEnd = t0 + syl.dur;
-
-        // 1. Tiny WALL-E binocular-shutter / micro-servo onset tick
-        if (syl.servoClick && this.noiseBuf) {
-          const clickSrc = ctx.createBufferSource();
-          clickSrc.buffer = this.noiseBuf;
-          const clickBp = ctx.createBiquadFilter();
-          clickBp.type = 'bandpass';
-          clickBp.frequency.setValueAtTime(2100 * profile.formantScale, t0);
-          clickBp.Q.setValueAtTime(2.6, t0);
-          const clickGain = ctx.createGain();
-          clickGain.gain.setValueAtTime(0.0001, t0);
-          clickGain.gain.linearRampToValueAtTime(0.11, t0 + 0.004);
-          clickGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.02);
-          clickSrc.connect(clickBp);
-          clickBp.connect(clickGain);
-          clickGain.connect(masterGain);
-          clickSrc.start(t0);
-          clickSrc.stop(t0 + 0.026);
-        }
-
-        // 2. Expressive vocal core (clear sine/triangle pitch melody + harmonic sawtooth reed for vowel formants)
-        const oscCore = ctx.createOscillator();
-        const oscWarm = ctx.createOscillator();
-        const oscReed = ctx.createOscillator();
-        const coreMix = ctx.createGain();
-        const reedSource = ctx.createGain();
-
-        oscCore.type = 'sine';
-        oscWarm.type = 'triangle';
-        oscReed.type = 'sawtooth';
-
-        const f0 = Math.max(95, syl.fStart);
-        const fm = Math.max(95, syl.fMid);
-        const f1 = Math.max(95, syl.fEnd);
-        for (const osc of [oscCore, oscWarm, oscReed]) {
-          osc.frequency.setValueAtTime(f0, t0);
-          osc.frequency.exponentialRampToValueAtTime(fm, tMid);
-          osc.frequency.exponentialRampToValueAtTime(f1, tEnd);
-        }
-
-        // Endearing organic WALL-E mechanical vibrato scaled per bot personality
-        const vib = ctx.createOscillator();
-        const vibGain = ctx.createGain();
-        vib.type = 'sine';
-        vib.frequency.setValueAtTime(syl.vibratoHz * profile.vibratoRateScale, t0);
-        vibGain.gain.setValueAtTime(fm * syl.vibratoDepth * 1.15 * profile.vibratoDepthScale, t0);
-        vib.connect(vibGain);
-        vibGain.connect(oscCore.frequency);
-        vibGain.connect(oscWarm.frequency);
-        vibGain.connect(oscReed.frequency);
-
-        const coreLp = ctx.createBiquadFilter();
-        coreLp.type = 'lowpass';
-        coreLp.frequency.setValueAtTime(Math.min(3400, 2600 * profile.formantScale), t0);
-        coreMix.gain.setValueAtTime(0.46, t0);
-
-        const warmCoreGain = ctx.createGain();
-        warmCoreGain.gain.setValueAtTime(0.28, t0);
-        oscCore.connect(coreMix);
-        oscWarm.connect(warmCoreGain);
-        warmCoreGain.connect(coreLp);
-        coreMix.connect(coreLp);
-
-        reedSource.gain.setValueAtTime(0.62, t0);
-        oscReed.connect(reedSource);
-
-        if (syl.breathy && syl.breathy > 0 && this.noiseBuf) {
-          const airSrc = ctx.createBufferSource();
-          airSrc.buffer = this.noiseBuf;
-          const airGain = ctx.createGain();
-          airGain.gain.setValueAtTime(0.065 * syl.breathy, t0);
-          airSrc.connect(airGain);
-          airGain.connect(reedSource);
-          airSrc.start(t0);
-          airSrc.stop(tEnd + 0.03);
-        }
-
-        // 3. Dual parallel morphing Formant Filters (F1 & F2) scaled by character timbre
-        const fromF = VOWEL_FORMANTS[syl.vowelFrom];
-        const toF = VOWEL_FORMANTS[syl.vowelTo];
-
-        const f1Filter = ctx.createBiquadFilter();
-        f1Filter.type = 'bandpass';
-        f1Filter.frequency.setValueAtTime(fromF.f1 * profile.formantScale, t0);
-        f1Filter.frequency.exponentialRampToValueAtTime(toF.f1 * profile.formantScale, tEnd);
-        f1Filter.Q.setValueAtTime(Math.min(2.4, fromF.q1 * 0.68), t0);
-
-        const f2Filter = ctx.createBiquadFilter();
-        f2Filter.type = 'bandpass';
-        f2Filter.frequency.setValueAtTime(fromF.f2 * profile.formantScale, t0);
-        f2Filter.frequency.exponentialRampToValueAtTime(toF.f2 * profile.formantScale, tEnd);
-        f2Filter.Q.setValueAtTime(Math.min(2.8, fromF.q2 * 0.65), t0);
-
-        const f1Gain = ctx.createGain();
-        f1Gain.gain.setValueAtTime(0.78, t0);
-        const f2Gain = ctx.createGain();
-        f2Gain.gain.setValueAtTime(0.64, t0);
-
-        const sylEnv = ctx.createGain();
-        const attack = Math.min(0.018, syl.dur * 0.22);
-        const releaseStart = Math.max(t0 + attack, tEnd - Math.min(0.045, syl.dur * 0.32));
-        sylEnv.gain.setValueAtTime(0.0001, t0);
-        sylEnv.gain.linearRampToValueAtTime(1.0, t0 + attack);
-        sylEnv.gain.setValueAtTime(0.92, releaseStart);
-        sylEnv.gain.exponentialRampToValueAtTime(0.0001, tEnd + 0.015);
-
-        coreLp.connect(sylEnv);
-        reedSource.connect(f1Filter);
-        reedSource.connect(f2Filter);
-        f1Filter.connect(f1Gain);
-        f2Filter.connect(f2Gain);
-        f1Gain.connect(sylEnv);
-        f2Gain.connect(sylEnv);
-        sylEnv.connect(masterGain);
-
-        // 4. Cute EVE-style melodic shimmer overtone (+1 octave soft chime)
-        if (syl.sparkle) {
-          const oscSparkle = ctx.createOscillator();
-          const sparkleEnv = ctx.createGain();
-          oscSparkle.type = 'sine';
-          oscSparkle.frequency.setValueAtTime(f0 * 2, t0);
-          oscSparkle.frequency.exponentialRampToValueAtTime(fm * 2, tMid);
-          oscSparkle.frequency.exponentialRampToValueAtTime(f1 * 2, tEnd);
-          sparkleEnv.gain.setValueAtTime(0.0001, t0);
-          sparkleEnv.gain.linearRampToValueAtTime(profile.sparkleGain, t0 + 0.015);
-          sparkleEnv.gain.exponentialRampToValueAtTime(0.0001, tEnd);
-          oscSparkle.connect(sparkleEnv);
-          sparkleEnv.connect(masterGain);
-          oscSparkle.start(t0);
-          oscSparkle.stop(tEnd + 0.03);
-        }
-
-        oscCore.start(t0);
-        oscWarm.start(t0);
-        oscReed.start(t0);
-        vib.start(t0);
-        oscCore.stop(tEnd + 0.03);
-        oscWarm.stop(tEnd + 0.03);
-        oscReed.stop(tEnd + 0.03);
-        vib.stop(tEnd + 0.03);
-      }
-    });
-  }
-
   /**
    * Synthesizes cute, expressive Pixar WALL-E / EVE mechanical-organic vocalizations
-   * using dual morphing vowel formant filters (F1/F2), character vocal timbres,
-   * 3-point emotional pitch glides, vibrato, and studio echo.
+   * using dual morphing vowel formant filters (F1/F2), 3-point emotional pitch glides,
+   * gentle vocal vibrato, tiny binocular-shutter servo ticks, and a warm studio echo.
+   * Zero text-to-speech or human voice APIs are used.
    */
-  public speakWallE(
-    phrase: WallEPhraseId = 'greeting',
-    pitchScale?: number,
-    variant = 0,
-    profileOverride?: CharacterVocalProfile
-  ) {
-    if(this.bedDucked)return;
-    const profile = profileOverride ?? getCharacterVocalProfile(this.activeCharacter);
-    const resolvedPitch = pitchScale ?? profile.pitchScale;
-    const syllables = composeWallEPhrase(phrase, resolvedPitch, variant);
-    this.renderWallESyllables(syllables, profile);
+  public speakWallE(phrase: WallEPhraseId = 'greeting', pitchScale = 1.0, variant = 0) {
+    const env = this.ensure('voice');
+    if (!env) return;
+    const { ctx, out, gainScale } = env;
+
+    this.cancelSpeech();
+
+    const syllables = composeWallEPhrase(phrase, pitchScale, variant);
+    const now = ctx.currentTime;
+
+    // Master vocal warmth bus (clear presence lowpass + gentle slap echo into soft-limited master bus)
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0.0002, 1.0 * gainScale), now);
+
+    const warmthLp = ctx.createBiquadFilter();
+    warmthLp.type = 'lowpass';
+    warmthLp.frequency.setValueAtTime(4200, now);
+    warmthLp.Q.setValueAtTime(0.65, now);
+
+    const echoDelay = ctx.createDelay(0.25);
+    echoDelay.delayTime.setValueAtTime(0.072, now);
+    const echoGain = ctx.createGain();
+    echoGain.gain.setValueAtTime(0.18, now);
+    const echoLp = ctx.createBiquadFilter();
+    echoLp.type = 'lowpass';
+    echoLp.frequency.setValueAtTime(2200, now);
+
+    masterGain.connect(warmthLp);
+    warmthLp.connect(out);
+    warmthLp.connect(echoDelay);
+    echoDelay.connect(echoLp);
+    echoLp.connect(echoGain);
+    echoGain.connect(out);
+
+    this.activeVoiceNodes.push(masterGain);
+
+    for (const syl of syllables) {
+      const t0 = now + syl.delay;
+      const tMid = t0 + syl.dur * 0.48;
+      const tEnd = t0 + syl.dur;
+
+      // 1. Optional tiny WALL-E binocular-shutter / micro-servo onset tick
+      if (syl.servoClick && this.noiseBuf) {
+        const clickSrc = ctx.createBufferSource();
+        clickSrc.buffer = this.noiseBuf;
+        const clickBp = ctx.createBiquadFilter();
+        clickBp.type = 'bandpass';
+        clickBp.frequency.setValueAtTime(1950, t0);
+        clickBp.Q.setValueAtTime(3.2, t0);
+        const clickGain = ctx.createGain();
+        clickGain.gain.setValueAtTime(0.0001, t0);
+        clickGain.gain.linearRampToValueAtTime(0.085, t0 + 0.004);
+        clickGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.018);
+        clickSrc.connect(clickBp);
+        clickBp.connect(clickGain);
+        clickGain.connect(masterGain);
+        clickSrc.start(t0);
+        clickSrc.stop(t0 + 0.024);
+      }
+
+      // 2. Vocal cord excitation: warm triangle + soft reed sawtooth + gentle vibrato LFO
+      const oscWarm = ctx.createOscillator();
+      const oscReed = ctx.createOscillator();
+      const warmMix = ctx.createGain();
+      const reedMix = ctx.createGain();
+      const sourceMix = ctx.createGain();
+
+      oscWarm.type = 'triangle';
+      oscReed.type = 'sawtooth';
+      warmMix.gain.setValueAtTime(0.78, t0);
+      reedMix.gain.setValueAtTime(0.22, t0);
+
+      // 3-point expressive pitch glide (creates cute emotional inflection!)
+      const f0 = Math.max(90, syl.fStart);
+      const fm = Math.max(90, syl.fMid);
+      const f1 = Math.max(90, syl.fEnd);
+      for (const osc of [oscWarm, oscReed]) {
+        osc.frequency.setValueAtTime(f0, t0);
+        osc.frequency.exponentialRampToValueAtTime(fm, tMid);
+        osc.frequency.exponentialRampToValueAtTime(f1, tEnd);
+      }
+
+      // Subtle organic mechanical vibrato
+      const vib = ctx.createOscillator();
+      const vibGain = ctx.createGain();
+      vib.type = 'sine';
+      vib.frequency.setValueAtTime(syl.vibratoHz, t0);
+      vibGain.gain.setValueAtTime(fm * syl.vibratoDepth, t0);
+      vib.connect(vibGain);
+      vibGain.connect(oscWarm.frequency);
+      vibGain.connect(oscReed.frequency);
+
+      oscWarm.connect(warmMix);
+      oscReed.connect(reedMix);
+      warmMix.connect(sourceMix);
+      reedMix.connect(sourceMix);
+
+      // Optional soft airy breath inside the vocal tract
+      let airSrc: AudioBufferSourceNode | null = null;
+      if (syl.breathy && syl.breathy > 0 && this.noiseBuf) {
+        airSrc = ctx.createBufferSource();
+        airSrc.buffer = this.noiseBuf;
+        const airGain = ctx.createGain();
+        airGain.gain.setValueAtTime(0.055 * syl.breathy, t0);
+        airSrc.connect(airGain);
+        airGain.connect(sourceMix);
+        airSrc.start(t0);
+        airSrc.stop(tEnd + 0.03);
+      }
+
+      // 3. Dual parallel morphing Formant Filters (F1 & F2) + warm body sub-tap
+      const fromF = VOWEL_FORMANTS[syl.vowelFrom];
+      const toF = VOWEL_FORMANTS[syl.vowelTo];
+
+      const f1Filter = ctx.createBiquadFilter();
+      f1Filter.type = 'bandpass';
+      f1Filter.frequency.setValueAtTime(fromF.f1, t0);
+      f1Filter.frequency.exponentialRampToValueAtTime(toF.f1, tEnd);
+      f1Filter.Q.setValueAtTime(fromF.q1, t0);
+
+      const f2Filter = ctx.createBiquadFilter();
+      f2Filter.type = 'bandpass';
+      f2Filter.frequency.setValueAtTime(fromF.f2, t0);
+      f2Filter.frequency.exponentialRampToValueAtTime(toF.f2, tEnd);
+      f2Filter.Q.setValueAtTime(fromF.q2, t0);
+
+      const bodyLp = ctx.createBiquadFilter();
+      bodyLp.type = 'lowpass';
+      bodyLp.frequency.setValueAtTime(920, t0);
+
+      const f1Gain = ctx.createGain();
+      f1Gain.gain.setValueAtTime(0.58, t0);
+      const f2Gain = ctx.createGain();
+      f2Gain.gain.setValueAtTime(0.46, t0);
+      const bodyGain = ctx.createGain();
+      bodyGain.gain.setValueAtTime(0.22, t0);
+
+      const sylEnv = ctx.createGain();
+      const attack = Math.min(0.022, syl.dur * 0.24);
+      const releaseStart = Math.max(t0 + attack, tEnd - Math.min(0.045, syl.dur * 0.35));
+      sylEnv.gain.setValueAtTime(0.0001, t0);
+      sylEnv.gain.linearRampToValueAtTime(0.92, t0 + attack);
+      sylEnv.gain.setValueAtTime(0.86, releaseStart);
+      sylEnv.gain.exponentialRampToValueAtTime(0.0001, tEnd + 0.012);
+
+      sourceMix.connect(f1Filter);
+      sourceMix.connect(f2Filter);
+      sourceMix.connect(bodyLp);
+      f1Filter.connect(f1Gain);
+      f2Filter.connect(f2Gain);
+      bodyLp.connect(bodyGain);
+      f1Gain.connect(sylEnv);
+      f2Gain.connect(sylEnv);
+      bodyGain.connect(sylEnv);
+      sylEnv.connect(masterGain);
+
+      // 4. Optional cute musical bell shimmer overtone (+1 octave sine)
+      let oscSparkle: OscillatorNode | null = null;
+      if (syl.sparkle) {
+        oscSparkle = ctx.createOscillator();
+        const sparkleEnv = ctx.createGain();
+        oscSparkle.type = 'sine';
+        oscSparkle.frequency.setValueAtTime(f0 * 2, t0);
+        oscSparkle.frequency.exponentialRampToValueAtTime(fm * 2, tMid);
+        oscSparkle.frequency.exponentialRampToValueAtTime(f1 * 2, tEnd);
+        sparkleEnv.gain.setValueAtTime(0.0001, t0);
+        sparkleEnv.gain.linearRampToValueAtTime(0.1, t0 + 0.016);
+        sparkleEnv.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+        oscSparkle.connect(sparkleEnv);
+        sparkleEnv.connect(masterGain);
+        oscSparkle.start(t0);
+        oscSparkle.stop(tEnd + 0.03);
+      }
+
+      oscWarm.start(t0);
+      oscReed.start(t0);
+      vib.start(t0);
+      oscWarm.stop(tEnd + 0.03);
+      oscReed.stop(tEnd + 0.03);
+      vib.stop(tEnd + 0.03);
+    }
   }
 
   public chirpHappy() {
-    this.speakWallE('celebrate', undefined, 0);
+    this.speakWallE('celebrate', 1.05, 0);
   }
 
   public chirpSad() {
-    this.speakWallE('sad', undefined, 0);
+    this.speakWallE('sad', 0.96, 0);
   }
 
   public chirpConfused() {
-    this.speakWallE('curious', undefined, 0);
-  }
-
-  public chirpSurprised(variant = 0) {
-    this.speakWallE('surprised', undefined, variant);
-  }
-
-  public chirpDetermined(variant = 0) {
-    this.speakWallE('determined', undefined, variant);
-  }
-
-  public chirpNervous(variant = 0) {
-    this.speakWallE('nervous', undefined, variant);
-  }
-
-  public chirpSleepy(variant = 0) {
-    this.speakWallE('sleepy', undefined, variant);
-  }
-
-  public chirpGentleRetry(variant = 0) {
-    this.speakWallE('gentleRetry', undefined, variant);
-  }
-
-  public chirpIdleHum(variant = 0) {
-    this.speakWallE('idleHum', undefined, variant);
-  }
-
-  public countdownChirp(step: 3 | 2 | 1 | 0) {
-    if (step === 0) {
-      this.speakWallE('countdown', undefined, 1);
-      return;
-    }
-    const freqs: Record<3 | 2 | 1, number> = { 3: 523.25, 2: 659.25, 1: 783.99 };
-    const f = freqs[step];
-    this.filteredTone('ui', f, f * 1.08, 0.08, 'triangle', 0.085, 2400, 0);
+    this.speakWallE('curious', 1.04, 0);
   }
 
   public speakDroid(mood: RobotVoiceMood = 'happy', pitchScale = 1.0, variant = 0) {
@@ -1131,45 +658,8 @@ class SoundEngine {
           ? 'excited'
           : mood === 'proud'
             ? 'proud'
-            : mood === 'surprised'
-              ? 'surprised'
-              : mood === 'determined'
-                ? 'determined'
-                : mood === 'nervous'
-                  ? 'nervous'
-                  : mood === 'sleepy'
-                    ? 'sleepy'
-                    : mood === 'encourage'
-                      ? 'gentleRetry'
-                      : 'greeting';
+            : 'greeting';
     this.speakWallE(phrase, pitchScale, variant);
-  }
-
-  public droneChirp(variant = 0, mood: 'tap' | 'celebrate' | 'hint' = 'tap') {
-    if(this.bedDucked)return;
-    const syllables = composeDronePhrase(variant, mood);
-    this.renderWallESyllables(syllables, DRONE_VOCAL_PROFILE);
-  }
-
-  public shopBuy() {
-    this.filteredTone('sfx', 587.33, 740, 0.08, 'triangle', 0.14, 3400, 0);
-    this.filteredTone('sfx', 783.99, 987.77, 0.09, 'triangle', 0.15, 3600, 0.075);
-    this.filteredTone('sfx', 1174.66, 1318.5, 0.16, 'sine', 0.15, 4200, 0.15);
-    this.speakWallE('celebrate', 1.18, 1);
-  }
-
-  public questClaim() {
-    this.filteredTone('sfx', 523.25, 659.25, 0.08, 'sine', 0.14, 3400, 0);
-    this.filteredTone('sfx', 659.25, 783.99, 0.09, 'sine', 0.14, 3600, 0.07);
-    this.filteredTone('sfx', 1046.5, 1318.5, 0.18, 'triangle', 0.16, 4200, 0.14);
-    this.speakWallE('proud', 1.12, 0);
-  }
-
-  public bugSquashed() {
-    this.filteredTone('sfx', 440, 587.33, 0.07, 'triangle', 0.14, 3200, 0);
-    this.filteredTone('sfx', 659.25, 880, 0.08, 'triangle', 0.15, 3600, 0.07);
-    this.filteredTone('sfx', 1174.66, 1567.98, 0.22, 'sine', 0.16, 4400, 0.15);
-    this.speakWallE('celebrate', 1.24, 2);
   }
 
   public setGlide(active: boolean) {
@@ -1210,80 +700,81 @@ class SoundEngine {
    * played strictly when a new STEM Fact Card or Mastery Badge tier unlocks.
    */
   public milestoneUnlock(kind: MilestoneUnlockKind = 'both') {
-    this.withReadyAudio('sfx', ({ ctx, out, gainScale }) => {
-      const profile = MILESTONE_SOUND_PROFILES[kind] || MILESTONE_SOUND_PROFILES.both;
-      const now = ctx.currentTime;
+    const env = this.ensure('sfx');
+    if (!env) return;
+    const { ctx, out, gainScale } = env;
+    const profile = MILESTONE_SOUND_PROFILES[kind] || MILESTONE_SOUND_PROFILES.both;
+    const now = ctx.currentTime;
 
-      // 1. Warm foundational fifth pad to give the unlock chime emotional depth
-      for (const [idx, ratio] of [1, 1.5].entries()) {
-        const pad = ctx.createOscillator();
-        const padGain = ctx.createGain();
-        pad.type = 'sine';
-        pad.frequency.setValueAtTime(profile.chordRootHz * ratio, now);
-        const peak = (idx === 0 ? 0.14 : 0.09) * gainScale;
-        padGain.gain.setValueAtTime(0.0001, now);
-        padGain.gain.linearRampToValueAtTime(peak, now + 0.05);
-        padGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
-        pad.connect(padGain);
-        padGain.connect(out);
-        pad.start(now);
-        pad.stop(now + 0.75);
-      }
+    // 1. Warm foundational fifth pad to give the unlock chime emotional depth
+    for (const [idx, ratio] of [1, 1.5].entries()) {
+      const pad = ctx.createOscillator();
+      const padGain = ctx.createGain();
+      pad.type = 'sine';
+      pad.frequency.setValueAtTime(profile.chordRootHz * ratio, now);
+      const peak = (idx === 0 ? 0.14 : 0.09) * gainScale;
+      padGain.gain.setValueAtTime(0.0001, now);
+      padGain.gain.linearRampToValueAtTime(peak, now + 0.05);
+      padGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+      pad.connect(padGain);
+      padGain.connect(out);
+      pad.start(now);
+      pad.stop(now + 0.75);
+    }
 
-      // 2. Ascending celesta/bell arpeggio with +1 octave crystalline shimmer overtone
-      profile.notesHz.forEach((freq, i) => {
-        const t = now + i * profile.stepDelaySec;
-        const isFinal = i === profile.notesHz.length - 1;
-        const dur = isFinal ? 0.48 : 0.24;
+    // 2. Ascending celesta/bell arpeggio with +1 octave crystalline shimmer overtone
+    profile.notesHz.forEach((freq, i) => {
+      const t = now + i * profile.stepDelaySec;
+      const isFinal = i === profile.notesHz.length - 1;
+      const dur = isFinal ? 0.48 : 0.24;
 
-        const bell = ctx.createOscillator();
-        const bellGain = ctx.createGain();
-        bell.type = 'sine';
-        bell.frequency.setValueAtTime(freq, t);
-        bellGain.gain.setValueAtTime(0.0001, t);
-        bellGain.gain.linearRampToValueAtTime((isFinal ? 0.22 : 0.17) * gainScale, t + 0.012);
-        bellGain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        bell.connect(bellGain);
-        bellGain.connect(out);
-        bell.start(t);
-        bell.stop(t + dur + 0.02);
+      const bell = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(freq, t);
+      bellGain.gain.setValueAtTime(0.0001, t);
+      bellGain.gain.linearRampToValueAtTime((isFinal ? 0.22 : 0.17) * gainScale, t + 0.012);
+      bellGain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      bell.connect(bellGain);
+      bellGain.connect(out);
+      bell.start(t);
+      bell.stop(t + dur + 0.02);
 
-        const overtone = ctx.createOscillator();
-        const overGain = ctx.createGain();
-        overtone.type = 'triangle';
-        overtone.frequency.setValueAtTime(freq * 2, t);
-        overGain.gain.setValueAtTime(0.0001, t);
-        overGain.gain.linearRampToValueAtTime((isFinal ? 0.085 : 0.055) * gainScale, t + 0.01);
-        overGain.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.75);
-        overtone.connect(overGain);
-        overGain.connect(out);
-        overtone.start(t);
-        overtone.stop(t + dur);
-      });
-
-      // 3. Soft filtered sparkle-dust noise sweep synchronized with the climax note
-      if (this.noiseBuf) {
-        const shimmerStart = now + Math.max(0, (profile.notesHz.length - 2) * profile.stepDelaySec);
-        const src = ctx.createBufferSource();
-        src.buffer = this.noiseBuf;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(profile.shimmerHz * 0.72, shimmerStart);
-        filter.frequency.exponentialRampToValueAtTime(profile.shimmerHz * 1.25, shimmerStart + 0.28);
-        filter.Q.setValueAtTime(1.4, shimmerStart);
-
-        const nGain = ctx.createGain();
-        nGain.gain.setValueAtTime(0.0001, shimmerStart);
-        nGain.gain.linearRampToValueAtTime(0.08 * gainScale, shimmerStart + 0.03);
-        nGain.gain.exponentialRampToValueAtTime(0.0001, shimmerStart + 0.34);
-
-        src.connect(filter);
-        filter.connect(nGain);
-        nGain.connect(out);
-        src.start(shimmerStart);
-        src.stop(shimmerStart + 0.36);
-      }
+      const overtone = ctx.createOscillator();
+      const overGain = ctx.createGain();
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(freq * 2, t);
+      overGain.gain.setValueAtTime(0.0001, t);
+      overGain.gain.linearRampToValueAtTime((isFinal ? 0.085 : 0.055) * gainScale, t + 0.01);
+      overGain.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.75);
+      overtone.connect(overGain);
+      overGain.connect(out);
+      overtone.start(t);
+      overtone.stop(t + dur);
     });
+
+    // 3. Soft filtered sparkle-dust noise sweep synchronized with the climax note
+    if (this.noiseBuf) {
+      const shimmerStart = now + Math.max(0, (profile.notesHz.length - 2) * profile.stepDelaySec);
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(profile.shimmerHz * 0.72, shimmerStart);
+      filter.frequency.exponentialRampToValueAtTime(profile.shimmerHz * 1.25, shimmerStart + 0.28);
+      filter.Q.setValueAtTime(1.4, shimmerStart);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.0001, shimmerStart);
+      nGain.gain.linearRampToValueAtTime(0.08 * gainScale, shimmerStart + 0.03);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, shimmerStart + 0.34);
+
+      src.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(out);
+      src.start(shimmerStart);
+      src.stop(shimmerStart + 0.36);
+    }
   }
 }
 
