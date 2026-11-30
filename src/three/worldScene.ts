@@ -1803,6 +1803,7 @@ export class UnifiedWorldController {
   public startActionDash(endless: boolean, gentle: boolean) {
     this.gentleSpeed = gentle;
     this.runnerEndless = endless;
+    this.companionDrone.resetFollow();
     this.mode = 'ACTION_RUN_3D';
     this.runnerGroup.visible = true;
     this.trackGroup.visible = false;
@@ -1946,6 +1947,7 @@ export class UnifiedWorldController {
     const aqua = mission === 'aqua';
     const current = mission === 'current';
     this.gentleSpeed = gentle;
+    this.companionDrone.resetFollow();
     this.mode = 'PLANET_ADVENTURE_3D';
 
     if(this.rescueScene)this.rescueScene.group.visible=false;
@@ -3089,9 +3091,16 @@ export class UnifiedWorldController {
 
     // Only a completed tap (not a drag or movement gesture) pets the equipped companion.
     if (this.companionDrone.root.visible) {
-      const droneHits = this.raycaster.intersectObject(this.companionDrone.root, true);
-      if (droneHits.length > 0) {
-        const hit = droneHits[0];
+      const hit = this.raycaster.intersectObject(this.companionDrone.root, true).find(({ object }) => {
+        let node: THREE.Object3D | null = object;
+        while (node) {
+          if (!node.visible) return false;
+          if (node === this.companionDrone.root) return true;
+          node = node.parent;
+        }
+        return false;
+      });
+      if (hit) {
         this.companionDrone.triggerHappySpin();
         this.setMood('happy', 1.1);
         this.spawnSparks(hit.point.x, hit.point.y, hit.point.z, this.nextTrailColor(), 16);

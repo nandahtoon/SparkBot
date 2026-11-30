@@ -14,6 +14,9 @@ on:
       - 'src/three/aquaScene.ts'
       - 'src/three/spaceForm.ts'
       - 'src/three/worldScene.ts'
+      - 'src/three/companionDrone.ts'
+      - 'tests/companionAdventure.test.ts'
+      - 'scripts/companion-adventure-browser.mjs'
       - 'tests/sparkbot.test.ts'
       - 'src/game/spatialAqua.test.ts'
       - 'docs/CHARACTER_V2_REVIEW.md'
@@ -59,6 +62,7 @@ jobs:
             if curl -fsS http://localhost:3000/tools/character-review.html >/dev/null; then break; fi
             sleep 1
           done
+          node scripts/companion-adventure-browser.mjs
           node scripts/character-review-browser.mjs
       - name: Verify production offline game
         env:

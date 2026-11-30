@@ -1,0 +1,91 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const { chromium } = await import(pathToFileURL(path.join(process.env.REVIEW_NODE_MODULES,'playwright/index.mjs')).href);
+const dir='character-review-output/companion';
+await mkdir(dir,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+const results=[];
+try {
+ const page=await browser.newPage({viewport:{width:1024,height:768},deviceScaleFactor:1});
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ // Test-only document, served through Playwright interception. No new production route.
+ await page.route('http://localhost:3000/__companion-review',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><style>html,body,#stage{margin:0;width:100%;height:100%;overflow:hidden}</style></head><body><div id="stage"></div></body></html>'}));
+ await page.goto('http://localhost:3000/__companion-review');
+ await page.evaluate(async()=>{
+  const { UnifiedWorldController }=await import('/src/three/worldScene.ts');
+  const { getLevelById }=await import('/src/game/levels.ts');
+  const { spatialStarterChassis }=await import('/src/game/energyExpedition.ts');
+  const { getSpatialMissionKind }=await import('/src/game/spatialMissionPolicy.ts');
+  const { createDefaultLoadout }=await import('/src/game/shopAndQuests.ts');
+  const noop=()=>{};
+  const world=new UnifiedWorldController(document.getElementById('stage'),{
+   onBotTap:noop,onCircuitCellTap:noop,onSimProgress:noop,onSimComplete:noop,onActionMetrics:noop,onActionFinish:noop,onSlotScreenUpdate:noop,onWebglLost:lost=>{if(lost)throw Error('WebGL unavailable')}
+  });
+  if(!world.renderer)throw Error('No real WebGL renderer');
+  const loadout={...createDefaultLoadout(),ownedIds:['classic_spark','scout_pip'],equippedDroneId:'scout_pip'};
+  world.setPlayerLoadout(loadout);
+  world.setGraphicsQualityMode('eco');
+  const frames=async(n=5)=>{for(let i=0;i<n;i++)await new Promise(requestAnimationFrame);};
+  const inspect=()=>{
+    const drone=world.scene.getObjectByName('companion-drone');
+    if(!drone?.visible)throw Error('Equipped drone hidden in '+world.mode);
+    const delta=drone.position.distanceTo(world.rig.root.position);
+    const ndc=drone.position.clone().project(world.camera);
+    if(!Number.isFinite(delta)||delta>=4)throw Error('Drone too far: '+delta);
+    if(!ndc.toArray().every(Number.isFinite)||Math.abs(ndc.x)>=1||Math.abs(ndc.y)>=1||Math.abs(ndc.z)>=1)throw Error('Drone outside camera: '+ndc.toArray());
+    return {mode:world.mode,distance:delta,ndc:ndc.toArray()};
+  };
+  window.companionQA={
+    async enter(levelId){
+      world.setMode('TITLE');
+      const level=getLevelById(levelId);
+      if(!level)throw Error('Missing level '+levelId);
+      const kind=getSpatialMissionKind(level);
+      if(!kind)throw Error('Missing spatial mission '+levelId);
+      world.setLevel(level);world.updateChassis(spatialStarterChassis(level));
+      world.startPlanetAdventure(true,kind);
+      await frames(8);
+      const entry=inspect();
+      world.setPlanetMoveInput(1,0.15);
+      await frames(12);
+      world.setPlanetMoveInput(0,0);
+      return {levelId,kind,entry,movement:inspect()};
+    },
+    async action(){
+      world.setMode('TITLE');
+      world.updateChassis([[null,null,null],[null,null,'thrusters'],['treads',null,null]]);
+      world.startActionDash(false,true);
+      await frames(8);
+      const entry=inspect();
+      world.jumpActionDash();
+      await frames(12);
+      return {entry,jump:inspect()};
+    },
+    async unequip(){
+      world.setPlayerLoadout({...loadout,equippedDroneId:null});await frames(3);
+      if(world.scene.getObjectByName('companion-drone').visible)throw Error('Unequipped companion still visible');
+      world.setPlayerLoadout(loadout);await frames(5);return inspect();
+    },
+    inspectAfterResize:async()=>{await frames(8);return inspect();},
+    dispose:()=>world.dispose()
+  };
+ });
+ for(const id of [13,17,18,21,22,23]){
+   const evidence=await page.evaluate(id=>window.companionQA.enter(id),id);
+   results.push({check:'real spatial level '+id,status:'PASS',...evidence});
+   await page.screenshot({path:dir+'/level-'+id+'.png'});
+ }
+ await page.setViewportSize({width:390,height:844});
+ results.push({check:'portrait camera',status:'PASS',...await page.evaluate(()=>window.companionQA.inspectAfterResize())});
+ await page.screenshot({path:dir+'/portrait.png'});
+ results.push({check:'action runner and jump',status:'PASS',...await page.evaluate(()=>window.companionQA.action())});
+ results.push({check:'unequip and re-equip',status:'PASS',...await page.evaluate(()=>window.companionQA.unequip())});
+ await page.evaluate(()=>window.companionQA.dispose());
+ if(errors.length)throw Error(errors.join('; '));
+} finally {
+ await writeFile(dir+'/results.json',JSON.stringify(results,null,2));
+ await browser.close();
+}
+console.log(JSON.stringify(results,null,2));
