@@ -3706,8 +3706,6 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     for (const batch of trackInstanceBatches) batch.dispose();
     disposeObject3D(root, getSharedTextureSet(tex));
   }
-    disposeObject3D(root, getSharedTextureSet(tex));
-  }
 
   // Align default SparkBot chibi cheeks, mouth, and binocular eyes immediately on construction
   applyArmorFinish(armorTier);
