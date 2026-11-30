@@ -101,7 +101,8 @@ test('Studio village renderer retains typed dispatch for rescue, energy, supply 
  assert.match(start,/const rescue = mission === 'rescue'/);
  assert.match(start,/const supply = mission === 'supply'/);
  assert.match(start,/if\(supply\)\{[\s\S]*?this.planetWorld.planetGroup.visible = false[\s\S]*?createSupplyScene\(this.isSoftwareGl\)/);
- assert.match(start,/if\(rescue\)\{[\s\S]*?createRescueScene\(\)/);
+ assert.match(start,/else if\(rescue\)\{[\s\S]*?this.planetWorld.planetGroup.visible=false[\s\S]*?createRescueScene\(this.isSoftwareGl\)/);
+ assert.match(start,/this.scene.add\(this.rescueScene.group\)/);
  assert.match(start,/this.supplyScene.group.visible=false/);
  assert.match(start,/this.planetWorld.resetCollectibles\(\)/);
  const app=fs.readFileSync('src/App.tsx','utf8');
