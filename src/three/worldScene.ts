@@ -139,7 +139,7 @@ import { createCurrentChannelScene } from './currentChannelScene';
 import { startCurrent,currentMove,currentGuide,deliverCurrent,currentComplete,currentSpeed } from '../game/spatialCurrent';
 import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaCurrentMultiplier,aquaComplete } from '../game/spatialAqua';
 import { startTideSurvey, tideGuide, interactTide } from '../game/spatialTideSurvey';
-import { createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
+import { companionPresentation, createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
   createDefaultLoadout,
   getTrailPalette,
@@ -2287,6 +2287,7 @@ export class UnifiedWorldController {
       this.directPlayback = false;
       this.simQueue = []; this.simIndex = -1; this.simResult = null;
     }
+    if (this.mode !== mode) this.companionDrone.resetFollow();
     this.mode = mode;
     this.clearGhostPreview();
     if (mode !== 'CODE_3D') {
@@ -3086,6 +3087,19 @@ export class UnifiedWorldController {
       }
     }
 
+    // Only a completed tap (not a drag or movement gesture) pets the equipped companion.
+    if (this.companionDrone.root.visible) {
+      const droneHits = this.raycaster.intersectObject(this.companionDrone.root, true);
+      if (droneHits.length > 0) {
+        const hit = droneHits[0];
+        this.companionDrone.triggerHappySpin();
+        this.setMood('happy', 1.1);
+        this.spawnSparks(hit.point.x, hit.point.y, hit.point.z, this.nextTrailColor(), 16);
+        this.cb.onDroneTap?.();
+        return;
+      }
+    }
+
     if (
       this.mode === 'TITLE' ||
       this.mode === 'BUILD_3D' ||
@@ -3093,18 +3107,6 @@ export class UnifiedWorldController {
       this.mode === 'CODE_3D' ||
       this.mode === 'VICTORY'
     ) {
-      if (this.companionDrone.root.visible) {
-        const droneHits = this.raycaster.intersectObject(this.companionDrone.root, true);
-        if (droneHits.length > 0) {
-          const hit = droneHits[0];
-          this.companionDrone.triggerHappySpin();
-          this.setMood('happy', 1.1);
-          this.spawnSparks(hit.point.x, hit.point.y, hit.point.z, this.nextTrailColor(), 16);
-          this.cb.onDroneTap?.();
-          return;
-        }
-      }
-
       const botHits = this.raycaster.intersectObject(this.rig.visual, true);
       if (botHits.length > 0) {
         const hit = botHits[0];
@@ -4246,20 +4248,9 @@ export class UnifiedWorldController {
       budget: this.qualityBudget
     });
 
-    // Update 3D Helper Drone Companion (hovers beside SparkBot in Workshop, Coding Track & Victory)
-    const showCompanionDrone =
-      Boolean(this.activeLoadout.equippedDroneId) &&
-      this.mode !== 'ACTION_RUN_3D' &&
-      this.mode !== 'PLANET_ADVENTURE_3D';
-    this.companionDrone.root.visible = showCompanionDrone;
-    if (showCompanionDrone) {
-      const isTrackMode =
-        this.mode === 'CODE_3D' ||
-        this.mode === 'SIMULATING' ||
-        this.mode === 'CIRCUIT_3D' ||
-        this.mode === 'VICTORY';
-      this.companionDrone.update(dt, this.totalTime, this.rig.root.position, isTrackMode);
-    }
+    // The equipped helper follows the actual robot in all campaign modes.
+    this.companionDrone.update(dt, this.totalTime, this.rig.root.position,
+      companionPresentation(this.mode, this.activeLoadout.equippedDroneId));
 
     // Update Unified Zero-GC 3D VFX Pools (sparks, pastel puffs, plasma trails, shockwave rings)
     this.vfx.update(dt);
