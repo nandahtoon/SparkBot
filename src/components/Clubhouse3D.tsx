@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Gamepad2,Play } from 'lucide-react';
 import { BOT_CHARACTERS,type BotCharacterId } from '../game/engine';
 import type { ArcadeGameId } from '../game/arcadeGames';
+import { isWebGLContextError, isWebGLContextLost } from '../three/materials';
 import { CLUBHOUSE_LAYOUT,createClubhouseScene } from '../three/clubhouseScene';
 type Props={onSelectGame:(id:ArcadeGameId)=>void;activeCharacter:BotCharacterId;planetAvailable:boolean;onUnavailable:()=>void};
 type Point={x:number;y:number};
@@ -20,17 +21,29 @@ export function Clubhouse3D({onSelectGame,activeCharacter,planetAvailable,onUnav
   let observer:ResizeObserver|undefined;
   let raf=0,stopped=false,last=-Infinity;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const safeRender=()=>{
+   if(stopped||!room||!renderer||isWebGLContextLost(renderer))return false;
+   try{
+    renderer.render(room.scene,room.camera);
+    return true;
+   }catch(err){
+    if(isWebGLContextLost(renderer)||isWebGLContextError(err)){
+     stopped=true;cancelAnimationFrame(raf);setFailed(true);onUnavailable();return false;
+    }
+    throw err;
+   }
+  };
   const resize=()=>{
-   if(!renderer||!room)return;
+   if(!renderer||!room||isWebGLContextLost(renderer))return;
    const width=el.clientWidth,height=el.clientHeight;if(!width||!height)return;
    const aspect=width/height,halfWidth=Math.max(6.6,4.1*aspect),halfHeight=halfWidth/aspect;
    room.camera.left=-halfWidth;room.camera.right=halfWidth;room.camera.top=halfHeight;room.camera.bottom=-halfHeight;room.camera.updateProjectionMatrix();room.camera.updateMatrixWorld(true);
    renderer.setSize(width,height,false);
    const next:Partial<Record<ArcadeGameId,Point>>={};
    room.anchors.forEach((v,id)=>{const p=v.clone().project(room!.camera);next[id]={x:(p.x+1)*50,y:(1-p.y)*50};});
-   setPoints(next);renderer.render(room.scene,room.camera);
+   setPoints(next);safeRender();
   };
-  const lost=(e:Event)=>{e.preventDefault();setFailed(true);onUnavailable();};
+  const lost=(e:Event)=>{e.preventDefault();stopped=true;cancelAnimationFrame(raf);setFailed(true);onUnavailable();};
   try{
    renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power'});
    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
@@ -43,14 +56,14 @@ export function Clubhouse3D({onSelectGame,activeCharacter,planetAvailable,onUnav
    setReady(true);
    const tick=(ms:number)=>{
     if(stopped)return;
-    if(!document.hidden&&!reduced.matches&&ms-last>=1000/24){room?.animate(ms/1000,false);if(room)renderer?.render(room.scene,room.camera);last=ms;}
+    if(!document.hidden&&!reduced.matches&&ms-last>=1000/24){room?.animate(ms/1000,false);if(!safeRender())return;last=ms;}
     raf=requestAnimationFrame(tick);
    };
-   const resetMotion=()=>{if(room&&renderer){room.animate(0,reduced.matches);renderer.render(room.scene,room.camera);}};
+   const resetMotion=()=>{if(room&&renderer){room.animate(0,reduced.matches);safeRender();}};
    reduced.addEventListener?.('change',resetMotion);raf=requestAnimationFrame(tick);
-   return ()=>{stopped=true;cancelAnimationFrame(raf);observer?.disconnect();reduced.removeEventListener?.('change',resetMotion);renderer?.domElement.removeEventListener('webglcontextlost',lost);renderer?.domElement.remove();room?.dispose();renderer?.dispose();renderer?.forceContextLoss();};
+   return ()=>{stopped=true;cancelAnimationFrame(raf);observer?.disconnect();reduced.removeEventListener?.('change',resetMotion);renderer?.domElement.removeEventListener('webglcontextlost',lost);renderer?.domElement.remove();room?.dispose();const canForce=renderer&&!isWebGLContextLost(renderer);renderer?.dispose();if(canForce){try{renderer?.forceContextLoss();}catch{}}};
   }catch{
-   stopped=true;cancelAnimationFrame(raf);observer?.disconnect();renderer?.domElement.removeEventListener('webglcontextlost',lost);renderer?.domElement.remove();room?.dispose();renderer?.dispose();renderer?.forceContextLoss();setFailed(true);onUnavailable();
+   stopped=true;cancelAnimationFrame(raf);observer?.disconnect();renderer?.domElement.removeEventListener('webglcontextlost',lost);renderer?.domElement.remove();room?.dispose();const canForce=renderer&&!isWebGLContextLost(renderer);renderer?.dispose();if(canForce){try{renderer?.forceContextLoss();}catch{}}setFailed(true);onUnavailable();
   }
  },[failed,accent,onUnavailable]);
  return <section className="overflow-hidden rounded-2xl border border-cyan-700 bg-slate-900" data-testid="clubhouse-3d">

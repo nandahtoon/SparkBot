@@ -26,14 +26,18 @@ import {
   computeChassisInfo,
   createActionDashMetrics,
   evaluateAllHazardsAtTick,
+  getBotCharacterProfile,
   getEnergyWingParticleProfile,
   isSparkEditionCharacter,
   normalizeBotCharacter,
   normalizeBotTheme,
   normalizePaintConfig,
+  pickHigherPriorityRigSyncKind,
   stepActionSurfaceMove,
   traceCircuit,
   type ActionDashMetrics,
+  type CharacterRigSyncEvent,
+  type CharacterRigSyncKind,
   type DynamicHazardDef
 } from '../game/engine';
 import { SFX } from '../game/audio';
@@ -41,6 +45,8 @@ import {
   createProceduralTextures,
   detectSoftwareGl,
   getSharedTextureSet,
+  isWebGLContextError,
+  isWebGLContextLost,
   scheduleAfterDraw
 } from './materials';
 import { clearAndDisposeGroup, disposeObject3D } from './disposeUtils';
@@ -176,6 +182,7 @@ export interface WorldCallbacks {
   onSlotScreenUpdate: (pts: SlotScreenPoint[]) => void;
   onHeadScreenUpdate?: (pt: HeadScreenPoint) => void;
   onCodeCameraPresetChange?: (preset: CodeCameraPreset) => void;
+  onCharacterSyncComplete?: (sync: CharacterRigSyncEvent) => void;
   onWebglLost: (lost: boolean) => void;
 }
 
@@ -474,6 +481,14 @@ export class UnifiedWorldController {
   private pointerNdc = new THREE.Vector2();
   private width = 1280;
   private height = 720;
+  private pendingRigSync: {
+    characterId: BotCharacterId;
+    kind: CharacterRigSyncKind;
+    evolutionTier: BotEvolutionTier;
+  } | null = null;
+  private rigSyncCounter = 0;
+  private lastPaintSignature = '';
+  private lastChassisSignature = '';
 
   constructor(container: HTMLElement, callbacks: WorldCallbacks) {
     this.container = container;
@@ -590,6 +605,7 @@ export class UnifiedWorldController {
   };
 
   private handleContextRestored = () => {
+    if (this.disposed || isWebGLContextLost(this.renderer)) return;
     this.contextLost = false;
     if (this.renderer && !this.disposed) {
       try {
@@ -605,6 +621,7 @@ export class UnifiedWorldController {
       }
       this.renderPipeline?.rebuildAfterContextRestore(this.qualityBudget);
       this.handleResize();
+      this.queueRigSync('character');
       this.lastTs = performance.now();
       this.tick();
     }
@@ -2248,8 +2265,14 @@ export class UnifiedWorldController {
     this.rig.injectImpact(0.35, 0.45, 0);
     this.cameraJuice.addImpulse(0, 0.1, 0.9, 0);
 
+    const charProfile = getBotCharacterProfile(this.rig.getCharacter());
+    const beamHex = this.customAccentHex ?? charProfile.laserBeamHex;
     const { fx, fz } = getBotForwardXZ(this.planetBotYaw);
     const beam = this.planetWorld.laserBeamMesh;
+    const beamMat = beam.material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
+    if (beamMat && beamMat.color) {
+      beamMat.color.setHex(beamHex);
+    }
     beam.position.set(
       this.planetBotX + fx * 4.5,
       this.planetBotY + 0.85,
@@ -2272,9 +2295,9 @@ export class UnifiedWorldController {
         this.planetMetrics.crystalsShattered += 1;
         this.planetMetrics.boltsCollected += 2;
         this.cameraJuice.addImpulse(1.2, 0.9, 0.5, 1.8);
-        this.vfx.emitShockwaveRing(handle.x, handle.y + 0.5, handle.z, 0xe879f9, 0.55, 2.8, 0.45);
-        this.spawnSparks(handle.x, handle.y + 0.85, handle.z, 0xe879f9, 22);
-        this.spawnSparks(handle.x, handle.y + 0.85, handle.z, 0x22d3ee, 14);
+        this.vfx.emitShockwaveRing(handle.x, handle.y + 0.5, handle.z, beamHex, 0.55, 2.8, 0.45);
+        this.spawnSparks(handle.x, handle.y + 0.85, handle.z, beamHex, 22);
+        this.spawnSparks(handle.x, handle.y + 0.85, handle.z, charProfile.secondarySparkHex, 14);
         SFX.compactCrunch();
         this.setMood('happy', 1.1);
       }
@@ -2426,8 +2449,10 @@ export class UnifiedWorldController {
     this.touchTimer = 1.45;
     this.setMood('happy', 1.45);
     const pos = this.rig.root.position;
-    this.spawnSparks(pos.x, pos.y + (zone === 'head' ? 1.85 : 1.05), pos.z, 0xf472b6, 14);
-    this.spawnSparks(pos.x, pos.y + (zone === 'head' ? 1.85 : 1.05), pos.z, 0xfde047, 10);
+    const charProfile = getBotCharacterProfile(this.rig.getCharacter());
+    const sparkY = pos.y + (zone === 'head' ? 1.85 : 1.05);
+    this.spawnSparks(pos.x, sparkY, pos.z, charProfile.primarySparkHex, 14);
+    this.spawnSparks(pos.x, sparkY, pos.z, charProfile.secondarySparkHex, 10);
   }
 
   public resetBotToWorkshop() {
@@ -2511,6 +2536,16 @@ export class UnifiedWorldController {
     this.setGraphicsQualityMode(enabled ? 'eco' : 'auto');
   }
 
+  private queueRigSync(kind: CharacterRigSyncKind) {
+    const characterId = this.rig.getCharacter();
+    const mergedKind = pickHigherPriorityRigSyncKind(this.pendingRigSync?.kind ?? null, kind);
+    this.pendingRigSync = {
+      characterId,
+      kind: mergedKind,
+      evolutionTier: this.botEvolutionTier
+    };
+  }
+
   public updateChassis(
     chassis: ChassisGrid,
     hoverSlot: { r: number; c: number; valid: boolean; part: PartId } | null = null,
@@ -2520,6 +2555,11 @@ export class UnifiedWorldController {
     this.chassis = chassis.map((r) => [...r]);
     this.hoverSlot = hoverSlot;
     this.rig.applyChassis(this.chassis, hoverSlot);
+    const chassisSig = this.chassis.map((row) => row.map((cell) => cell ?? '-').join(',')).join('|');
+    if (!hoverSlot && (weldedPart !== null || chassisSig !== this.lastChassisSignature)) {
+      this.lastChassisSignature = chassisSig;
+      this.queueRigSync('chassis');
+    }
     if (weldedSlot && weldedPart) {
       this.rig.triggerPartPop(weldedPart);
       this.rig.injectImpact(0.65, 0.2, 0);
@@ -2573,8 +2613,12 @@ export class UnifiedWorldController {
 
   public setBotTheme(theme: BotThemeId, burst = false) {
     const next = normalizeBotTheme(theme);
-    this.botTheme=next;
+    const changed = next !== this.botTheme;
+    this.botTheme = next;
     this.rig.setTheme(next);
+    if (changed || burst) {
+      this.queueRigSync('theme');
+    }
     if (burst) {
       const def = BOT_THEMES[next];
       this.celebrateTimer = Math.max(this.celebrateTimer, 1.25);
@@ -2597,8 +2641,28 @@ export class UnifiedWorldController {
 
   public setBotEvolutionTier(tier: BotEvolutionTier) {
     const clamped = Math.max(1, Math.min(4, Math.round(tier))) as BotEvolutionTier;
+    const changed = clamped !== this.botEvolutionTier;
     this.botEvolutionTier = clamped;
     this.rig.setEvolutionTier(clamped);
+    if (changed) {
+      this.queueRigSync('evolution');
+    }
+  }
+
+  public triggerEvolutionUpgradeEffect(tier: BotEvolutionTier) {
+    this.setBotEvolutionTier(tier);
+    this.queueRigSync('evolution');
+    this.celebrateTimer = Math.max(this.celebrateTimer, 2.0);
+    this.touchTimer = 0;
+    this.setMood('happy', 2.2);
+    this.companionDrone.triggerCelebrate();
+    const pos = this.rig.root.position;
+    const charProfile = getBotCharacterProfile(this.rig.getCharacter());
+    this.vfx.emitShockwaveRing(pos.x, pos.y + 0.4, pos.z, charProfile.primarySparkHex, 0.5, 2.9, 0.55);
+    this.vfx.emitShockwaveRing(pos.x, pos.y + 1.05, pos.z, 0xfde047, 0.4, 2.4, 0.48);
+    this.spawnSparks(pos.x, pos.y + 1.15, pos.z, charProfile.primarySparkHex, 24);
+    this.spawnSparks(pos.x, pos.y + 1.35, pos.z, 0xfde047, 20);
+    this.spawnConfetti(pos.x, pos.y + 1.85, pos.z, 40);
   }
 
   public setBotTransformModeOverride(mode: BotTransformMode | null) {
@@ -2607,10 +2671,18 @@ export class UnifiedWorldController {
 
   public setPaintConfig(config: PaintBoothConfig, burstPart: PaintPartKey | null = null) {
     const norm = normalizePaintConfig(config);
+    const sig = Object.entries(norm.parts)
+      .map(([k, v]) => `${k}:${v.color}:${v.decal}`)
+      .join('|');
+    const changed = sig !== this.lastPaintSignature;
+    this.lastPaintSignature = sig;
     this.rig.applyPaintConfig(norm);
     const accentHexStr=norm.parts.booster?.color||norm.parts.chassis?.color;
     const parsedAccent=accentHexStr?parseInt(accentHexStr.slice(1),16):NaN;
     this.customAccentHex=Number.isFinite(parsedAccent)&&parsedAccent>0?parsedAccent:null;
+    if (changed || burstPart !== null) {
+      this.queueRigSync('paint');
+    }
     if (burstPart) {
       const spec = norm.parts[burstPart];
       const hexNum = parseInt(spec.color.slice(1), 16) || 0x38bdf8;
@@ -2624,10 +2696,24 @@ export class UnifiedWorldController {
 
   public setBotCharacter(charId: BotCharacterId, celebrate = false) {
     const norm = normalizeBotCharacter(charId);
+    const prev = this.rig.getCharacter();
     this.rig.setCharacter(norm);
+    if (norm !== prev || celebrate) {
+      this.queueRigSync('character');
+    }
     if (celebrate) {
+      const charProfile = getBotCharacterProfile(norm);
       this.touchTimer = Math.max(this.touchTimer, 1.35);
       this.setMood('happy', 1.65);
+      this.vfx.emitShockwaveRing(
+        this.rig.root.position.x,
+        this.rig.root.position.y + 0.45,
+        this.rig.root.position.z,
+        charProfile.primarySparkHex,
+        0.4,
+        2.1,
+        0.42
+      );
       this.spawnConfetti(
         this.rig.root.position.x,
         this.rig.root.position.y + 1.6,
@@ -2638,8 +2724,15 @@ export class UnifiedWorldController {
         this.rig.root.position.x,
         this.rig.root.position.y + 1.1,
         this.rig.root.position.z,
-        0x38bdf8,
+        charProfile.primarySparkHex,
         18
+      );
+      this.spawnSparks(
+        this.rig.root.position.x,
+        this.rig.root.position.y + 1.25,
+        this.rig.root.position.z,
+        charProfile.secondarySparkHex,
+        12
       );
     }
   }
@@ -3117,10 +3210,11 @@ export class UnifiedWorldController {
           return;
         }
         const zone = this.resolveTouchZone(hit.object);
+        const charProfile = getBotCharacterProfile(this.rig.getCharacter());
         this.touchTimer = 1.45;
         this.setMood('happy', 1.45);
-        this.spawnSparks(hit.point.x, hit.point.y, hit.point.z, 0xf472b6, 14);
-        this.spawnSparks(hit.point.x, hit.point.y, hit.point.z, 0xfde047, 10);
+        this.spawnSparks(hit.point.x, hit.point.y, hit.point.z, charProfile.primarySparkHex, 14);
+        this.spawnSparks(hit.point.x, hit.point.y, hit.point.z, charProfile.secondarySparkHex, 10);
         this.cb.onBotTap(zone);
       }
     }
@@ -4393,10 +4487,38 @@ export class UnifiedWorldController {
     }
 
     if (this.renderer && !this.contextLost) {
-      if (this.renderPipeline) {
-        this.renderPipeline.render();
-      } else {
-        this.renderer.render(this.scene, this.camera);
+      if (isWebGLContextLost(this.renderer)) {
+        this.contextLost = true;
+        this.pacer?.cancel();
+        this.pacer = null;
+        this.cb.onWebglLost(true);
+        return;
+      }
+      try {
+        if (this.renderPipeline) {
+          this.renderPipeline.render();
+        } else {
+          this.renderer.render(this.scene, this.camera);
+        }
+      } catch (err) {
+        if (isWebGLContextLost(this.renderer) || isWebGLContextError(err)) {
+          this.contextLost = true;
+          this.pacer?.cancel();
+          this.pacer = null;
+          this.cb.onWebglLost(true);
+          return;
+        }
+        throw err;
+      }
+      if (this.pendingRigSync) {
+        const sync = this.pendingRigSync;
+        this.pendingRigSync = null;
+        this.cb.onCharacterSyncComplete?.({
+          syncId: ++this.rigSyncCounter,
+          characterId: sync.characterId,
+          kind: sync.kind,
+          evolutionTier: sync.evolutionTier
+        });
       }
       this.pacer = scheduleAfterDraw(this.renderer, this.isSoftwareGl, this.tick);
     }
@@ -4437,7 +4559,17 @@ export class UnifiedWorldController {
     this.envMapTexture = null;
     this.vfx.dispose();
     this.tex.dispose();
-    this.renderer?.dispose();
+    if (this.renderer) {
+      const hadContext = !isWebGLContextLost(this.renderer);
+      this.renderer.dispose();
+      if (hadContext) {
+        try {
+          this.renderer.forceContextLoss();
+        } catch {
+          // Ignore if WebGL context already torn down
+        }
+      }
+    }
     SFX.setGlide(false);
     SFX.cancelSpeech();
   }

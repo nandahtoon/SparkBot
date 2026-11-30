@@ -2384,3 +2384,107 @@ test('VictoryModal simplifies celebration into Hero stars + Next CTA with collap
   assert.equal(/\{hint\.tier\}\/3/.test(hintSrc), false);
 });
 
+test('BOT_CHARACTER_PROFILES covers all characters with distinct signatures and detectEvolutionTierUpgrade detects exact tier crossings', () => {
+  const poseStyles = new Set<string>();
+  const labels = new Set<string>();
+
+  for (const charId of E.BOT_CHARACTER_ORDER) {
+    const profile = E.getBotCharacterProfile(charId);
+    assert.equal(profile.id, charId);
+    assert.ok(profile.signatureLabel.trim().length > 0);
+    assert.ok(Number.isFinite(profile.primarySparkHex) && profile.primarySparkHex > 0);
+    assert.ok(Number.isFinite(profile.secondarySparkHex) && profile.secondarySparkHex > 0);
+    assert.ok(Number.isFinite(profile.laserBeamHex) && profile.laserBeamHex > 0);
+    assert.ok(profile.idleCadence >= 0.8 && profile.idleCadence <= 1.3);
+    assert.ok(profile.celebrateBounceAmp >= 0.2 && profile.celebrateBounceAmp <= 0.45);
+    poseStyles.add(profile.poseStyle);
+    labels.add(profile.signatureLabel);
+  }
+
+  assert.equal(poseStyles.size, E.BOT_CHARACTER_ORDER.length);
+  assert.equal(labels.size, E.BOT_CHARACTER_ORDER.length);
+  assert.equal(E.getBotCharacterProfile('unknown_id').id, 'sparkbot');
+
+  // Evolution tier crossing detection at exact thresholds (10, 22, 40)
+  assert.equal(E.detectEvolutionTierUpgrade(7, 9), null);
+  const tier2 = E.detectEvolutionTierUpgrade(9, 10);
+  assert.ok(tier2 && tier2.tier === 2 && tier2.levelBadge === 'Lv.3' && tier2.title === 'Builder');
+  assert.equal(E.detectEvolutionTierUpgrade(10, 21), null);
+  const tier3 = E.detectEvolutionTierUpgrade(20, 22);
+  assert.ok(tier3 && tier3.tier === 3 && tier3.levelBadge === 'Lv.5' && tier3.title === 'Ranger');
+  const tier4 = E.detectEvolutionTierUpgrade(38, 40);
+  assert.ok(tier4 && tier4.tier === 4 && tier4.levelBadge === 'Lv.10' && tier4.title === 'Hero');
+  assert.equal(E.detectEvolutionTierUpgrade(40, 45), null);
+
+  // VictoryModal shows Bot Evolved banner cleanly and BotProfileModal surfaces signature labels & live 3D CharacterPortrait
+  const modalsSrc = fs.readFileSync('src/components/Modals.tsx', 'utf8');
+  assert.match(modalsSrc, /data-testid="victory-evolution-banner"/);
+  assert.match(modalsSrc, /<CharacterPortrait/);
+  const profileSrc = fs.readFileSync('src/components/BotProfileModal.tsx', 'utf8');
+  assert.match(profileSrc, /profile\.signatureLabel/);
+  assert.match(profileSrc, /<CharacterPortrait/);
+  const topHudSrc = fs.readFileSync('src/components/TopHud.tsx', 'utf8');
+  assert.match(topHudSrc, /<CharacterPortrait/);
+  const titleSrc = fs.readFileSync('src/components/TitleOverlay.tsx', 'utf8');
+  assert.match(titleSrc, /<CharacterPortrait/);
+  assert.equal(fs.existsSync('src/three/characterPortraitRenderer.ts'), true);
+});
+
+test('character rig sync priority merging and BotProfileModal portrait glow gating work cleanly', () => {
+  assert.equal(E.pickHigherPriorityRigSyncKind(null, 'paint'), 'paint');
+  assert.equal(E.pickHigherPriorityRigSyncKind('paint', 'character'), 'character');
+  assert.equal(E.pickHigherPriorityRigSyncKind('character', 'paint'), 'character');
+  assert.equal(E.pickHigherPriorityRigSyncKind('theme', 'evolution'), 'evolution');
+
+  const event: E.CharacterRigSyncEvent = {
+    syncId: 5,
+    characterId: 'sprout',
+    kind: 'character',
+    evolutionTier: 2
+  };
+
+  assert.equal(E.shouldTriggerPortraitSyncGlow(false, event, 0, 'sprout'), false);
+  assert.equal(E.shouldTriggerPortraitSyncGlow(true, null, 0, 'sprout'), false);
+  assert.equal(E.shouldTriggerPortraitSyncGlow(true, event, 5, 'sprout'), false);
+  assert.equal(E.shouldTriggerPortraitSyncGlow(true, event, 4, 'nova'), false);
+  assert.equal(E.shouldTriggerPortraitSyncGlow(true, event, 4, 'sprout'), true);
+
+  const worldSrc = fs.readFileSync('src/three/worldScene.ts', 'utf8');
+  assert.match(worldSrc, /onCharacterSyncComplete\?\.\(/);
+  assert.match(worldSrc, /pendingRigSync/);
+
+  const profileSrc = fs.readFileSync('src/components/BotProfileModal.tsx', 'utf8');
+  assert.match(profileSrc, /data-testid="profile-header-portrait"/);
+  assert.match(profileSrc, /anim-portrait-sync-ping/);
+  assert.match(profileSrc, /anim-portrait-sync-glow/);
+});
+
+test('WebGL context loss and shaderSource guards handle lost contexts cleanly', async () => {
+  const { isWebGLContextLost, isWebGLContextError } = await import('../three/materials');
+
+  assert.equal(isWebGLContextLost(null), true);
+  assert.equal(isWebGLContextLost({ getContext: () => ({ isContextLost: () => true }) } as never), true);
+  assert.equal(isWebGLContextLost({ getContext: () => ({ isContextLost: () => false }) } as never), false);
+
+  assert.equal(
+    isWebGLContextError(
+      new TypeError("Argument 1 ('shader') to WebGL2RenderingContext.shaderSource must be an instance of WebGLShader")
+    ),
+    true
+  );
+  assert.equal(isWebGLContextError(new Error('unrelated error')), false);
+
+  const worldSrc = fs.readFileSync('src/three/worldScene.ts', 'utf8');
+  assert.match(worldSrc, /isWebGLContextLost\(this\.renderer\)/);
+  assert.match(worldSrc, /isWebGLContextError\(err\)/);
+
+  const pipelineSrc = fs.readFileSync('src/three/renderPipeline.ts', 'utf8');
+  assert.match(pipelineSrc, /isWebGLContextLost\(this\.renderer\)/);
+
+  const portraitSrc = fs.readFileSync('src/three/characterPortraitRenderer.ts', 'utf8');
+  assert.match(portraitSrc, /forceContextLoss\(\)/);
+  assert.match(portraitSrc, /isWebGLContextLost\(renderer\)/);
+});
+
+
+

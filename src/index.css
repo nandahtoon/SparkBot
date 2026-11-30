@@ -646,6 +646,69 @@ input:focus-visible {
   animation: travelBeaconPulse 650ms ease-in-out infinite;
 }
 
+@keyframes portraitSyncGlow {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 var(--sync-glow-color, rgba(56, 189, 248, 0));
+  }
+  28% {
+    transform: scale(1.045);
+    box-shadow: 0 0 22px 4px var(--sync-glow-color, rgba(56, 189, 248, 0.55));
+  }
+  68% {
+    transform: scale(0.992);
+    box-shadow: 0 0 12px 1px var(--sync-glow-color, rgba(56, 189, 248, 0.25));
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 var(--sync-glow-color, rgba(56, 189, 248, 0));
+  }
+}
+
+@keyframes portraitSyncPingRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.78;
+  }
+  65% {
+    transform: scale(1.28);
+    opacity: 0.28;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes portraitSyncSheen {
+  0% {
+    transform: translateX(-135%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translateX(145%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.anim-portrait-sync-glow {
+  animation: portraitSyncGlow 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, box-shadow;
+}
+
+.anim-portrait-sync-ping {
+  animation: portraitSyncPingRing 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.anim-portrait-sync-sheen {
+  animation: portraitSyncSheen 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-bob,
   .anim-pop,
@@ -685,7 +748,10 @@ input:focus-visible {
   .anim-travel-banner,
   .anim-jet-flame,
   .anim-travel-spark,
-  .anim-biome-beacon {
+  .anim-biome-beacon,
+  .anim-portrait-sync-glow,
+  .anim-portrait-sync-ping,
+  .anim-portrait-sync-sheen {
     animation: none !important;
     transition: none !important;
   }

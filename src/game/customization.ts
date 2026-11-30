@@ -158,6 +158,111 @@ export function normalizeBotCharacter(id?: string | null): BotCharacterId {
   return 'sparkbot';
 }
 
+export type BotSignaturePoseStyle =
+  | 'workshop_nod'
+  | 'forest_hop'
+  | 'owl_glide'
+  | 'scout_salute'
+  | 'star_float'
+  | 'pure_charge'
+  | 'hero_vanguard';
+
+export interface BotCharacterVisualProfile {
+  id: BotCharacterId;
+  poseStyle: BotSignaturePoseStyle;
+  signatureLabel: string;
+  primarySparkHex: number;
+  secondarySparkHex: number;
+  laserBeamHex: number;
+  idleCadence: number;
+  celebrateBounceAmp: number;
+  tierAuraStrength: number;
+}
+
+export const BOT_CHARACTER_PROFILES: Record<BotCharacterId, BotCharacterVisualProfile> = {
+  sparkbot: {
+    id: 'sparkbot',
+    poseStyle: 'workshop_nod',
+    signatureLabel: 'Gear Whiz',
+    primarySparkHex: 0xfbbf24,
+    secondarySparkHex: 0x38bdf8,
+    laserBeamHex: 0x38bdf8,
+    idleCadence: 1.0,
+    celebrateBounceAmp: 0.24,
+    tierAuraStrength: 0.9
+  },
+  sprout: {
+    id: 'sprout',
+    poseStyle: 'forest_hop',
+    signatureLabel: 'Trail Bounce',
+    primarySparkHex: 0x4ade80,
+    secondarySparkHex: 0xfb923c,
+    laserBeamHex: 0x34d399,
+    idleCadence: 1.18,
+    celebrateBounceAmp: 0.34,
+    tierAuraStrength: 0.95
+  },
+  nova: {
+    id: 'nova',
+    poseStyle: 'owl_glide',
+    signatureLabel: 'Sky Glide',
+    primarySparkHex: 0x38bdf8,
+    secondarySparkHex: 0xfbbf24,
+    laserBeamHex: 0x7dd3fc,
+    idleCadence: 0.92,
+    celebrateBounceAmp: 0.28,
+    tierAuraStrength: 1.05
+  },
+  robobuddy: {
+    id: 'robobuddy',
+    poseStyle: 'scout_salute',
+    signatureLabel: 'Star Scout',
+    primarySparkHex: 0x60a5fa,
+    secondarySparkHex: 0xfde047,
+    laserBeamHex: 0x60a5fa,
+    idleCadence: 1.12,
+    celebrateBounceAmp: 0.3,
+    tierAuraStrength: 1.0
+  },
+  learnbot: {
+    id: 'learnbot',
+    poseStyle: 'star_float',
+    signatureLabel: 'Orbit Float',
+    primarySparkHex: 0xfacc15,
+    secondarySparkHex: 0x38bdf8,
+    laserBeamHex: 0xfde047,
+    idleCadence: 0.96,
+    celebrateBounceAmp: 0.26,
+    tierAuraStrength: 1.05
+  },
+  sparkpure: {
+    id: 'sparkpure',
+    poseStyle: 'pure_charge',
+    signatureLabel: 'Bolt Surge',
+    primarySparkHex: 0x22d3ee,
+    secondarySparkHex: 0xf8fafc,
+    laserBeamHex: 0x22d3ee,
+    idleCadence: 1.05,
+    celebrateBounceAmp: 0.29,
+    tierAuraStrength: 1.15
+  },
+  sparkhero: {
+    id: 'sparkhero',
+    poseStyle: 'hero_vanguard',
+    signatureLabel: 'Vanguard',
+    primarySparkHex: 0xff8a00,
+    secondarySparkHex: 0x22d3ee,
+    laserBeamHex: 0xff8a00,
+    idleCadence: 1.14,
+    celebrateBounceAmp: 0.33,
+    tierAuraStrength: 1.25
+  }
+};
+
+export function getBotCharacterProfile(id?: string | null): BotCharacterVisualProfile {
+  return BOT_CHARACTER_PROFILES[normalizeBotCharacter(id)];
+}
+
 export type BotEvolutionTier = 1 | 2 | 3 | 4;
 
 export interface BotEvolutionInfo {
@@ -186,6 +291,15 @@ export function computeBotEvolutionInfo(
   if (stars >= 22) return BOT_EVOLUTION_TIERS[2];
   if (stars >= 10) return BOT_EVOLUTION_TIERS[1];
   return BOT_EVOLUTION_TIERS[0];
+}
+
+export function detectEvolutionTierUpgrade(
+  prevStars: number,
+  nextStars: number
+): BotEvolutionInfo | null {
+  const prevInfo = computeBotEvolutionInfo(prevStars);
+  const nextInfo = computeBotEvolutionInfo(nextStars);
+  return nextInfo.tier > prevInfo.tier ? nextInfo : null;
 }
 
 export interface EnergyWingParticleProfile {
@@ -528,3 +642,40 @@ export function upsertSavedPaintTheme(
 export function deleteSavedPaintTheme(themes: SavedPaintTheme[], id: string): SavedPaintTheme[] {
   return themes.filter((t) => t.id !== id);
 }
+
+export type CharacterRigSyncKind = 'character' | 'paint' | 'theme' | 'evolution' | 'chassis';
+
+export interface CharacterRigSyncEvent {
+  syncId: number;
+  characterId: BotCharacterId;
+  kind: CharacterRigSyncKind;
+  evolutionTier: BotEvolutionTier;
+}
+
+const RIG_SYNC_PRIORITY: Record<CharacterRigSyncKind, number> = {
+  paint: 1,
+  theme: 2,
+  chassis: 3,
+  evolution: 4,
+  character: 5
+};
+
+export function pickHigherPriorityRigSyncKind(
+  current: CharacterRigSyncKind | null,
+  incoming: CharacterRigSyncKind
+): CharacterRigSyncKind {
+  if (!current) return incoming;
+  return RIG_SYNC_PRIORITY[incoming] >= RIG_SYNC_PRIORITY[current] ? incoming : current;
+}
+
+export function shouldTriggerPortraitSyncGlow(
+  modalVisible: boolean,
+  event: CharacterRigSyncEvent | null,
+  lastSeenSyncId: number,
+  activeCharacter: BotCharacterId
+): boolean {
+  if (!modalVisible || !event) return false;
+  if (event.syncId <= lastSeenSyncId) return false;
+  return normalizeBotCharacter(event.characterId) === normalizeBotCharacter(activeCharacter);
+}
+

@@ -16,6 +16,7 @@ import {
   createEmptyChassis,
   DECAL_LABELS,
   deleteSavedPaintTheme,
+  detectEvolutionTierUpgrade,
   evaluateBonusStar,
   generateDailyChallenge,
   getActiveDailyStreak,
@@ -41,8 +42,10 @@ import {
   type ActionDashMetrics,
   type AudioSettings,
   type BotCharacterId,
+  type BotEvolutionInfo,
   type BotEvolutionTier,
   type BotThemeId,
+  type CharacterRigSyncEvent,
   type ChassisGrid,
   type CircuitGrid,
   type CodeBlock,
@@ -305,12 +308,14 @@ export default function App() {
   const [selectedPaintPart, setSelectedPaintPart] = useState<PaintPartKey>('chassis');
   const [activeDemo, setActiveDemo] = useState<DemoRequest | null>(null);
   const [upgradedPillars, setUpgradedPillars] = useState<AcademyPillarId[]>([]);
+  const [upgradedEvolution, setUpgradedEvolution] = useState<BotEvolutionInfo | null>(null);
   const [milestoneCelebration, setMilestoneCelebration] =
     useState<MilestoneCelebrationEvent | null>(null);
   const [webglLost, setWebglLost] = useState(false);
   const [workshopAutoSpin, setWorkshopAutoSpin] = useState(false);
   const [inspect3D, setInspect3D] = useState(false);
   const [installPhase, setInstallPhase] = useState<'idle' | 'working' | 'celebrating'>('idle');
+  const [characterRigSync, setCharacterRigSync] = useState<CharacterRigSyncEvent | null>(null);
   const [robotSpeech, setRobotSpeech] = useState<(RobotSpeechEvent & { id: number }) | null>(null);
   const [headPoint, setHeadPoint] = useState<HeadScreenPoint | null>(null);
 
@@ -807,6 +812,7 @@ export default function App() {
       setLastFailedSim(null);
       setBugFixerEarned(false);
       setNewlyUnlockedFacts([]);
+      setUpgradedEvolution(null);
       setMilestoneCelebration(null);
       if (milestoneTimerRef.current !== null) {
         window.clearTimeout(milestoneTimerRef.current);
@@ -1046,6 +1052,42 @@ export default function App() {
       setNewlyUnlockedFacts(unlocks.newlyUnlockedFacts);
       setUpgradedPillars(unlocks.newlyUpgradedBadges.map((b) => b.id));
 
+      let upgradedEvo: BotEvolutionInfo | null = null;
+      if (
+        !cur.currentLevel.isDaily &&
+        !cur.currentLevel.isSandbox &&
+        !cur.currentLevel.isClassCode &&
+        !cur.currentLevel.isDebug
+      ) {
+        const prevTotalStars = computeTotalStarsEarned(cur.save);
+        if (cur.currentLevel.isBonus) {
+          const oldRec = cur.save.bonusStars[cur.currentLevel.id];
+          const oldStars = typeof oldRec === 'object' ? oldRec.stars : typeof oldRec === 'number' ? oldRec : 0;
+          const oldBonus = typeof oldRec === 'object' ? oldRec.bonusStar : false;
+          const simulatedSave: SaveProfile = {
+            ...cur.save,
+            bonusStars: {
+              ...cur.save.bonusStars,
+              [cur.currentLevel.id]: {
+                stars: Math.max(oldStars, starRes.stars),
+                bonusStar: oldBonus || isBonusStar
+              }
+            }
+          };
+          upgradedEvo = detectEvolutionTierUpgrade(prevTotalStars, computeTotalStarsEarned(simulatedSave));
+        } else {
+          const simulatedSave: SaveProfile = {
+            ...cur.save,
+            stars: {
+              ...cur.save.stars,
+              [cur.currentLevel.id]: Math.max(cur.save.stars[cur.currentLevel.id] || 0, starRes.stars)
+            }
+          };
+          upgradedEvo = detectEvolutionTierUpgrade(prevTotalStars, computeTotalStarsEarned(simulatedSave));
+        }
+      }
+      setUpgradedEvolution(upgradedEvo);
+
       const usedLoop =
         programHasBlockType(cur.program, 'LOOP') || programHasBlockType(cur.functionBody, 'LOOP');
       const usedIf =
@@ -1135,6 +1177,10 @@ export default function App() {
         setMode('VICTORY');
         worldRef.current?.setMode('VICTORY');
         SFX.victoryStars(starRes.stars);
+        if (upgradedEvo) {
+          worldRef.current?.triggerEvolutionUpgradeEffect(upgradedEvo.tier);
+          SFX.milestoneUnlock('both');
+        }
         if (unlocks.shouldCelebrate) {
           triggerMilestoneCelebration(unlocks.newlyUnlockedFacts, unlocks.newlyUpgradedBadges);
         }
@@ -1330,6 +1376,12 @@ export default function App() {
           const newFactIds=unlocks.newlyUnlockedFacts.map((f)=>f.id);
           setNewlyUnlockedFacts(unlocks.newlyUnlockedFacts);
           setUpgradedPillars(unlocks.newlyUpgradedBadges.map((b)=>b.id));
+          const previewClear=awardSpatialClear(curSave,level,campaign,metrics);
+          const spatialEvo=detectEvolutionTierUpgrade(
+            computeTotalStarsEarned(curSave),
+            computeTotalStarsEarned(previewClear)
+          );
+          setUpgradedEvolution(spatialEvo);
           setSave(prev=>{
             const clearNext=awardSpatialClear(prev,level,campaign,metrics);
             if(clearNext===prev)return prev;
@@ -1349,6 +1401,10 @@ export default function App() {
           });
           setSpatialVictory(true);setLastVictorySpeedRun(null);setMode('VICTORY');worldRef.current?.setMode('VICTORY');
           SFX.victoryStars(3);HAPTICS.trigger('victory');
+          if(spatialEvo){
+            worldRef.current?.triggerEvolutionUpgradeEffect(spatialEvo.tier);
+            SFX.milestoneUnlock('both');
+          }
         }
       }
       return; // Never grant arcade rewards for the campaign phase.
@@ -1468,6 +1524,7 @@ export default function App() {
             }
           },
           onCodeCameraPresetChange: (preset) => setCodeCameraPreset(preset),
+          onCharacterSyncComplete: (sync) => setCharacterRigSync(sync),
           onWebglLost: (lost) => setWebglLost(lost)
         });
         worldRef.current = ctrl;
@@ -2139,7 +2196,11 @@ export default function App() {
       const nextTheme = normalizeBotTheme(prev.botTheme);
       const curPaint = normalizePaintConfig(prev.paintBooth, nextTheme, normChar);
       const armDefaultHex =
-        normChar === 'sparkpure' || normChar === 'sparkhero' ? '#ffffff' : def.defaultAccentHex;
+        normChar === 'sparkpure' || normChar === 'sparkhero'
+          ? '#ffffff'
+          : normChar === 'sparkbot'
+            ? '#dbeafe'
+            : def.defaultAccentHex;
       const nextPaint = setPartPaint(
         setPartPaint(
           setPartPaint(curPaint, 'chassis', { color: def.defaultBodyHex }),
@@ -3381,6 +3442,7 @@ export default function App() {
         profileName={activeProfileName}
         activeCharacter={activeCharacter}
         evolutionInfo={activeEvolutionInfo}
+        characterRigSync={characterRigSync}
         totalStars={totalStarsEarned}
         totalBolts={save.totalBolts}
         savedThemes={savedPaintThemes}
@@ -3625,6 +3687,7 @@ export default function App() {
         isDebugMission={Boolean(currentLevel.isDebug)}
         debugBoltReward={lastDebugBoltReward}
         upgradedPillars={upgradedPillars}
+        upgradedEvolution={upgradedEvolution}
         speedRun={lastVictorySpeedRun}
         bugFixerBonus={bugFixerEarned}
         unlockedFacts={newlyUnlockedFacts}

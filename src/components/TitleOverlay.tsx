@@ -32,7 +32,8 @@ import {
   type TrackTile
 } from '../game/engine';
 import { SFX } from '../game/audio';
-import { HazardIcon, SparkBotEmblem } from './Icons';
+import { HazardIcon } from './Icons';
+import { CharacterPortrait } from './CharacterPortrait';
 import { MuteIndicator, useMuteFlash } from './MuteIndicator';
 import { OfflineIndicator } from './OfflineIndicator';
 import { FullscreenToggleButton } from './FullscreenToggleButton';
@@ -174,20 +175,11 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-slate-800 sm:h-8 sm:w-8"
               style={{ borderColor: charDef.accentCss }}
             >
-              {charDef.portraitUrl ? (
-                <img
-                  src={charDef.portraitUrl}
-                  alt={charDef.name}
-                  className="h-full w-full object-cover"
-                  style={{
-                    objectPosition: charDef.portraitPosition,
-                    transform: `scale(${charDef.portraitScale})`,
-                    transformOrigin: charDef.portraitOrigin
-                  }}
-                />
-              ) : (
-                <SparkBotEmblem className="h-5 w-5 sm:h-6 sm:w-6" />
-              )}
+              <CharacterPortrait
+                characterId={activeCharacter}
+                variant="avatar"
+                alt={charDef.name}
+              />
             </div>
             <div className="flex min-w-0 items-center gap-1.5">
               <span

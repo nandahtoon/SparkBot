@@ -2,20 +2,46 @@ import * as THREE from 'three';
 import type { DecalId } from '../game/customization';
 import { createChibiCraftTextures } from './botChibiCraft';
 
+let cachedSoftwareGl: boolean | null = null;
+
 export function detectSoftwareGl(): boolean {
+  if (cachedSoftwareGl !== null) return cachedSoftwareGl;
   if (typeof document === 'undefined') return false;
   try {
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return true;
+    if (!gl) {
+      cachedSoftwareGl = true;
+      return true;
+    }
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) || '');
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    cachedSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    return cachedSoftwareGl;
+  } catch {
+    cachedSoftwareGl = true;
+    return true;
+  }
+}
+
+export function isWebGLContextLost(renderer: THREE.WebGLRenderer | null | undefined): boolean {
+  if (!renderer) return true;
+  try {
+    const gl = renderer.getContext();
+    return Boolean(gl && typeof gl.isContextLost === 'function' && gl.isContextLost());
   } catch {
     return true;
   }
+}
+
+export function isWebGLContextError(err: unknown): boolean {
+  if (err === null || err === undefined) return false;
+  const msg = err instanceof Error ? `${err.name} ${err.message} ${err.stack ?? ''}` : String(err);
+  return /WebGLShader|shaderSource|WebGLProgram|context.*lost|isContextLost|getProgramInfoLog|createShader/i.test(
+    msg
+  );
 }
 
 export function scheduleAfterDraw(
