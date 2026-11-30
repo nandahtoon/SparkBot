@@ -2,7 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import type {CodeBlock} from './types';
-import {RESCUE_SITES,interactRescue,rescueGuide,type RescuePhase} from './spatialRescue';
+import {
+  getRescueGroundY,
+  interactRescue,
+  isPointBlockedInRescue,
+  RESCUE_COLLIDERS,
+  RESCUE_SITES,
+  rescueGuide,
+  type RescuePhase
+} from './spatialRescue';
 import {getLevelById} from './levels';
 import {createEmptyChassis,simulateProgram,findShortestTrackPlan,computeChassisInfo} from './simulator';
 import {createInitialPlanetMetrics,derivePlanetCapabilities,getPlanetGroundY,PLANET_BOUNDS} from './planetAdventure';
@@ -54,4 +62,25 @@ test('real world updates physical proximity and carries the rescued robot to bas
  assert.match(world,/core.active=false;core.group.visible=false/);
  assert.match(app,/requiresSpatialExpedition\(cur.currentLevel\)/);
  assert.match(hud,/disabled=\{!metrics.rescueReady\}/);
+});
+
+test('Level 13 Rescue uses distinct Citadel Outpost terrain, solid colliders, and isolates alien crater world',()=>{
+ assert.ok(RESCUE_COLLIDERS.length >= 6);
+ for(const pt of Object.values(RESCUE_SITES)){
+  assert.equal(getRescueGroundY(pt.x,pt.z),0);
+  assert.equal(isPointBlockedInRescue(pt.x,pt.z),false);
+ }
+ assert.equal(isPointBlockedInRescue(5,-8.95),true);
+ assert.equal(isPointBlockedInRescue(-4,-21.15),true);
+
+ const rescueSrc=fs.readFileSync('src/three/rescueScene.ts','utf8');
+ assert.match(rescueSrc,/deckSlate/);
+ assert.match(rescueSrc,/conduitTool/);
+ assert.match(rescueSrc,/pylonCoords/);
+ assert.match(rescueSrc,/dishPivot/);
+
+ const worldSrc=fs.readFileSync('src/three/worldScene.ts','utf8');
+ assert.match(worldSrc,/0x1a1230/);
+ assert.match(worldSrc,/getRescueGroundY/);
+ assert.match(worldSrc,/isPointBlockedInRescue/);
 });

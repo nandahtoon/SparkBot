@@ -7,7 +7,8 @@ import {
   createEmptyChassis,
   defaultSaveProfile,
   getLevelById,
-  LEVELS
+  LEVELS,
+  simulateProgram
 } from './engine';
 import {
   ACADEMY_PILLARS,
@@ -422,3 +423,55 @@ test('Milestone particle burst generator and sound profiles scale cleanly for st
     MILESTONE_SOUND_PROFILES.badge.notesHz
   );
 });
+
+test('Parsons starter templates for Levels 13, 17, 18, 19, 20, and 24 solve cleanly when the 1 missing block is added', () => {
+  const makeChassis = (opts: { treads?: boolean; thrusters?: boolean; booster?: boolean }) => {
+    const c = createEmptyChassis();
+    c[2][1] = opts.treads ? 'treads' : 'wheels';
+    c[1][2] = 'laser';
+    if (opts.thrusters) c[1][0] = 'thrusters';
+    if (opts.booster) c[0][1] = 'booster';
+    return c;
+  };
+
+  // Level 13: add MOVE to ELSE lane inside nested IF
+  const l13 = getLevelById(13)!;
+  const p13 = buildParsonsStarterTemplate(l13);
+  p13.blocks[0].children![0].children![0].elseChildren!.push({ id: 'fix13', type: 'MOVE' });
+  assert.equal(simulateProgram(l13, makeChassis({}), p13.blocks).status, 'win');
+
+  // Level 17: add MOVE inside inner LOOP
+  const l17 = getLevelById(17)!;
+  const p17 = buildParsonsStarterTemplate(l17);
+  p17.blocks[0].children![0].children!.push({ id: 'fix17', type: 'MOVE' });
+  const r17 = simulateProgram(l17, makeChassis({}), p17.blocks);
+  assert.equal(r17.status, 'win');
+  assert.ok(countBlocks(p17.blocks) <= l17.parBlocks);
+
+  // Level 18: add JUMP inside LOOP 3x
+  const l18 = getLevelById(18)!;
+  const p18 = buildParsonsStarterTemplate(l18);
+  p18.blocks[0].children!.push({ id: 'fix18', type: 'JUMP' });
+  assert.equal(simulateProgram(l18, makeChassis({ treads: true, thrusters: true }), p18.blocks).status, 'win');
+
+  // Level 19: add BOOST inside IF [RAMP]
+  const l19 = getLevelById(19)!;
+  const p19 = buildParsonsStarterTemplate(l19);
+  p19.blocks[0].children![0].children!.push({ id: 'fix19', type: 'BOOST' });
+  assert.equal(simulateProgram(l19, makeChassis({ booster: true }), p19.blocks).status, 'win');
+
+  // Level 20: add MOVE inside ELSE lane
+  const l20 = getLevelById(20)!;
+  const p20 = buildParsonsStarterTemplate(l20);
+  p20.blocks[0].children![0].children![0].elseChildren!.push({ id: 'fix20', type: 'MOVE' });
+  assert.equal(simulateProgram(l20, makeChassis({}), p20.blocks).status, 'win');
+
+  // Level 24: add 1 MOVE after fixed LOOP 3x [MOVE, JUMP]
+  const l24 = getLevelById(24)!;
+  const p24 = buildParsonsStarterTemplate(l24);
+  p24.blocks.push({ id: 'fix24', type: 'MOVE' });
+  const r24 = simulateProgram(l24, makeChassis({ thrusters: true }), p24.blocks);
+  assert.equal(r24.status, 'win');
+  assert.ok(countBlocks(p24.blocks) <= l24.parBlocks);
+});
+

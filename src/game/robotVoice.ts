@@ -137,6 +137,30 @@ export const CHARACTER_VOCAL_PROFILES: Record<BotCharacterId, CharacterVocalProf
     voiceKeywords: ['jenny', 'samantha', 'karen', 'natural', 'aria'],
     ttsRateOffset: 0.01,
     ttsPitchOffset: 0.05
+  },
+  sparkpure: {
+    id: 'sparkpure',
+    pitchScale: 1.04,
+    formantScale: 1.03,
+    vibratoRateScale: 1.04,
+    vibratoDepthScale: 0.98,
+    sparkleGain: 0.28,
+    warmthCutoffHz: 4650,
+    voiceKeywords: ['samantha', 'aria', 'daniel', 'natural'],
+    ttsRateOffset: 0.01,
+    ttsPitchOffset: 0.02
+  },
+  sparkhero: {
+    id: 'sparkhero',
+    pitchScale: 1.1,
+    formantScale: 0.97,
+    vibratoRateScale: 1.1,
+    vibratoDepthScale: 1.08,
+    sparkleGain: 0.32,
+    warmthCutoffHz: 4950,
+    voiceKeywords: ['daniel', 'alex', 'samantha', 'google us english'],
+    ttsRateOffset: 0.02,
+    ttsPitchOffset: 0.04
   }
 };
 
