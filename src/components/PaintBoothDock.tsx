@@ -3,6 +3,7 @@ import {
   AlignJustify,
   Ban,
   BookmarkPlus,
+  CarFront,
   Check,
   ChevronDown,
   ChevronUp,
@@ -12,20 +13,27 @@ import {
   Leaf,
   Paintbrush,
   Palette,
+  Plane,
   RotateCcw,
   Sparkles,
   Star,
   Trash2,
+  Wrench,
   Zap
 } from 'lucide-react';
 import {
   BOT_CHARACTERS,
+  BOT_EVOLUTION_TIERS,
+  BOT_TRANSFORM_MODES,
   DECAL_LABELS,
   DECAL_ORDER,
+  isSparkEditionCharacter,
   PAINT_COLOR_SWATCHES,
   PAINT_PART_LABELS,
   PAINT_PART_ORDER,
   type BotCharacterId,
+  type BotEvolutionTier,
+  type BotTransformMode,
   type ChassisGrid,
   type DecalId,
   type PaintBoothConfig,
@@ -43,6 +51,11 @@ interface PaintBoothDockProps {
   selectedPart: PaintPartKey;
   savedThemes: SavedPaintTheme[];
   camera: WorkshopCameraControls;
+  evolutionPreviewTier?: BotEvolutionTier | null;
+  activeEvolutionTier?: BotEvolutionTier;
+  onPreviewEvolutionTier?: (tier: BotEvolutionTier | null) => void;
+  transformModePreview?: BotTransformMode | null;
+  onPreviewTransformMode?: (mode: BotTransformMode | null) => void;
   onSelectPart: (part: PaintPartKey) => void;
   onUpdatePartPaint: (part: PaintPartKey, patch: Partial<PartPaintSpec>, announce?: boolean) => void;
   onSaveTheme: (name: string) => void;
@@ -72,6 +85,11 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
   selectedPart,
   savedThemes,
   camera,
+  evolutionPreviewTier = null,
+  activeEvolutionTier = 1,
+  onPreviewEvolutionTier,
+  transformModePreview = null,
+  onPreviewTransformMode,
   onSelectPart,
   onUpdatePartPaint,
   onSaveTheme,
@@ -203,6 +221,94 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
 
         {!collapsed && (
           <>
+            {/* Optional Evolution Armor & Transformation Mode Preview for SparkBot Pure & Hero */}
+            {isSparkEditionCharacter(activeCharacter) && (onPreviewEvolutionTier || onPreviewTransformMode) && (
+              <div className="no-scrollbar touch-pan-x mt-1.5 flex items-center gap-1 overflow-x-auto pb-0.5">
+                {onPreviewEvolutionTier && (
+                  <>
+                    <span className="shrink-0 pr-1 text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                      Armor:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onPreviewEvolutionTier(null)}
+                      className={`flex h-7 shrink-0 items-center rounded-lg border px-2 text-[11px] font-black transition-all active:scale-95 ${
+                        evolutionPreviewTier === null
+                          ? 'border-cyan-300 bg-cyan-500/25 text-cyan-100'
+                          : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-cyan-400'
+                      }`}
+                    >
+                      Auto (★)
+                    </button>
+                    {BOT_EVOLUTION_TIERS.map((evo) => {
+                      const selected =
+                        evolutionPreviewTier === evo.tier ||
+                        (evolutionPreviewTier === null && activeEvolutionTier === evo.tier);
+                      return (
+                        <button
+                          key={evo.tier}
+                          type="button"
+                          data-evo-tier={evo.tier}
+                          onClick={() => onPreviewEvolutionTier(evo.tier)}
+                          className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-black transition-all active:scale-95 ${
+                            evolutionPreviewTier === evo.tier
+                              ? 'border-amber-300 bg-amber-400/20 text-amber-100 shadow-[0_0_8px_rgba(251,191,36,0.28)]'
+                              : selected
+                                ? 'border-cyan-400/70 bg-cyan-500/15 text-cyan-100'
+                                : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-sky-400'
+                          }`}
+                        >
+                          <span>{evo.levelBadge}</span>
+                          <span className="text-[10px] text-slate-300">{evo.title}</span>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+
+                {onPreviewTransformMode && (
+                  <>
+                    <span className="shrink-0 pl-2 pr-1 text-[10px] font-black uppercase tracking-wider text-sky-300">
+                      Mode:
+                    </span>
+                    <button
+                      type="button"
+                      data-transform-mode="auto"
+                      onClick={() => onPreviewTransformMode(null)}
+                      className={`flex h-7 shrink-0 items-center rounded-lg border px-2 text-[11px] font-black transition-all active:scale-95 ${
+                        transformModePreview === null
+                          ? 'border-sky-300 bg-sky-500/25 text-sky-100'
+                          : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-sky-400'
+                      }`}
+                    >
+                      Auto
+                    </button>
+                    {BOT_TRANSFORM_MODES.map((tm) => {
+                      const active = transformModePreview === tm.id;
+                      const ModeIcon =
+                        tm.id === 'drive' ? CarFront : tm.id === 'flight' ? Plane : Wrench;
+                      return (
+                        <button
+                          key={tm.id}
+                          type="button"
+                          data-transform-mode={tm.id}
+                          onClick={() => onPreviewTransformMode(tm.id)}
+                          className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-black transition-all active:scale-95 ${
+                            active
+                              ? 'border-cyan-300 bg-cyan-500/25 text-white shadow-[0_0_10px_rgba(34,211,238,0.3)]'
+                              : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-cyan-400'
+                          }`}
+                        >
+                          <ModeIcon className="h-3 w-3" />
+                          <span>{tm.label}</span>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+            )}
+
             {/* Row 2: Individual Robot Part Selector Tabs */}
             <div
               role="tablist"
