@@ -1173,6 +1173,23 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
     assert.equal(visible('v3-edition-core'),false);
     assert.equal(visible('v3-edition-face'),false);
     assert.equal(visible('v3-heart-core'),true);
+    // Decorative chest identity must clear the functional front tool and restore on removal.
+    const toolGrid=E.createEmptyChassis();toolGrid[1][2]='laser';
+    const tool=get('v3-front-tool-mount');
+    const toolOrigin=tool.position.clone();
+    for(const id of ['sparkbot','sparkpure','sparkhero'] as const){
+      rig.setCharacter(id);
+      const emblem=get(id==='sparkbot'?'v3-heart-emblem':'v3-edition-core');
+      rig.applyChassis(toolGrid);
+      assert.equal(visible('v3-front-tool-mount'),true);
+      assert.equal(emblem.scale.x,.35);
+      assert.ok(emblem.position.y>0);
+      assert.deepEqual(tool.position.toArray(),toolOrigin.toArray());
+      rig.applyChassis(E.createEmptyChassis());
+      assert.equal(emblem.scale.x,1);
+      assert.deepEqual(emblem.position.toArray(),[0,0,0]);
+    }
+    rig.setCharacter('sparkbot');
     // Preserve every track hardware transform while reducing repeated draw submissions.
     const trackGrid = E.createEmptyChassis();
     trackGrid[2][0] = 'treads';
