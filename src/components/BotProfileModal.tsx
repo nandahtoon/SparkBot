@@ -17,7 +17,6 @@ import {
   BOT_CHARACTER_ORDER,
   BOT_CHARACTERS,
   type BotCharacterId,
-  type BotEvolutionInfo,
   type SavedPaintTheme
 } from '../game/engine';
 import { MAX_PROFILE_NAME_LENGTH } from '../game/profileStorage';
@@ -28,7 +27,6 @@ interface BotProfileModalProps {
   visible: boolean;
   profileName: string;
   activeCharacter: BotCharacterId;
-  evolutionInfo?: BotEvolutionInfo;
   totalStars: number;
   totalBolts: number;
   savedThemes: SavedPaintTheme[];
@@ -49,7 +47,6 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
   visible,
   profileName,
   activeCharacter,
-  evolutionInfo,
   totalStars,
   totalBolts,
   savedThemes,
@@ -283,14 +280,6 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                     <span className="text-sky-200">{activeDef.name}</span>
                     <span className="text-slate-600" aria-hidden="true">·</span>
                     <span className="truncate text-slate-400">{activeDef.title}</span>
-                    {evolutionInfo && (activeCharacter === 'sparkpure' || activeCharacter === 'sparkhero') && (
-                      <>
-                        <span className="text-slate-600" aria-hidden="true">·</span>
-                        <span className="rounded-md border border-cyan-400/50 bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-black text-cyan-200">
-                          {evolutionInfo.levelBadge} {evolutionInfo.title}
-                        </span>
-                      </>
-                    )}
                   </div>
                 </>
               )}
@@ -518,11 +507,6 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                               src={charDef.portraitUrl}
                               alt={charDef.name}
                               className="h-full w-full object-cover"
-                              style={{
-                                objectPosition: charDef.portraitPosition,
-                                transform: `scale(${charDef.portraitScale})`,
-                                transformOrigin: charDef.portraitOrigin
-                              }}
                             />
                           ) : (
                             <SparkBotEmblem className="h-8 w-8" />

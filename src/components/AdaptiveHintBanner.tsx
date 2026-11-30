@@ -92,24 +92,24 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
       data-testid="adaptive-hint-banner"
       data-hint-tier={hint.tier}
       data-hint-phase={hint.phase}
-      className={`pointer-events-auto anim-pop flex w-full max-w-4xl flex-row items-center justify-between gap-2.5 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md sm:px-3.5 sm:py-2.5 ${tierTone}`}
+      className={`pointer-events-auto anim-pop flex w-full max-w-4xl flex-row items-center justify-between gap-1.5 rounded-xl border px-2 py-1 shadow-lg backdrop-blur-md sm:gap-2 sm:px-2.5 sm:py-1.5 ${tierTone}`}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/90">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/90">
           {hint.tier === 3 ? (
-            <Sparkles className={`h-4.5 w-4.5 ${iconTone}`} aria-hidden="true" />
+            <Sparkles className={`h-3.5 w-3.5 ${iconTone}`} aria-hidden="true" />
           ) : (
-            <Lightbulb className={`h-4.5 w-4.5 ${iconTone}`} aria-hidden="true" />
+            <Lightbulb className={`h-3.5 w-3.5 ${iconTone}`} aria-hidden="true" />
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col text-left">
-          <span className="truncate text-xs font-black text-white sm:text-sm">
+        <div className="flex min-w-0 flex-1 items-center gap-1 text-left">
+          <span className={`shrink-0 tabular text-[10px] font-black ${iconTone}`}>
+            {hint.tier}/3
+          </span>
+          <span className="truncate text-[11px] font-black text-white sm:text-xs">
             {shortHeadline}
           </span>
-          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-200 sm:text-xs">
-            {hint.clue}
-          </p>
         </div>
       </div>
 
@@ -127,9 +127,9 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
             }`}
           >
             {isSpeakingThisHint ? (
-              <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              <Square className="h-3 w-3 fill-current" aria-hidden="true" />
             ) : (
-              <Volume2 className="h-4 w-4" aria-hidden="true" />
+              <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </button>
         )}
@@ -140,7 +140,7 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
             type="button"
             onClick={onStepByStep}
             aria-label="Step By Step"
-            className="flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-sky-300/80 bg-sky-500/20 px-2.5 text-xs font-black text-sky-100 transition-transform hover:bg-sky-500/30 active:scale-95"
+            className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-sky-300/80 bg-sky-500/20 px-2 text-[11px] font-black text-sky-100 transition-transform hover:bg-sky-500/30 active:scale-95"
           >
             <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Step</span>
@@ -153,9 +153,9 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
             type="button"
             onClick={() => onOpenDemo(hint.demoTopic!, hint.demoCondition)}
             aria-label="Visual Demo"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cyan-300/80 bg-cyan-500/20 text-cyan-100 transition-transform hover:bg-cyan-500/30 active:scale-95"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-300/80 bg-cyan-500/20 text-cyan-100 transition-transform hover:bg-cyan-500/30 active:scale-95"
           >
-            <BookOpen className="h-4 w-4" aria-hidden="true" />
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
 
@@ -165,9 +165,9 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
             type="button"
             onClick={() => onApplyParsons(hint.parsonsTemplate!)}
             aria-label="Try Starter Blocks"
-            className="flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-500 px-2.5 text-xs font-black text-slate-950 transition-transform hover:bg-emerald-400 active:scale-95"
+            className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-300 bg-emerald-500 px-2 text-[11px] font-black text-slate-950 transition-transform hover:bg-emerald-400 active:scale-95"
           >
-            <Puzzle className="h-4 w-4" aria-hidden="true" />
+            <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Fix</span>
           </button>
         )}
@@ -178,9 +178,9 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
             type="button"
             onClick={onPlayGhostPreview}
             aria-label="Watch Ghost"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-500 text-slate-950 transition-transform hover:bg-emerald-400 active:scale-95"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-500 text-slate-950 transition-transform hover:bg-emerald-400 active:scale-95"
           >
-            <Ghost className="h-4 w-4" aria-hidden="true" />
+            <Ghost className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
 
@@ -190,7 +190,7 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
             type="button"
             onClick={onEscalateTier}
             aria-label="Next Hint"
-            className="flex h-10 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-amber-300/80 bg-amber-400 px-2.5 text-xs font-black text-slate-950 transition-transform hover:bg-amber-300 active:scale-95"
+            className="flex h-8 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-lg border border-amber-300/80 bg-amber-400 px-2 text-[11px] font-black text-slate-950 transition-transform hover:bg-amber-300 active:scale-95"
           >
             <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
             <span>+1</span>
@@ -205,9 +205,9 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
             onDismiss();
           }}
           aria-label="Dismiss Hint"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500 hover:text-white active:scale-95"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500 hover:text-white active:scale-95"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <X className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

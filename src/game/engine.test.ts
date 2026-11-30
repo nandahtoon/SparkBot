@@ -14,15 +14,7 @@ import {
 } from './robotVoice';
 import { computeBuildEquipmentGuide } from './buildHints';
 import * as Arcade from './arcadeGames';
-import {
-  BOT_MODE_TRANSITION_DURATION_MS,
-  BOT_MODE_TRANSITION_DURATION_SEC,
-  BOT_TRANSFORM_SOUND_PROFILES,
-  getPartPlacementSoundProfile,
-  getTransformTransitionSoundProfile,
-  PART_PLACEMENT_SOUND_PROFILES,
-  resolveTransformTransitionKey
-} from './partAudio';
+import { getPartPlacementSoundProfile, PART_PLACEMENT_SOUND_PROFILES } from './partAudio';
 import * as ActionTrail from './actionTrail';
 import * as ProfileStorage from './profileStorage';
 import * as PartTooltips from './partTooltips';
@@ -190,15 +182,7 @@ test('Paint Booth part colors, decals, and Bot Character normalization enforce s
   assert.equal(E.normalizeBotCharacter('sprout'), 'sprout');
   assert.equal(E.normalizeBotCharacter('robobuddy'), 'robobuddy');
   assert.equal(E.normalizeBotCharacter('learnbot'), 'learnbot');
-  assert.equal(E.normalizeBotCharacter('sparkpure'), 'sparkpure');
-  assert.equal(E.normalizeBotCharacter('sparkhero'), 'sparkhero');
   assert.equal(E.normalizeBotCharacter('unknown-bot'), 'sparkbot');
-
-  assert.equal(E.computeBotEvolutionInfo(0).tier, 1);
-  assert.equal(E.computeBotEvolutionInfo(10).tier, 2);
-  assert.equal(E.computeBotEvolutionInfo(22).tier, 3);
-  assert.equal(E.computeBotEvolutionInfo(40).tier, 4);
-  assert.equal(E.computeBotEvolutionInfo(0, 4).levelBadge, 'Lv.10');
 
   assert.equal(E.normalizeHexColor('#38BDF8', '#000000'), '#38bdf8');
   assert.equal(E.normalizeHexColor('not-a-color', '#f59e0b'), '#f59e0b');
@@ -208,10 +192,6 @@ test('Paint Booth part colors, decals, and Bot Character normalization enforce s
   const cfg = E.createDefaultPaintConfig('amber', 'learnbot');
   assert.equal(cfg.parts.chassis.color, E.BOT_CHARACTERS.learnbot.defaultBodyHex);
   assert.equal(cfg.parts.head.color, E.BOT_CHARACTERS.learnbot.defaultHeadHex);
-
-  const heroCfg = E.createDefaultPaintConfig('amber', 'sparkhero');
-  assert.equal(heroCfg.parts.chassis.color, '#ffffff');
-  assert.equal(E.BOT_CHARACTERS.sparkhero.defaultAccentHex, '#ff8a00');
 
   const painted = E.setPartPaint(cfg, 'wheels', { color: '#EC4899', decal: 'lightning' });
   assert.equal(painted.parts.wheels.color, '#ec4899');
@@ -2181,206 +2161,3 @@ test('AdaptiveQualityMonitor enforces Software WebGL lock, hysteresis transition
   assert.equal(migratedEco.graphicsQuality, 'eco');
   assert.equal(migratedEco.lowGraphics, true);
 });
-
-test('SparkBot Pure and Hero resolve Drive, Flight, Work, and override transform modes deterministically', () => {
-  assert.deepEqual(
-    E.BOT_TRANSFORM_MODES.map((m) => m.id),
-    ['drive', 'flight', 'work']
-  );
-  assert.equal(E.isSparkEditionCharacter('sparkpure'), true);
-  assert.equal(E.isSparkEditionCharacter('sparkhero'), true);
-  assert.equal(E.isSparkEditionCharacter('sparkbot'), false);
-  assert.equal(E.isSparkEditionCharacter('nova'), false);
-
-  // Classic characters stay in standard mode regardless of override or airborne flags
-  assert.equal(
-    E.resolveBotTransformMode({
-      activeCharacter: 'sparkbot',
-      overrideMode: 'flight',
-      hasDrive: true,
-      isAirborne: true,
-      isWorking: true
-    }),
-    'standard'
-  );
-
-  // Explicit preview overrides take priority for SparkPure / SparkHero
-  assert.equal(
-    E.resolveBotTransformMode({
-      activeCharacter: 'sparkhero',
-      overrideMode: 'work',
-      hasDrive: true,
-      isAirborne: true
-    }),
-    'work'
-  );
-  assert.equal(
-    E.resolveBotTransformMode({
-      activeCharacter: 'sparkpure',
-      overrideMode: 'drive',
-      hasDrive: false
-    }),
-    'drive'
-  );
-
-  // Automatic gameplay precedence: Flight (airborne/boost) > Work (building/circuit) > Drive > Standard
-  assert.equal(
-    E.resolveBotTransformMode({
-      activeCharacter: 'sparkhero',
-      hasDrive: true,
-      isWorking: true,
-      isAirborne: true
-    }),
-    'flight'
-  );
-  assert.equal(
-    E.resolveBotTransformMode({
-      activeCharacter: 'sparkpure',
-      hasDrive: true,
-      isBoost: true
-    }),
-    'flight'
-  );
-  assert.equal(
-    E.resolveBotTransformMode({
-      activeCharacter: 'sparkhero',
-      hasDrive: true,
-      isWorking: true
-    }),
-    'work'
-  );
-  assert.equal(
-    E.resolveBotTransformMode({
-      activeCharacter: 'sparkpure',
-      hasDrive: true
-    }),
-    'drive'
-  );
-  assert.equal(
-    E.resolveBotTransformMode({
-      activeCharacter: 'sparkpure',
-      hasDrive: false
-    }),
-    'standard'
-  );
-});
-
-test('Energy wing particle profile increases brightness and density monotonically across evolution tiers', () => {
-  const t1 = E.getEnergyWingParticleProfile(1);
-  const t2 = E.getEnergyWingParticleProfile(2);
-  const t3 = E.getEnergyWingParticleProfile(3);
-  const t4 = E.getEnergyWingParticleProfile(4);
-
-  assert.equal(t1.tier, 1);
-  assert.equal(t2.tier, 2);
-  assert.equal(t3.tier, 3);
-  assert.equal(t4.tier, 4);
-
-  assert.ok(t1.brightness < t2.brightness && t2.brightness < t3.brightness && t3.brightness < t4.brightness);
-  assert.ok(t1.activeRatio < t2.activeRatio && t2.activeRatio < t3.activeRatio && t3.activeRatio <= t4.activeRatio);
-  assert.ok(t1.particleScale < t2.particleScale && t2.particleScale < t3.particleScale && t3.particleScale < t4.particleScale);
-  assert.ok(t1.burstSparkCount < t2.burstSparkCount && t2.burstSparkCount < t3.burstSparkCount && t3.burstSparkCount < t4.burstSparkCount);
-  assert.ok(t4.brightness > 1.8, 'Lv.10 Hero tier should exceed selective bloom luminance threshold');
-
-  assert.deepEqual(E.getEnergyWingParticleProfile(null), t1);
-  assert.deepEqual(E.getEnergyWingParticleProfile(0), t1);
-  assert.deepEqual(E.getEnergyWingParticleProfile(99), t4);
-});
-
-test('Mode transform sound profiles cover Drive-to-Flight, Flight-to-Work, and Work-to-Drive synced to 3D transition duration', () => {
-  assert.equal(BOT_MODE_TRANSITION_DURATION_MS, 620);
-  assert.equal(BOT_MODE_TRANSITION_DURATION_SEC, 0.62);
-
-  assert.equal(resolveTransformTransitionKey('drive', 'flight'), 'drive_to_flight');
-  assert.equal(resolveTransformTransitionKey('flight', 'work'), 'flight_to_work');
-  assert.equal(resolveTransformTransitionKey('work', 'drive'), 'work_to_drive');
-
-  const d2f = getTransformTransitionSoundProfile('drive', 'flight');
-  const f2w = getTransformTransitionSoundProfile('flight', 'work');
-  const w2d = getTransformTransitionSoundProfile('work', 'drive');
-
-  assert.equal(d2f.soundId, 'transform_drive_to_flight');
-  assert.equal(f2w.soundId, 'transform_flight_to_work');
-  assert.equal(w2d.soundId, 'transform_work_to_drive');
-  assert.notEqual(d2f.soundId, f2w.soundId);
-  assert.notEqual(f2w.soundId, w2d.soundId);
-  assert.notEqual(d2f.soundId, w2d.soundId);
-
-  for (const profile of Object.values(BOT_TRANSFORM_SOUND_PROFILES)) {
-    assert.equal(profile.durationMs, BOT_MODE_TRANSITION_DURATION_MS);
-    const [s0, s1, s2] = profile.stageOffsetsMs;
-    assert.ok(s0 === 0 && s0 < s1 && s1 < s2 && s2 < profile.durationMs);
-    assert.ok(profile.characteristics.length >= 3);
-  }
-});
-
-test('Flight mode energy wing trail cycles bot theme colors and scales with evolution tier and quality budget', () => {
-  const amberPal = ActionTrail.getBotThemeTrailPalette('amber');
-  const cobaltPal = ActionTrail.getBotThemeTrailPalette('cobalt');
-  const emeraldPal = ActionTrail.getBotThemeTrailPalette('emerald');
-  const fallbackPal = ActionTrail.getBotThemeTrailPalette(null);
-
-  assert.ok(amberPal.length >= 3);
-  assert.ok(cobaltPal.length >= 3);
-  assert.ok(emeraldPal.length >= 3);
-  assert.deepEqual(fallbackPal, amberPal);
-  assert.notDeepEqual(amberPal, cobaltPal);
-  assert.notDeepEqual(cobaltPal, emeraldPal);
-
-  // Custom Paint Booth accent color injects cleanly into the cycled palette
-  const customPal = ActionTrail.getBotThemeTrailPalette('cobalt', 0xff8a00);
-  assert.ok(customPal.includes(0xff8a00), 'Custom accent hex should cycle in Flight trail palette');
-
-  // Monotonic scaling across evolution tiers 1..4
-  const tier1 = ActionTrail.computeFlightWingTrailConfig({ tier: 1, themeId: 'cobalt', speed: 12 });
-  const tier2 = ActionTrail.computeFlightWingTrailConfig({ tier: 2, themeId: 'cobalt', speed: 12 });
-  const tier3 = ActionTrail.computeFlightWingTrailConfig({ tier: 3, themeId: 'cobalt', speed: 12 });
-  const tier4 = ActionTrail.computeFlightWingTrailConfig({ tier: 4, themeId: 'cobalt', speed: 12 });
-
-  assert.ok(tier1.spawnRatePerSec < tier2.spawnRatePerSec);
-  assert.ok(tier2.spawnRatePerSec < tier3.spawnRatePerSec);
-  assert.ok(tier3.spawnRatePerSec < tier4.spawnRatePerSec);
-  assert.ok(tier1.brightness < tier4.brightness);
-  assert.ok(tier1.streakLength < tier4.streakLength);
-  assert.deepEqual(tier4.palette, cobaltPal);
-
-  // Low-graphics budget throttles spawn rate cleanly without zeroing out feedback
-  const lowGfx = ActionTrail.computeFlightWingTrailConfig({
-    tier: 4,
-    themeId: 'emerald',
-    speed: 14,
-    lowGraphics: true
-  });
-  const highGfx = ActionTrail.computeFlightWingTrailConfig({
-    tier: 4,
-    themeId: 'emerald',
-    speed: 14,
-    lowGraphics: false
-  });
-  assert.ok(lowGfx.spawnRatePerSec > 0 && lowGfx.spawnRatePerSec < highGfx.spawnRatePerSec);
-});
-
-test('VictoryModal simplifies celebration into Hero stars + Next CTA with collapsed More & Details drawer and quiet overlays', () => {
-  const modalsSrc = fs.readFileSync('src/components/Modals.tsx', 'utf8');
-  assert.match(modalsSrc, /useState\(false\)/, 'Victory details drawer starts collapsed');
-  assert.match(modalsSrc, /data-testid="victory-details-toggle"/);
-  assert.match(modalsSrc, /data-testid="victory-details-drawer"/);
-  assert.match(modalsSrc, /Next Mission/);
-
-  // Hero 3-star focus and Primary CTA appear before the collapsible technical drawer
-  const nextMissionIdx = modalsSrc.indexOf('Next Mission</span>');
-  const drawerIdx = modalsSrc.indexOf('data-testid="victory-details-drawer"');
-  const bonusRowIdx = modalsSrc.indexOf('id="victoryBonusRow"');
-  assert.ok(nextMissionIdx > -1 && drawerIdx > nextMissionIdx, 'Drawer follows primary Next Mission CTA');
-  assert.ok(bonusRowIdx > drawerIdx, 'Technical ratios live inside the optional drawer');
-
-  // TopHud hides when VICTORY or full-screen modal overlays are active
-  const appSrc = fs.readFileSync('src/App.tsx', 'utf8');
-  assert.match(appSrc, /mode !== 'TITLE' &&\s*mode !== 'VICTORY'/);
-  assert.match(appSrc, /!showMap &&\s*!showProfile/);
-
-  // AdaptiveHintBanner no longer exposes cryptic 1/3 fraction text
-  const hintSrc = fs.readFileSync('src/components/AdaptiveHintBanner.tsx', 'utf8');
-  assert.equal(/\{hint\.tier\}\/3/.test(hintSrc), false);
-});
-

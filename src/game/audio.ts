@@ -17,9 +17,9 @@ import {
   type RobotVoiceMood,
   type WallEPhraseId
 } from './robotVoice';
-import type { BotCharacterId, BotTransformMode } from './customization';
+import type { BotCharacterId } from './customization';
 import type { PartId } from './engine';
-import { getPartPlacementSoundProfile, getTransformTransitionSoundProfile } from './partAudio';
+import { getPartPlacementSoundProfile } from './partAudio';
 import { MILESTONE_SOUND_PROFILES, type MilestoneUnlockKind } from './milestoneParticles';
 
 import {
@@ -653,107 +653,6 @@ class SoundEngine {
   public magAttach() {
     this.filteredTone('sfx', 180, 110, 0.09, 'triangle', 0.09, 1200);
     this.filteredTone('sfx', 360, 620, 0.12, 'sine', 0.082, 2200, 0.02);
-  }
-
-  public modeTransform(toMode: BotTransformMode, fromMode?: BotTransformMode | null) {
-    const profile = getTransformTransitionSoundProfile(fromMode, toMode);
-    const s0 = profile.stageOffsetsMs[0] / 1000;
-    const s1 = profile.stageOffsetsMs[1] / 1000;
-    const s2 = profile.stageOffsetsMs[2] / 1000;
-
-    switch (profile.key) {
-      case 'drive_to_flight':
-        // Stage 1: hydraulic wheel-well tuck + latch snap
-        this.noiseBurst('sfx', 0.032, 2100, 3.2, 0.044, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 128, 0.11, 'triangle', 0.088, 1500, s0);
-        // Stage 2: wing mount unfold + turbine spool
-        this.noiseBurst('sfx', 0.14, 2450, 1.4, 0.048, s1);
-        this.filteredTone('sfx', 320, profile.midFreqHz, 0.19, 'triangle', 0.082, 2400, s1);
-        // Stage 3: energy-wing plasma ignition whoosh + bright harmonic lock
-        this.noiseBurst('sfx', 0.22, 3200, 0.95, 0.062, s2);
-        this.filteredTone('sfx', profile.midFreqHz, profile.accentFreqHz, 0.24, 'sine', 0.098, 3600, s2);
-        this.filteredTone('sfx', 880, profile.accentFreqHz * 1.25, 0.18, 'triangle', 0.048, 3800, s2 + 0.05);
-        break;
-
-      case 'flight_to_work':
-        // Stage 1: plasma thruster power-down + airbrake hiss
-        this.noiseBurst('sfx', 0.15, 2900, 1.15, 0.052, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 260, 0.16, 'sine', 0.088, 2600, s0);
-        // Stage 2: wing fold servo + heavy stabilizer touchdown
-        this.noiseBurst('sfx', 0.042, 1400, 2.8, 0.052, s1);
-        this.filteredTone('sfx', profile.midFreqHz, 138, 0.12, 'triangle', 0.105, 1350, s1);
-        // Stage 3: twin precision builder-clamp snaps + calibration chime
-        this.noiseBurst('sfx', 0.025, 2800, 3.0, 0.038, s2);
-        this.filteredTone('sfx', 659.25, 783.99, 0.085, 'triangle', 0.086, 2500, s2);
-        this.filteredTone('sfx', 783.99, profile.accentFreqHz, 0.16, 'sine', 0.09, 2900, s2 + 0.075);
-        break;
-
-      case 'work_to_drive':
-        // Stage 1: builder-arm clamp retract zip + tool-bay latch
-        this.noiseBurst('sfx', 0.028, 2550, 2.9, 0.038, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 275, 0.11, 'triangle', 0.082, 2200, s0);
-        // Stage 2: coil-over wheel axle drop thump + metallic ratchet
-        this.noiseBurst('sfx', 0.05, 1350, 3.2, 0.058, s1);
-        this.filteredTone('sfx', profile.midFreqHz, 78, 0.14, 'sine', 0.118, 780, s1);
-        this.filteredTone('sfx', 240, 390, 0.07, 'triangle', 0.068, 1750, s1 + 0.04);
-        // Stage 3: rover drivetrain rev-up + twin-tone ready cadence
-        this.filteredTone('sfx', 220, 440, 0.16, 'triangle', 0.088, 1850, s2);
-        this.filteredTone('sfx', 440, profile.accentFreqHz, 0.15, 'sine', 0.086, 2500, s2 + 0.065);
-        break;
-
-      case 'flight_to_drive':
-        this.noiseBurst('sfx', 0.13, 2500, 1.2, 0.046, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 290, 0.14, 'sine', 0.082, 2400, s0);
-        this.noiseBurst('sfx', 0.045, 1450, 2.6, 0.052, s1);
-        this.filteredTone('sfx', profile.midFreqHz, 92, 0.13, 'sine', 0.11, 900, s1);
-        this.filteredTone('sfx', 261.63, profile.accentFreqHz, 0.15, 'triangle', 0.086, 2200, s2);
-        break;
-
-      case 'drive_to_work':
-        this.noiseBurst('sfx', 0.035, 1750, 2.5, 0.042, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 170, 0.1, 'triangle', 0.088, 1550, s0);
-        this.filteredTone('sfx', profile.midFreqHz, 740, 0.12, 'triangle', 0.082, 2300, s1);
-        this.noiseBurst('sfx', 0.026, 2750, 2.8, 0.032, s2);
-        this.filteredTone('sfx', 783.99, profile.accentFreqHz, 0.15, 'sine', 0.09, 2800, s2);
-        break;
-
-      case 'work_to_flight':
-        this.noiseBurst('sfx', 0.028, 2500, 2.6, 0.036, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, 290, 0.095, 'triangle', 0.078, 2100, s0);
-        this.noiseBurst('sfx', 0.16, 2750, 1.2, 0.05, s1);
-        this.filteredTone('sfx', 440, profile.midFreqHz, 0.16, 'triangle', 0.084, 2800, s1);
-        this.filteredTone('sfx', profile.midFreqHz, profile.accentFreqHz, 0.22, 'sine', 0.096, 3500, s2);
-        break;
-
-      case 'to_drive':
-        this.noiseBurst('sfx', 0.06, 2100, 1.8, 0.04, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, profile.midFreqHz, 0.1, 'triangle', 0.086, 1850, s0);
-        this.filteredTone('sfx', 196, 392, 0.16, 'triangle', 0.092, 1650, s1);
-        this.filteredTone('sfx', 392, profile.accentFreqHz, 0.14, 'sine', 0.084, 2400, s2);
-        break;
-
-      case 'to_flight':
-        this.noiseBurst('sfx', 0.08, 2200, 1.6, 0.042, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, profile.midFreqHz, 0.12, 'triangle', 0.085, 2200, s0);
-        this.noiseBurst('sfx', 0.2, 3000, 1.05, 0.056, s1);
-        this.filteredTone('sfx', 440, 880, 0.2, 'sine', 0.094, 3200, s1);
-        this.filteredTone('sfx', profile.midFreqHz, profile.accentFreqHz, 0.19, 'triangle', 0.06, 3500, s2);
-        break;
-
-      case 'to_work':
-        this.noiseBurst('sfx', 0.06, 2250, 1.9, 0.04, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, profile.midFreqHz, 0.1, 'triangle', 0.084, 2100, s0);
-        this.filteredTone('sfx', 523.25, 659.25, 0.09, 'triangle', 0.084, 2400, s1);
-        this.noiseBurst('sfx', 0.025, 2700, 2.8, 0.032, s2);
-        this.filteredTone('sfx', 783.99, profile.accentFreqHz, 0.14, 'sine', 0.088, 2800, s2);
-        break;
-
-      default:
-        this.noiseBurst('sfx', 0.05, 2000, 1.6, 0.035, s0);
-        this.filteredTone('sfx', profile.baseFreqHz, profile.midFreqHz, 0.12, 'triangle', 0.075, 2100, s0);
-        this.filteredTone('sfx', profile.midFreqHz, profile.accentFreqHz, 0.14, 'sine', 0.072, 2200, s1);
-        break;
-    }
   }
 
   // ---------- PURE WALL-E FORMANT ROBOT VOICE ENGINE (ZERO HUMAN TTS) ----------

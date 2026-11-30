@@ -171,11 +171,9 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
         } else if (e.key === 'Shift') {
           e.preventDefault();
           worldRef.current?.triggerPlanetBoost();
-        } else if (k === 'q') {
-          if(!e.repeat)worldRef.current?.changePlanetAquaHeight(-1);
         } else if (k === 'r') {
           e.preventDefault();
-          if(!e.repeat){worldRef.current?.interactPlanetRescue();worldRef.current?.interactPlanetTide();worldRef.current?.interactPlanetAqua();worldRef.current?.deliverPlanetCurrent();}
+          if(!e.repeat)worldRef.current?.interactPlanetRescue();
         } else if (k === 'e' || k === 'f') {
           e.preventDefault();
           worldRef.current?.firePlanetLaser();

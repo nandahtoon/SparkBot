@@ -599,7 +599,7 @@ export function buildParsonsStarterTemplate(level: LevelDef): ParsonsStarterTemp
           count: 4,
           children: [
             pBlk('LOOP', {
-              count: 3,
+              count: 2,
               children: [
                 pBlk('IF', {
                   condition: 'HAZARD',
@@ -627,75 +627,6 @@ export function buildParsonsStarterTemplate(level: LevelDef): ParsonsStarterTemp
       blocks: [pBlk('CALL_FUNC'), pBlk('JUMP'), pBlk('CALL_FUNC')],
       missingCount: 2,
       instruction: 'Put IF [HAZARD] -> WAIT and MOVE inside MY BLOCK, then add BOOST and calls to reach the gate!'
-    };
-  }
-  if (level.id === 17) {
-    return {
-      blocks: [
-        pBlk('LOOP', {
-          count: 3,
-          children: [
-            pBlk('LOOP', {
-              count: 2,
-              children: [pBlk('MOVE')]
-            })
-          ]
-        })
-      ],
-      missingCount: 1,
-      instruction: 'Nested LOOP ready! Add 1 more MOVE inside the inner LOOP to reach the exit.'
-    };
-  }
-  if (level.id === 18) {
-    return {
-      blocks: [pBlk('LOOP', { count: 3, children: [pBlk('MOVE')] })],
-      missingCount: 1,
-      instruction: 'Starter LOOP 3x ready! Drop JUMP inside the green LOOP to leap every gap.'
-    };
-  }
-  if (level.id === 19) {
-    return {
-      blocks: [
-        pBlk('LOOP', {
-          count: 3,
-          children: [pBlk('IF', { condition: 'RAMP', children: [] })]
-        })
-      ],
-      missingCount: 1,
-      instruction: 'Starter LOOP + IF [RAMP] ready! Drop BOOST inside the purple IF block.'
-    };
-  }
-  if (level.id === 20) {
-    return {
-      blocks: [
-        pBlk('LOOP', {
-          count: 4,
-          children: [
-            pBlk('LOOP', {
-              count: 3,
-              children: [
-                pBlk('IF', {
-                  condition: 'HAZARD',
-                  children: [pBlk('WAIT')],
-                  elseChildren: []
-                })
-              ]
-            })
-          ]
-        })
-      ],
-      missingCount: 1,
-      instruction: 'Starter IF [HAZARD] / ELSE ready! Drop MOVE inside the amber ELSE lane.'
-    };
-  }
-  if (level.id === 24) {
-    return {
-      blocks: [
-        pBlk('LOOP', { count: 3, children: [pBlk('MOVE'), pBlk('JUMP')] }),
-        pBlk('MOVE')
-      ],
-      missingCount: 1,
-      instruction: 'Broken loop fixed to MOVE + JUMP! Add 1 more MOVE at the end to reach the beacon.'
     };
   }
   if (level.ifUnlocked) {

@@ -138,7 +138,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             type="button"
             onClick={onGoHome}
             aria-label="Home Title Screen"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
           >
             <Home className="h-4.5 w-4.5" />
           </button>
@@ -146,7 +146,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             type="button"
             onClick={onOpenMap}
             aria-label="Level Map"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-sky-300 shadow-md transition-transform hover:border-sky-400 active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-sky-300 shadow-md transition-transform hover:border-sky-400 active:scale-95"
           >
             <LayoutGrid className="h-4.5 w-4.5" />
           </button>
@@ -154,7 +154,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           {/* Compact Numeric Level & Star Chip */}
           <div
             aria-label={isDaily ? 'Daily Challenge' : `Level ${levelId}`}
-            className={`flex h-11 items-center gap-1.5 rounded-2xl border-2 px-2.5 shadow-md ${
+            className={`flex h-10 items-center gap-1.5 rounded-2xl border-2 px-2.5 shadow-md ${
               isDaily
                 ? 'border-orange-400/85 bg-slate-900/95 text-orange-300'
                 : isBonus
@@ -185,7 +185,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             type="button"
             onClick={onOpenProfile}
             aria-label={`Open Save Profile (${profileName} — ${charDef.name})`}
-            className="flex h-11 items-center gap-1.5 rounded-2xl border-2 bg-slate-900/95 px-1.5 shadow-md transition-transform hover:brightness-110 active:scale-95"
+            className="flex h-10 items-center gap-1.5 rounded-2xl border-2 bg-slate-900/95 px-1.5 shadow-md transition-transform hover:brightness-110 active:scale-95"
             style={{ borderColor: charDef.accentCss }}
           >
             <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-xl bg-slate-800">
@@ -327,7 +327,7 @@ export const TopHud: React.FC<TopHudProps> = ({
               onClick={onToggleGhost}
               aria-label={ghostHelp ? 'Hide 3D Ghost Preview' : 'Show 3D Ghost Preview'}
               title="3D Ghost Preview"
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl border-2 shadow-md transition-transform active:scale-95 ${
+              className={`flex h-10 w-10 items-center justify-center rounded-2xl border-2 shadow-md transition-transform active:scale-95 ${
                 ghostHelp
                   ? 'border-cyan-200 bg-cyan-400 text-slate-950'
                   : 'border-slate-600/80 bg-slate-900/95 text-cyan-300 hover:border-cyan-300'
@@ -340,7 +340,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             type="button"
             onClick={onReset}
             aria-label="Reset Stage"
-            className="hidden h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95 sm:flex"
+            className="hidden h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95 sm:flex"
           >
             <RotateCcw className="h-4.5 w-4.5" />
           </button>
@@ -349,7 +349,7 @@ export const TopHud: React.FC<TopHudProps> = ({
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
             >
               {muted ? <VolumeX className="h-4.5 w-4.5 text-rose-400" /> : <Volume2 className="h-4.5 w-4.5 text-sky-300" />}
             </button>
@@ -360,7 +360,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             type="button"
             onClick={onOpenSettings}
             aria-label="Audio and Settings"
-            className="hidden h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-sky-300 shadow-md transition-transform hover:border-sky-400 active:scale-95 sm:flex"
+            className="hidden h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-sky-300 shadow-md transition-transform hover:border-sky-400 active:scale-95 sm:flex"
           >
             <Settings className="h-4.5 w-4.5" />
           </button>
@@ -368,7 +368,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             type="button"
             onClick={onPause}
             aria-label="Pause"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
           >
             <Pause className="h-4.5 w-4.5" />
           </button>

@@ -86,16 +86,7 @@ export const PredictBeforeRunCard:React.FC<PredictBeforeRunCardProps>=({question
      </div>})}
     </div>
    </div>}
-   {!visualTrack&&<div className="flex flex-col gap-1.5 rounded-xl bg-slate-950/65 p-2" data-testid="prediction-visual-logic">
-    <div className="flex flex-wrap items-center gap-1" aria-label="Your program">
-     {program.slice(0,8).map((block,i)=><span key={block.id+'-'+i} className="rounded-md border border-sky-800 bg-sky-950 px-2 py-0.5 text-sm font-black text-sky-100" aria-label={block.direction==='backward'?'Back '+block.type:block.type}>{block.direction==='backward'?(block.type==='JUMP'?'↙':'↓'):(blockSymbols[block.type]??'•')}{block.type==='LOOP'&&<small>×{block.count}</small>}</span>)}
-     {program.length>8&&<span className="text-xs text-slate-400">…</span>}
-    </div>
-    <div className="grid gap-1" style={{gridTemplateColumns:`repeat(${Math.min(track.length,12)},minmax(0,1fr))`}}>
-     {track.slice(0,12).map((tile,i)=><div key={i} className="flex min-h-9 flex-col items-center justify-end gap-0.5 text-sky-200"><TilePicture type={tile.type}/><span className="text-[10px] tabular-nums">{i}</span></div>)}
-    </div>
-    <p className="text-xs text-slate-200">{question.helperText}</p>
-   </div>}
+   {!visualTrack&&<p className="text-xs text-slate-300">{question.helperText}</p>}
    <div className="grid gap-2" style={{gridTemplateColumns:`repeat(${question.options.length},minmax(0,1fr))`}}>
     {question.options.map((opt,i)=>{
       const right=answered&&opt.id===question.correctOptionId;

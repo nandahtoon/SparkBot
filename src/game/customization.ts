@@ -1,22 +1,13 @@
 import type { BotThemeId, PartId } from './engine';
 
-export type BotCharacterId =
-  | 'sparkbot'
-  | 'sprout'
-  | 'nova'
-  | 'robobuddy'
-  | 'learnbot'
-  | 'sparkpure'
-  | 'sparkhero';
+export type BotCharacterId = 'sparkbot' | 'sprout' | 'nova' | 'robobuddy' | 'learnbot';
 
 export const BOT_CHARACTER_ORDER: BotCharacterId[] = [
   'sparkbot',
   'sprout',
   'nova',
   'robobuddy',
-  'learnbot',
-  'sparkpure',
-  'sparkhero'
+  'learnbot'
 ];
 
 export interface BotCharacterDef {
@@ -110,36 +101,6 @@ export const BOT_CHARACTERS: Record<BotCharacterId, BotCharacterDef> = {
     defaultAccentHex: '#0ea5e9',
     voicePitch: 1.16,
     greeting: 'Sparkle-beep! Let us learn and create!'
-  },
-  sparkpure: {
-    id: 'sparkpure',
-    name: 'SparkBot Pure',
-    title: 'Ceramic Spark Edition',
-    portraitUrl: '/assets/aistudio/B43ABC8F-C9BD-4341-8134-023A85D01AB1_85ac7cf0.png',
-    portraitPosition: '14% 42%',
-    portraitScale: 2.35,
-    portraitOrigin: '14% 42%',
-    accentCss: '#00b8ff',
-    defaultBodyHex: '#ffffff',
-    defaultHeadHex: '#ffffff',
-    defaultAccentHex: '#2e3a46',
-    voicePitch: 1.04,
-    greeting: 'SparkBot Pure online! Ceramic armor and lightning core charged!'
-  },
-  sparkhero: {
-    id: 'sparkhero',
-    name: 'SparkBot Hero',
-    title: 'Orange Armor Vanguard',
-    portraitUrl: '/assets/aistudio/9BA6325D-FE09-4C72-96BD-3E075560A004_fc20c7df.png',
-    portraitPosition: '14% 36%',
-    portraitScale: 2.35,
-    portraitOrigin: '14% 36%',
-    accentCss: '#ff8a00',
-    defaultBodyHex: '#ffffff',
-    defaultHeadHex: '#ffffff',
-    defaultAccentHex: '#ff8a00',
-    voicePitch: 1.1,
-    greeting: 'SparkBot Hero ready! Lightning crest and hero armor engaged!'
   }
 };
 
@@ -149,148 +110,11 @@ export function normalizeBotCharacter(id?: string | null): BotCharacterId {
     id === 'sprout' ||
     id === 'nova' ||
     id === 'robobuddy' ||
-    id === 'learnbot' ||
-    id === 'sparkpure' ||
-    id === 'sparkhero'
+    id === 'learnbot'
   ) {
     return id;
   }
   return 'sparkbot';
-}
-
-export type BotEvolutionTier = 1 | 2 | 3 | 4;
-
-export interface BotEvolutionInfo {
-  tier: BotEvolutionTier;
-  levelBadge: string;
-  title: string;
-  minStars: number;
-}
-
-export const BOT_EVOLUTION_TIERS: BotEvolutionInfo[] = [
-  { tier: 1, levelBadge: 'Lv.1', title: 'Explorer', minStars: 0 },
-  { tier: 2, levelBadge: 'Lv.3', title: 'Builder', minStars: 10 },
-  { tier: 3, levelBadge: 'Lv.5', title: 'Ranger', minStars: 22 },
-  { tier: 4, levelBadge: 'Lv.10', title: 'Hero', minStars: 40 }
-];
-
-export function computeBotEvolutionInfo(
-  totalStars: number,
-  overrideTier?: BotEvolutionTier | null
-): BotEvolutionInfo {
-  if (overrideTier && overrideTier >= 1 && overrideTier <= 4) {
-    return BOT_EVOLUTION_TIERS[overrideTier - 1];
-  }
-  const stars = Math.max(0, Number.isFinite(totalStars) ? totalStars : 0);
-  if (stars >= 40) return BOT_EVOLUTION_TIERS[3];
-  if (stars >= 22) return BOT_EVOLUTION_TIERS[2];
-  if (stars >= 10) return BOT_EVOLUTION_TIERS[1];
-  return BOT_EVOLUTION_TIERS[0];
-}
-
-export interface EnergyWingParticleProfile {
-  tier: BotEvolutionTier;
-  brightness: number;
-  activeRatio: number;
-  particleScale: number;
-  speedMultiplier: number;
-  burstSparkCount: number;
-  primaryHex: number;
-  coreHex: number;
-}
-
-export const ENERGY_WING_BRIGHTNESS_PROFILES: Record<BotEvolutionTier, EnergyWingParticleProfile> = {
-  1: {
-    tier: 1,
-    brightness: 0.72,
-    activeRatio: 0.45,
-    particleScale: 0.78,
-    speedMultiplier: 0.85,
-    burstSparkCount: 12,
-    primaryHex: 0x38bdf8,
-    coreHex: 0x7dd3fc
-  },
-  2: {
-    tier: 2,
-    brightness: 1.08,
-    activeRatio: 0.65,
-    particleScale: 0.94,
-    speedMultiplier: 1.0,
-    burstSparkCount: 18,
-    primaryHex: 0x22d3ee,
-    coreHex: 0xa5f3fc
-  },
-  3: {
-    tier: 3,
-    brightness: 1.52,
-    activeRatio: 0.85,
-    particleScale: 1.12,
-    speedMultiplier: 1.18,
-    burstSparkCount: 26,
-    primaryHex: 0x22d3ee,
-    coreHex: 0xcffafe
-  },
-  4: {
-    tier: 4,
-    brightness: 2.15,
-    activeRatio: 1.0,
-    particleScale: 1.3,
-    speedMultiplier: 1.36,
-    burstSparkCount: 36,
-    primaryHex: 0x67e8f9,
-    coreHex: 0xf0f9ff
-  }
-};
-
-export function getEnergyWingParticleProfile(tier?: number | null): EnergyWingParticleProfile {
-  const numeric = typeof tier === 'number' && Number.isFinite(tier) ? Math.round(tier) : 1;
-  const clamped = Math.max(1, Math.min(4, numeric)) as BotEvolutionTier;
-  return ENERGY_WING_BRIGHTNESS_PROFILES[clamped];
-}
-
-export type BotTransformMode = 'standard' | 'drive' | 'flight' | 'work';
-
-export interface BotTransformModeDef {
-  id: Exclude<BotTransformMode, 'standard'>;
-  label: string;
-  accentHex: number;
-}
-
-export const BOT_TRANSFORM_MODES: BotTransformModeDef[] = [
-  { id: 'drive', label: 'Drive', accentHex: 0x38bdf8 },
-  { id: 'flight', label: 'Flight', accentHex: 0x22d3ee },
-  { id: 'work', label: 'Work', accentHex: 0xfbbf24 }
-];
-
-export function isSparkEditionCharacter(id?: string | null): boolean {
-  return id === 'sparkpure' || id === 'sparkhero';
-}
-
-export function resolveBotTransformMode(params: {
-  activeCharacter: BotCharacterId;
-  overrideMode?: BotTransformMode | null;
-  hasDrive?: boolean;
-  isMoving?: boolean;
-  isAirborne?: boolean;
-  isBoost?: boolean;
-  isWorking?: boolean;
-}): BotTransformMode {
-  if (!isSparkEditionCharacter(params.activeCharacter)) {
-    return 'standard';
-  }
-  if (params.overrideMode && params.overrideMode !== 'standard') {
-    return params.overrideMode;
-  }
-  if (params.isAirborne || params.isBoost) {
-    return 'flight';
-  }
-  if (params.isWorking) {
-    return 'work';
-  }
-  if (params.hasDrive) {
-    return 'drive';
-  }
-  return 'standard';
 }
 
 export type PaintPartKey = 'chassis' | 'head' | 'arms' | PartId;

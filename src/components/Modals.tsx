@@ -4,8 +4,6 @@ import {
   BookOpen,
   Bug,
   Check,
-  ChevronDown,
-  ChevronUp,
   Flame,
   Gamepad2,
   Gem,
@@ -21,7 +19,6 @@ import {
   Settings,
   Shield,
   ShoppingBag,
-  Sparkles,
   Square,
   Star,
   Timer,
@@ -30,7 +27,7 @@ import {
   X,
   Zap
 } from 'lucide-react';
-import { BONUS_LEVELS, BOT_CHARACTERS, LEVELS, normalizeBotCharacter, type BotCharacterId, type SaveProfile } from '../game/engine';
+import { BONUS_LEVELS, LEVELS, type BotCharacterId, type SaveProfile } from '../game/engine';
 import { DEBUG_MISSIONS } from '../game/debugMissions';
 import { MISSION_PROTOTYPES } from '../game/missionPrototypes';
 import { formatChallengeTime, type SpeedRunEvaluation } from '../game/challengeTimer';
@@ -132,385 +129,309 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onOpenSandbox,
   onNextLevel
 }) => {
-  const [showDetails, setShowDetails] = useState(false);
-
-  useEffect(() => {
-    if (visible) {
-      setShowDetails(false);
-    }
-  }, [visible]);
-
   if (!visible) return null;
-
-  const charDef = BOT_CHARACTERS[normalizeBotCharacter(activeCharacter)];
-  const hasExtraDetails =
-    bonusEarned ||
-    isDebugMission ||
-    Boolean(speedRun?.evaluation.enabled) ||
-    bugFixerBonus ||
-    unlockedFacts.length > 0 ||
-    upgradedPillars.length > 0;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Level Victory"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/90 p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/78 p-3 sm:p-4"
     >
-      <div className="anim-pop touch-pan-y flex max-h-[90dvh] w-full max-w-md flex-col items-center gap-5 overflow-y-auto rounded-3xl border border-emerald-400/55 bg-slate-900 p-6 shadow-2xl sm:p-7">
-        {/* Friendly Robot Cheer Header */}
-        <div className="flex w-full flex-col items-center gap-2 text-center">
-          <div className="flex items-center gap-2.5">
-            {charDef.portraitUrl && (
-              <div
-                className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 bg-slate-800 shadow-md"
-                style={{ borderColor: charDef.accentCss }}
-              >
-                <img
-                  src={charDef.portraitUrl}
-                  alt={charDef.name}
-                  className="h-full w-full object-cover"
-                  style={{
-                    objectPosition: charDef.portraitPosition,
-                    transform: `scale(${charDef.portraitScale})`,
-                    transformOrigin: charDef.portraitOrigin
-                  }}
-                />
+      <div className="anim-pop touch-pan-y flex max-h-[92dvh] w-full max-w-md flex-col items-center gap-3.5 overflow-y-auto rounded-3xl border-2 border-emerald-400/80 bg-slate-900 p-4 shadow-2xl sm:gap-4 sm:p-6">
+        {/* Bug Buster Mission Solved Banner */}
+        {isDebugMission && (
+          <div
+            data-testid="victory-debug-squashed-banner"
+            className="flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-violet-400/80 bg-violet-500/20 px-4 py-2.5"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-400/25 text-violet-200">
+                <Bug className="h-5 w-5" aria-hidden="true" />
               </div>
-            )}
-            <h2 className="text-center text-3xl font-black tracking-tight text-white">You did it!</h2>
-            <CharacterVoiceButton
-              id="victory_voice"
-              text={victoryVoice(missionMessage, hasNextLevel, activeCharacter, stars)}
-              muted={voiceMuted}
-              auto={autoVoice}
-              label="Hear celebration"
-            />
-          </div>
-          <p className="max-w-xs text-sm font-medium leading-snug text-emerald-200/95">
-            {missionMessage || `${charDef.name} is cheering for you!`}
-          </p>
-        </div>
-
-        {/* Hero 3-Star Celebration Focus */}
-        <div className="flex flex-col items-center gap-2 py-1">
-          <div className="flex items-center gap-3.5">
-            {[1, 2, 3].map((s) => (
-              <Star
-                key={s}
-                className={`transition-transform ${
-                  s === 2 ? '-translate-y-2.5 h-20 w-20' : 'h-16 w-16'
-                } ${
-                  s <= stars
-                    ? 'fill-amber-400 text-amber-300 drop-shadow-[0_0_16px_rgba(251,191,36,0.75)]'
-                    : 'fill-slate-800 text-slate-700'
-                }`}
-              />
-            ))}
-          </div>
-          {(bonusEarned || isDebugMission) && !spatialVictory && (
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>{isDebugMission ? 'Bug Fixed!' : 'Bonus Star Earned!'}</span>
+              <div className="text-sm font-black text-white">Bug Fixed!</div>
             </div>
-          )}
+            {debugBoltReward > 0 && (
+              <span className="tabular inline-flex shrink-0 items-center gap-1 rounded-xl bg-slate-950/80 px-2.5 py-1 text-xs font-black text-amber-300">
+                <Zap className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+                +{debugBoltReward}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center justify-center gap-2"><h2 className="text-center text-2xl font-black tracking-tight text-white">You did it!</h2><CharacterVoiceButton id="victory_voice" text={victoryVoice(missionMessage,hasNextLevel,activeCharacter,stars)} muted={voiceMuted} auto={autoVoice} label="Hear celebration"/></div>
+        <p className="-mt-2 text-center text-sm text-emerald-200">{missionMessage || 'Great work, SparkBot explorer.'}</p>
+        {/* 3 Big Stars */}
+        <div className="flex items-center gap-3">
+          {[1, 2, 3].map((s) => (
+            <Star
+              key={s}
+              className={`h-14 w-14 transition-transform ${
+                s === 2 ? '-translate-y-2 h-16 w-16' : ''
+              } ${
+                s <= stars
+                  ? 'fill-amber-400 text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.7)]'
+                  : 'fill-slate-800 text-slate-600'
+              }`}
+            />
+          ))}
         </div>
 
-        {spatialVictory && (
-          <p className="text-center text-sm font-bold text-emerald-200">
-            Adventure complete! All mission goals finished.
-          </p>
+        {spatialVictory?<div className="w-full rounded-xl border border-emerald-400/50 bg-emerald-950 p-3 text-center text-sm font-bold text-emerald-100">Adventure complete! All mission objectives achieved.</div> : <>
+        {/* Bonus Star Badge & Visual Criteria (IDs kept clean for test parity) */}
+        <div
+          id="victoryBonusRow"
+          className={`flex w-full items-center justify-between gap-2 rounded-2xl border-2 px-4 py-2.5 ${
+            bonusEarned
+              ? 'border-amber-300 bg-amber-400/20 text-amber-200'
+              : 'border-slate-700 bg-slate-800/80 text-slate-300'
+          }`}
+        >
+          <div id="victoryBonusBadge" className="flex items-center gap-2">
+            <Award className={`h-7 w-7 ${bonusEarned ? 'text-amber-300' : 'text-slate-500'}`} />
+            <Star className={`h-6 w-6 ${bonusEarned ? 'fill-amber-300 text-amber-300' : 'text-slate-600'}`} />
+          </div>
+
+          <div id="victoryBonusCriteria" className="flex items-center gap-2.5 tabular text-sm font-black">
+            <span className={`flex items-center gap-1 rounded-xl px-2 py-1 ${fullCrystals ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-900 text-slate-400'}`}>
+              <Gem className="h-4 w-4 text-cyan-300" />
+              <span>{collectedCrystals}/{totalCrystals}</span>
+              {fullCrystals ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-rose-400" />}
+            </span>
+            <span className={`flex items-center gap-1 rounded-xl px-2 py-1 ${withinBlockPar ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-900 text-slate-400'}`}>
+              <Puzzle className="h-4 w-4 text-sky-300" />
+              <span>{blockCount}/{parBlocks}</span>
+            </span>
+            <span className={`flex items-center gap-1 rounded-xl px-2 py-1 ${withinBudgetPar ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-900 text-slate-400'}`}>
+              <Zap className="h-4 w-4 text-amber-300" />
+              <span>{energyCost}/{parBudget}</span>
+            </span>
+          </div>
+        </div>
+
+        </>}
+        {/* Speed-Run Challenge Summary (shown only when Challenge Timer was enabled) */}
+        {speedRun && speedRun.evaluation.enabled && (
+          <div
+            data-testid="victory-speedrun-card"
+            className={`flex w-full items-center justify-between gap-2.5 rounded-2xl border-2 px-3.5 py-2.5 ${
+              speedRun.evaluation.tier === 'gold'
+                ? 'border-amber-300 bg-amber-400/18 text-amber-100'
+                : speedRun.evaluation.tier === 'silver'
+                  ? 'border-sky-300 bg-sky-400/18 text-sky-100'
+                  : speedRun.evaluation.tier === 'bronze'
+                    ? 'border-orange-300 bg-orange-400/18 text-orange-100'
+                    : 'border-slate-600 bg-slate-800/85 text-slate-200'
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-950/60">
+                <Timer className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    data-testid="victory-speedrun-tier"
+                    className="text-xs font-black uppercase tracking-wide"
+                  >
+                    {speedRun.evaluation.label}
+                  </span>
+                  {speedRun.isNewRecord && (
+                    <span
+                      data-testid="victory-speedrun-record"
+                      className="rounded-md bg-emerald-400 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-slate-950"
+                    >
+                      New Best!
+                    </span>
+                  )}
+                </div>
+                <div className="tabular text-[11px] font-semibold opacity-85">
+                  Best {formatChallengeTime(speedRun.bestMs)}
+                  {speedRun.evaluation.nextTargetMs
+                    ? ` · Next ≤${formatChallengeTime(speedRun.evaluation.nextTargetMs)}`
+                    : ' · Top Tier!'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-col items-end gap-0.5">
+              <span
+                data-testid="victory-speedrun-time"
+                className="tabular text-base font-black leading-tight"
+              >
+                {formatChallengeTime(speedRun.evaluation.elapsedMs)}
+              </span>
+              {speedRun.evaluation.bonusBolts > 0 ? (
+                <span
+                  data-testid="victory-speedrun-bolts"
+                  className="tabular inline-flex items-center gap-0.5 rounded-lg bg-slate-950/70 px-1.5 py-0.5 text-[11px] font-black text-amber-300"
+                >
+                  <Zap className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
+                  +{speedRun.evaluation.bonusBolts}
+                </span>
+              ) : (
+                <span
+                  data-testid="victory-speedrun-bolts"
+                  className="tabular text-[10px] font-bold opacity-75"
+                >
+                  ≤{formatChallengeTime(speedRun.evaluation.targets.bronzeMs)} for bonus
+                </span>
+              )}
+            </div>
+          </div>
         )}
 
-        {/* Single Dominant Primary CTA */}
-        {hasNextLevel ? (
+        {/* Growth-Mindset Bug Fixer Reward */}
+        {bugFixerBonus && (
+          <div
+            data-testid="victory-bug-fixer-card"
+            className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-sky-400/75 bg-sky-500/15 px-3.5 py-2 text-left"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-400/20 text-sky-300">
+                <Bug className="h-4.5 w-4.5" aria-hidden="true" />
+              </div>
+              <div className="text-xs font-black text-white">Bug Fixer Bonus</div>
+            </div>
+            <span className="tabular inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-950/75 px-2 py-0.5 text-xs font-black text-amber-300">
+              <Zap className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+              +15
+            </span>
+          </div>
+        )}
+
+        {/* Newly Collected Real-World STEM Fact Card Preview */}
+        {unlockedFacts.length > 0 && (
           <button
             type="button"
-            data-start="true"
-            onClick={onNextLevel}
-            aria-label="Next Level"
-            className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 shadow-[0_5px_0_#047857] transition-transform active:translate-y-0.5"
+            onClick={onOpenTrophies}
+            data-testid="victory-fact-card-preview"
+            className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-emerald-400/60 bg-emerald-500/12 px-3.5 py-2 text-left transition-colors hover:bg-emerald-500/20 active:scale-[0.99]"
           >
-            <Play className="h-6 w-6 fill-slate-950" aria-hidden="true" />
-            <span className="text-lg font-black">Next Mission</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            data-start="true"
-            onClick={onReplay}
-            aria-label="Play Again"
-            className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 shadow-[0_5px_0_#047857] transition-transform active:translate-y-0.5"
-          >
-            <RotateCcw className="h-6 w-6" aria-hidden="true" />
-            <span className="text-lg font-black">Play Again</span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-400/20 text-emerald-300">
+                <BookOpen className="h-4.5 w-4.5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-black text-white">
+                  New STEM Card Unlocked · {unlockedFacts[0].title}
+                </div>
+                <div className="truncate text-[11px] font-medium text-emerald-200">
+                  {unlockedFacts[0].realWorldExample}
+                </div>
+              </div>
+            </div>
+            <span className="shrink-0 text-[11px] font-black text-emerald-300">View</span>
           </button>
         )}
 
-        {/* Quiet Secondary Footer Row: Replay + Optional Details Toggle */}
-        <div className="flex w-full items-center gap-2.5">
+          {hasNextLevel && nextJourney && <JourneyCard next={nextJourney}/>}
           {hasNextLevel && (
             <button
               type="button"
-              onClick={onReplay}
-              aria-label="Replay Level"
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-800/90 px-4 text-sm font-bold text-slate-200 transition-colors hover:border-sky-400 hover:text-white active:scale-95"
+              data-start="true"
+              onClick={onNextLevel}
+              aria-label="Next Level"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 shadow-[0_5px_0_#047857] active:translate-y-0.5"
             >
-              <RotateCcw className="h-4.5 w-4.5" aria-hidden="true" />
-              <span>Replay</span>
+              <Play className="h-6 w-6 fill-slate-950" />
+              <span className="text-base font-black">Next Mission</span>
             </button>
           )}
+
+        {learningGoal && (
+          <details className="w-full rounded-2xl border border-sky-700/60 bg-sky-950/30 p-3 text-left text-sm text-sky-100">
+            <summary className="cursor-pointer font-bold focus-visible:outline-2 focus-visible:outline-sky-300">Think about it · {learningGoal.skill}</summary>
+            <p className="mt-2 leading-relaxed">{learningGoal.reflect}</p>
+          </details>
+        )}
+
+        {/* Enter Mission Game Room CTA */}
+        <button
+          id="victoryWallRunBtn"
+          type="button"
+          onClick={onPlayDash}
+          aria-label="Enter Game Room"
+          className="flex h-16 w-full items-center justify-between gap-3 rounded-2xl border-2 border-fuchsia-300 bg-gradient-to-r from-fuchsia-500 to-indigo-500 px-4 text-white shadow-[0_4px_0_#6b21a8] transition-transform hover:brightness-105 active:translate-y-0.5"
+        >
+          <div className="flex items-center gap-3 text-left">
+            <Gamepad2 className="h-8 w-8 shrink-0 text-amber-300" />
+            <div className="text-base font-black leading-tight text-white">Arcade Games</div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Zap className="h-5 w-5 fill-amber-300 text-amber-300" />
+            <span className="tabular text-base font-black">+50</span>
+            <Play className="h-5 w-5 fill-white" />
+          </div>
+        </button>
+
+        {onCodingChallenge&&<button type="button" onClick={onCodingChallenge} className="min-h-12 w-full rounded-xl border border-sky-400 px-3 text-sm font-bold text-sky-100">Optional Coding Challenge</button>}
+        {/* Bottom Action Row */}
+        <div className="flex w-full flex-wrap items-center justify-center gap-2 pt-1">
           <button
             type="button"
-            data-testid="victory-details-toggle"
-            aria-expanded={showDetails}
-            onClick={() => setShowDetails((prev) => !prev)}
-            className="relative flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-slate-700 bg-slate-800/70 px-4 text-sm font-bold text-slate-300 transition-colors hover:border-slate-500 hover:text-white active:scale-95"
+            onClick={onReplay}
+            aria-label="Replay Level"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-slate-600 bg-slate-800 text-slate-100 hover:border-sky-400 active:scale-95"
           >
-            <span>{showDetails ? 'Hide Details' : 'More & Details'}</span>
-            {showDetails ? (
-              <ChevronUp className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            )}
-            {!showDetails && hasExtraDetails && (
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]"
-              />
-            )}
+            <RotateCcw className="h-7 w-7" />
           </button>
-        </div>
-
-        {/* Optional Expandable Details (Ratios, STEM Cards, Think Prompt & Extra Modes) */}
-        {showDetails && (
-          <div
-            data-testid="victory-details-drawer"
-            className="flex w-full flex-col gap-3 border-t border-slate-800 pt-3"
+          <button
+            type="button"
+            onClick={onOpenMap}
+            aria-label="Campaign Journey"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-slate-600 bg-slate-800 text-sky-300 hover:border-sky-400 active:scale-95"
           >
-            {isDebugMission && (
-              <div
-                data-testid="victory-debug-squashed-banner"
-                className="flex w-full items-center justify-between gap-2 rounded-2xl border border-violet-400/60 bg-violet-500/15 px-3.5 py-2.5"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Bug className="h-5 w-5 text-violet-300" aria-hidden="true" />
-                  <span className="text-sm font-black text-white">Bug Fixed!</span>
-                </div>
-                {debugBoltReward > 0 && (
-                  <span className="tabular inline-flex items-center gap-1 text-xs font-black text-amber-300">
-                    <Zap className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
-                    +{debugBoltReward}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {!spatialVictory && (
-              <div
-                id="victoryBonusRow"
-                className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 ${
-                  bonusEarned
-                    ? 'border-amber-300/70 bg-amber-400/15 text-amber-200'
-                    : 'border-slate-700/80 bg-slate-800/70 text-slate-300'
-                }`}
-              >
-                <div id="victoryBonusBadge" className="flex items-center gap-1.5">
-                  <Award className={`h-6 w-6 ${bonusEarned ? 'text-amber-300' : 'text-slate-500'}`} />
-                  <Star className={`h-5 w-5 ${bonusEarned ? 'fill-amber-300 text-amber-300' : 'text-slate-600'}`} />
-                </div>
-
-                <div id="victoryBonusCriteria" className="flex items-center gap-3 tabular text-xs font-black">
-                  <span className={`flex items-center gap-1 ${fullCrystals ? 'text-emerald-300' : 'text-slate-400'}`}>
-                    <Gem className="h-4 w-4 text-cyan-300" />
-                    <span>{collectedCrystals}/{totalCrystals}</span>
-                    {fullCrystals ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5 text-rose-400" />}
-                  </span>
-                  <span className={`flex items-center gap-1 ${withinBlockPar ? 'text-emerald-300' : 'text-slate-400'}`}>
-                    <Puzzle className="h-4 w-4 text-sky-300" />
-                    <span>{blockCount}/{parBlocks}</span>
-                  </span>
-                  <span className={`flex items-center gap-1 ${withinBudgetPar ? 'text-emerald-300' : 'text-slate-400'}`}>
-                    <Zap className="h-4 w-4 text-amber-300" />
-                    <span>{energyCost}/{parBudget}</span>
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {speedRun && speedRun.evaluation.enabled && (
-              <div
-                data-testid="victory-speedrun-card"
-                className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-slate-700 bg-slate-800/80 px-3.5 py-2.5 text-slate-100"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Timer className="h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span data-testid="victory-speedrun-tier" className="text-xs font-black uppercase tracking-wide">
-                        {speedRun.evaluation.label}
-                      </span>
-                      {speedRun.isNewRecord && (
-                        <span
-                          data-testid="victory-speedrun-record"
-                          className="rounded-md bg-emerald-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-slate-950"
-                        >
-                          New Best!
-                        </span>
-                      )}
-                    </div>
-                    <div className="tabular text-[11px] font-semibold text-slate-300">
-                      Best {formatChallengeTime(speedRun.bestMs)}
-                      {speedRun.evaluation.nextTargetMs
-                        ? ` · Next ≤${formatChallengeTime(speedRun.evaluation.nextTargetMs)}`
-                        : ' · Top Tier!'}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-0.5">
-                  <span data-testid="victory-speedrun-time" className="tabular text-sm font-black">
-                    {formatChallengeTime(speedRun.evaluation.elapsedMs)}
-                  </span>
-                  {speedRun.evaluation.bonusBolts > 0 ? (
-                    <span
-                      data-testid="victory-speedrun-bolts"
-                      className="tabular inline-flex items-center gap-0.5 text-[11px] font-black text-amber-300"
-                    >
-                      <Zap className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
-                      +{speedRun.evaluation.bonusBolts}
-                    </span>
-                  ) : (
-                    <span data-testid="victory-speedrun-bolts" className="tabular text-[10px] font-bold text-slate-400">
-                      ≤{formatChallengeTime(speedRun.evaluation.targets.bronzeMs)} for bonus
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {bugFixerBonus && (
-              <div
-                data-testid="victory-bug-fixer-card"
-                className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-sky-400/50 bg-sky-500/12 px-3.5 py-2 text-left"
-              >
-                <div className="flex items-center gap-2">
-                  <Bug className="h-4.5 w-4.5 text-sky-300" aria-hidden="true" />
-                  <span className="text-xs font-black text-white">Bug Fixer Bonus</span>
-                </div>
-                <span className="tabular inline-flex items-center gap-1 text-xs font-black text-amber-300">
-                  <Zap className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
-                  +15
+            <LayoutGrid className="h-7 w-7" />
+          </button>
+          {onOpenTrophies && (
+            <button
+              id="victoryTrophyBtn"
+              type="button"
+              onClick={onOpenTrophies}
+              aria-label="Open STEM Trophy Shelf"
+              className={`relative flex h-12 w-12 items-center justify-center rounded-2xl border-2 transition-transform active:scale-95 ${
+                upgradedPillars.length > 0
+                  ? 'border-amber-300 bg-amber-500/25 text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.45)]'
+                  : 'border-slate-600 bg-slate-800 text-amber-300 hover:border-amber-300'
+              }`}
+            >
+              <span className={upgradedPillars.length > 0 ? 'anim-reward-hop inline-flex' : 'inline-flex'}>
+                <Trophy className="h-7 w-7" />
+              </span>
+              {upgradedPillars.length > 0 && (
+                <span className="tabular absolute -right-1.5 -top-1.5 flex h-6 min-w-[24px] items-center justify-center rounded-full border border-emerald-200 bg-emerald-400 px-1 text-xs font-black text-slate-950 shadow">
+                  +{upgradedPillars.length}
                 </span>
-              </div>
-            )}
-
-            {unlockedFacts.length > 0 && (
-              <button
-                type="button"
-                onClick={onOpenTrophies}
-                data-testid="victory-fact-card-preview"
-                className="flex w-full items-start justify-between gap-2.5 rounded-2xl border border-emerald-400/50 bg-emerald-500/10 px-3.5 py-2.5 text-left transition-colors hover:bg-emerald-500/20 active:scale-[0.99]"
-              >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <BookOpen className="mt-0.5 h-4.5 w-4.5 shrink-0 text-emerald-300" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-black text-white">
-                      STEM Card Unlocked: {unlockedFacts[0].title}
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-snug text-emerald-200/90">
-                      {unlockedFacts[0].realWorldExample}
-                    </p>
-                  </div>
-                </div>
-                <span className="shrink-0 text-[11px] font-black text-emerald-300">View</span>
-              </button>
-            )}
-
-            {hasNextLevel && nextJourney && <JourneyCard next={nextJourney} />}
-
-            {learningGoal && (
-              <details className="w-full rounded-2xl border border-sky-700/50 bg-sky-950/30 p-3 text-left text-sm text-sky-100">
-                <summary className="cursor-pointer font-bold focus-visible:outline-2 focus-visible:outline-sky-300">
-                  Think about it · {learningGoal.skill}
-                </summary>
-                <p className="mt-2 leading-relaxed">{learningGoal.reflect}</p>
-              </details>
-            )}
-
-            {onCodingChallenge && (
-              <button
-                type="button"
-                onClick={onCodingChallenge}
-                className="min-h-12 w-full rounded-xl border border-sky-400/70 px-3 text-sm font-bold text-sky-100 hover:bg-sky-950/40"
-              >
-                Optional Coding Challenge
-              </button>
-            )}
-
-            {/* Quiet Secondary Destinations */}
-            <div className="flex w-full flex-wrap items-center justify-center gap-2 pt-1">
-              <button
-                id="victoryWallRunBtn"
-                type="button"
-                onClick={onPlayDash}
-                aria-label="Enter Game Room"
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-indigo-400/60 bg-indigo-500/20 px-3 text-sm font-black text-indigo-100 hover:bg-indigo-500/30 active:scale-95"
-              >
-                <Gamepad2 className="h-5 w-5 text-amber-300" aria-hidden="true" />
-                <span>Arcade Games</span>
-                <span className="tabular text-xs text-amber-300">+50</span>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenMap}
-                aria-label="Campaign Journey"
-                className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-600 bg-slate-800 text-sky-300 hover:border-sky-400 active:scale-95"
-              >
-                <LayoutGrid className="h-6 w-6" />
-              </button>
-              {onOpenTrophies && (
-                <button
-                  id="victoryTrophyBtn"
-                  type="button"
-                  onClick={onOpenTrophies}
-                  aria-label="Open STEM Trophy Shelf"
-                  className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-600 bg-slate-800 text-amber-300 hover:border-amber-300 active:scale-95"
-                >
-                  <Trophy className="h-6 w-6" />
-                  {upgradedPillars.length > 0 && (
-                    <span className="tabular absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-emerald-400 px-1 text-[10px] font-black text-slate-950">
-                      +{upgradedPillars.length}
-                    </span>
-                  )}
-                </button>
               )}
-              {onOpenShop && (
-                <button
-                  id="victoryShopBtn"
-                  type="button"
-                  onClick={onOpenShop}
-                  aria-label="Open Bolt Upgrade Shop"
-                  className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-600 bg-slate-800 text-amber-300 hover:border-amber-300 active:scale-95"
-                >
-                  <ShoppingBag className="h-6 w-6" />
-                </button>
-              )}
-              {isSandbox && onOpenSandbox && (
-                <button
-                  id="victoryEditSandboxBtn"
-                  type="button"
-                  onClick={onOpenSandbox}
-                  aria-label="Edit Sandbox Mission"
-                  className="flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-amber-300 bg-amber-400 px-3 text-xs font-black text-slate-950 active:scale-95"
-                >
-                  <Hammer className="h-4.5 w-4.5" aria-hidden="true" />
-                  <span>Edit Lab</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+            </button>
+          )}
+          {onOpenShop && (
+            <button
+              id="victoryShopBtn"
+              type="button"
+              onClick={onOpenShop}
+              aria-label="Open Bolt Upgrade Shop"
+              className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-amber-400/70 bg-amber-500/15 text-amber-300 hover:border-amber-300 active:scale-95"
+            >
+              <ShoppingBag className="h-7 w-7" />
+            </button>
+          )}
+          {isSandbox && onOpenSandbox && (
+            <button
+              id="victoryEditSandboxBtn"
+              type="button"
+              onClick={onOpenSandbox}
+              aria-label="Edit Sandbox Mission"
+              className="flex h-16 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-amber-300 bg-amber-400 px-4 text-sm font-black text-slate-950 shadow-[0_5px_0_#b45309] active:translate-y-0.5"
+            >
+              <Hammer className="h-5 w-5" aria-hidden="true" />
+              <span>Edit Lab</span>
+            </button>
+          )}
+
+        </div>
       </div>
     </div>
   );

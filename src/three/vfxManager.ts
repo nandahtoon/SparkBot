@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import type { BotThemeId, PartId } from '../game/engine';
+import type { PartId } from '../game/engine';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
 import { scaleParticleCount } from '../game/graphicsConfig';
 import { createPartPlacement3DBurst, evaluatePuffScale } from '../game/partParticles';
 import {
   computeActionTrailEmitConfig,
-  computeFlightWingTrailConfig,
   computeRibbonSegmentSample,
   computeTrailEmitterOffsets,
   createActionTrailSpawnSample,
@@ -57,7 +56,6 @@ interface TrailParticle {
   color: number;
   spin: number;
   roll: number;
-  brightnessScale: number;
 }
 
 interface ShockwaveRing {
@@ -100,8 +98,6 @@ export class VfxManager {
   private trailCursor = 0;
   private trailEmitAccum = 0;
   private trailSpawnSeq = 0;
-  private flightTrailAccum = 0;
-  private flightColorCursor = 0;
 
   private readonly ringInst: THREE.InstancedMesh;
   private readonly rings: ShockwaveRing[] = [];
@@ -203,8 +199,7 @@ export class VfxManager {
         streakLength: 1,
         color: 0x38bdf8,
         spin: 5,
-        roll: 0,
-        brightnessScale: 1
+        roll: 0
       });
       _dummy.position.set(0, -50, 0);
       _dummy.scale.setScalar(0.001);
@@ -535,68 +530,6 @@ export class VfxManager {
       tr.color = overrideColor ?? sample.color;
       tr.spin = sample.spin;
       tr.roll = params.botRoll;
-      tr.brightnessScale = 1;
-    }
-  }
-
-  public updateFlightWingTrail(params: {
-    dt: number;
-    active: boolean;
-    leftWingWorld: THREE.Vector3;
-    rightWingWorld: THREE.Vector3;
-    backDirX: number;
-    backDirY: number;
-    backDirZ: number;
-    tier: number;
-    themeId: BotThemeId;
-    customAccentHex?: number | null;
-    speed: number;
-    budget: GraphicsQualityBudget;
-  }): void {
-    if (!params.active) {
-      this.flightTrailAccum = 0;
-      return;
-    }
-    const cfg = computeFlightWingTrailConfig({
-      tier: params.tier,
-      themeId: params.themeId,
-      customAccentHex: params.customAccentHex,
-      speed: params.speed,
-      lowGraphics: params.budget.lowGraphics
-    });
-
-    this.flightTrailAccum += Math.min(params.dt, 0.05) * cfg.spawnRatePerSec;
-    const toSpawn = Math.min(6, Math.floor(this.flightTrailAccum));
-    if (toSpawn <= 0) return;
-    this.flightTrailAccum -= toSpawn;
-
-    const slipSpeed = Math.max(1.25, 1.4 + params.speed * 0.22);
-    for (let s = 0; s < toSpawn; s++) {
-      const seq = ++this.flightColorCursor;
-      const isLeft = seq % 2 === 0;
-      const tip = isLeft ? params.leftWingWorld : params.rightWingWorld;
-      const color = cfg.palette[seq % cfg.palette.length];
-      const jitterX = (Math.random() - 0.5) * 0.14;
-      const jitterY = (Math.random() - 0.5) * 0.12;
-      const jitterZ = (Math.random() - 0.5) * 0.1;
-
-      const tr = this.trailParticles[this.trailCursor];
-      this.trailCursor = (this.trailCursor + 1) % this.trailParticles.length;
-      tr.active = true;
-      tr.x = tip.x + jitterX;
-      tr.y = tip.y + jitterY;
-      tr.z = tip.z + jitterZ;
-      tr.vx = params.backDirX * slipSpeed + (isLeft ? -0.35 : 0.35) + jitterX * 1.4;
-      tr.vy = params.backDirY * slipSpeed + 0.25 + jitterY * 1.2;
-      tr.vz = params.backDirZ * slipSpeed + jitterZ * 1.2;
-      tr.life = 0;
-      tr.maxLife = cfg.particleLife * (0.84 + Math.random() * 0.32);
-      tr.baseWidth = cfg.baseWidth * (0.85 + Math.random() * 0.28);
-      tr.streakLength = cfg.streakLength * (0.9 + Math.random() * 0.3);
-      tr.color = color;
-      tr.spin = (isLeft ? -1 : 1) * (4.5 + Math.random() * 3.5);
-      tr.roll = isLeft ? -0.25 : 0.25;
-      tr.brightnessScale = cfg.brightness;
     }
   }
 
@@ -671,7 +604,6 @@ export class VfxManager {
         tr.color = sample.color;
         tr.spin = sample.spin;
         tr.roll = params.botRoll;
-        tr.brightnessScale = 1;
       }
     }
 
@@ -859,7 +791,7 @@ export class VfxManager {
       _dummy.scale.set(xf.scaleX * 0.48, xf.scaleY * 0.42, xf.scaleZ * 5.8);
       _dummy.updateMatrix();
       this.trailInst.setMatrixAt(i, _dummy.matrix);
-      _color.setHex(tr.color).multiplyScalar(xf.brightness * 1.25 * (tr.brightnessScale ?? 1));
+      _color.setHex(tr.color).multiplyScalar(xf.brightness * 1.25);
       this.trailInst.setColorAt(i, _color);
       trailMatrixDirty = true;
       trailColorDirty = true;
