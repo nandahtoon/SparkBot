@@ -1156,6 +1156,7 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
       assert.equal(visible('v3-edition-pauldron-1'),false);
       rig.setEvolutionTier(2);
       assert.equal(visible('v3-edition-pauldron-1'),true);
+      assert.equal(visible('v3-edition-toolplate-1'),true);
       assert.equal(visible('v3-edition-pack'),false);
       rig.setEvolutionTier(4);
       assert.equal(visible('v3-edition-wings'),true);
@@ -1294,4 +1295,20 @@ test('V3 embedded glTF library validates all 14 original meshes and releases unu
  }
  lib.disposeUnused(new Set());
  assert.equal(released,14);
+});
+
+test('V3 mechanical transition is continuous on interruption, converges and resets',async()=>{
+ const {createEditionTransition}=await import('../src/three/editionTransition');
+ const t=createEditionTransition();
+ const initial={...t.step('standard',0)};
+ const first={...t.step('flight',.05)};
+ assert.ok(first.wingSweep<initial.wingSweep&&first.shoulder>initial.shoulder);
+ for(let i=0;i<4;i++)t.step('flight',.05);
+ const before={...t.step('flight',0)};
+ assert.deepEqual(t.step('work',0),before);
+ for(let i=0;i<13;i++)t.step('work',.05);
+ assert.equal(t.step('work',0).wristPlate,1.02);
+ assert.equal(t.step('work',0).wingSweep,.78);
+ t.reset();assert.deepEqual(t.step('standard',0),initial);
+ assert.deepEqual(t.step('standard',NaN),initial);
 });
