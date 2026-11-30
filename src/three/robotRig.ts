@@ -478,6 +478,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   const armorLibrary = createCharacterArmorLibrary();
   let armorTier: 'detail' | 'eco' = isSoftwareGl ? 'eco' : 'detail';
   const armorMounts: Array<{mesh: THREE.Mesh; kind: 'shoulder' | 'forearm'; fallback: THREE.BufferGeometry}> = [];
+  const editionArmorHinges: Array<{pivot:THREE.Group;side:number}> = [];
   const torsoGroup = new THREE.Group();
   visual.add(torsoGroup);
 
@@ -598,6 +599,13 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     armor.name = `v3-shoulder-${side}`;
     armorMounts.push({mesh:armor,kind:'shoulder',fallback:armor.geometry});
     shoulder.add(armor);
+    const pivot=new THREE.Group();pivot.name=`v3-edition-pauldron-${side}`;
+    pivot.position.set(side*.125,.055,.015);pivot.visible=false;
+    const plate=new THREE.Mesh(new RoundedBoxGeometry(.15,.19,.23,3,.05),mats.headShell);
+    plate.position.set(side*.055,.035,0);
+    const stripe=new THREE.Mesh(new RoundedBoxGeometry(.026,.11,.14,2,.01),editionCyan);
+    stripe.position.set(side*.137,.035,0);pivot.add(plate,stripe);shoulder.add(pivot);
+    editionArmorHinges.push({pivot,side});
 
     const pauldronTrim = new THREE.Mesh(
       new THREE.TorusGeometry(0.118, 0.016, 10, 22),
@@ -2324,6 +2332,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     const rearOccupied=thrustersGroup.visible||boosterGroup.visible;
     editionCore.group.visible=edition;
     editionCore.heroAuraRing.visible=edition&&evolutionTier===4;
+    editionArmorHinges.forEach(({pivot})=>{pivot.visible=edition&&evolutionTier>=2;});
     editionFace.group.visible=edition;
     editionPack.packGroup.visible=edition&&!rearOccupied&&(evolutionTier>=3||mode==='flight');
     editionPack.wingsGroup.visible=editionPack.packGroup.visible&&(evolutionTier===4||mode==='flight');
@@ -2372,8 +2381,20 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     kinematics.injectImpact(strength, pitchKick, rollKick);
   }
 
+  function applyArmorFinish(tier:'detail'|'eco') {
+    const detail=tier==='detail';
+    // Keep original paint/decal maps; texture and clearcoat cost track quality.
+    for(const m of [mats.body,mats.headShell,mats.armPaint]){
+      m.roughness=detail?.34:.56;
+      m.clearcoat=detail?.78:0;
+      m.clearcoatRoughness=.19;
+      m.normalScale.setScalar(detail?.38:.12);
+      m.metalness=.13;
+    }
+  }
   function setQualityBudget(budget: GraphicsQualityBudget) {
     const tier = budget.lowGraphics || isSoftwareGl ? 'eco' : 'detail';
+    applyArmorFinish(tier);
     if (tier !== armorTier) { armorTier = tier; syncArmorGeometry(); }
     dynamicBotLightAllowed = !isSoftwareGl && budget.dynamicBotLightEnabled;
     botUnderGlow.visible = dynamicBotLightAllowed;
@@ -2865,6 +2886,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       editionFace.crestSparks.visible=happy;
       editionPack.wingPivots.forEach((wing,i)=>{wing.rotation.z=THREE.MathUtils.damp(wing.rotation.z,(i===0?-1:1)*(editionMode==='flight'?.13:.48),8,dt);});
       editionPack.jetFlames.forEach(f=>f.visible=false);
+      editionArmorHinges.forEach(({pivot,side})=>{const target=editionMode==='flight'?.76:editionMode==='work'?.42:editionMode==='drive'?.06:.22;pivot.rotation.z=THREE.MathUtils.damp(pivot.rotation.z,side*target,10,dt);});
     }
     const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.30 : activeCharacter === 'nova' ? 1.12 : 1.04;
     eyeGroups.forEach((eg, idx) => {
@@ -2959,13 +2981,17 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     }
 
     // Aero pose uses existing airborne/boost state; it never grants flight or changes physics.
-    const aeroPose = p.isAirborne && (thrustersGroup.visible || boosterGroup.visible);
+    const aeroPose = (p.isAirborne && (thrustersGroup.visible || boosterGroup.visible)) || (edition && editionMode==='flight');
     // Articulated Cute Walking/Hopping Legs when wearing Explorer Boots
     if (bootsGroup.visible) {
       legPivots.forEach((leg, idx) => {
         let legPitch = 0;
         if (aeroPose) {
           legPitch = -0.48 + Math.sin(p.time * 5 + idx * Math.PI) * 0.06;
+        } else if (edition && editionMode==='drive') {
+          legPitch = -.26;
+        } else if (edition && editionMode==='work') {
+          legPitch = .14;
         } else if (p.isMoving) {
           legPitch = Math.sin(p.time * Math.max(8, p.speed * 1.05) + idx * Math.PI) * 0.52;
         } else if (isCelebrating || isTouched || showHappy) {
@@ -3062,6 +3088,10 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
           shZ = -0.45;
           elX = 0.4;
         }
+      } else if (edition && editionMode==='work') {
+        shX=.32;shY=-s*.25;shZ=s*.16;elX=.85;pinch=.025;
+      } else if (edition && editionMode==='drive') {
+        shX=-.28;shY=s*.12;shZ=s*.12;elX=.68;
       } else if (aeroPose) {
         shX = -0.78;
         shY = s * 0.10;
@@ -3295,6 +3325,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   }
 
   // Align default SparkBot chibi cheeks, mouth, and binocular eyes immediately on construction
+  applyArmorFinish(armorTier);
   setCharacter('sparkbot');
 
   // Keep reference clean to avoid unused variable warning
