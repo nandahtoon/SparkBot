@@ -7,7 +7,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type {
   BotCharacterId,
+  BotEvolutionTier,
   BotThemeId,
+  BotTransformMode,
   ChassisGrid,
   CircuitGrid,
   GhostPreviewPlan,
@@ -24,6 +26,8 @@ import {
   computeChassisInfo,
   createActionDashMetrics,
   evaluateAllHazardsAtTick,
+  getEnergyWingParticleProfile,
+  isSparkEditionCharacter,
   normalizeBotCharacter,
   normalizeBotTheme,
   normalizePaintConfig,
@@ -240,6 +244,9 @@ const _weldStart = new THREE.Vector3();
 const _weldEnd = new THREE.Vector3();
 const _weldDiff = new THREE.Vector3();
 const _droneGoal = new THREE.Vector3();
+const _wingLeftWorld = new THREE.Vector3();
+const _wingRightWorld = new THREE.Vector3();
+const _backDirWorld = new THREE.Vector3();
 
 export function createGearGeometry(radius: number, teeth: number, thickness: number): THREE.ExtrudeGeometry {
   return createWorkshopGearGeometry(radius, teeth, thickness);
@@ -267,6 +274,10 @@ export class UnifiedWorldController {
   private activeLoadout: PlayerLoadout = createDefaultLoadout();
   private trailPalette: number[] = getTrailPalette('classic_spark');
   private trailColorCursor = 0;
+  private botTheme: BotThemeId = 'amber';
+  private customAccentHex: number | null = null;
+  private botEvolutionTier: BotEvolutionTier = 1;
+  private lastTransformMode: BotTransformMode = 'standard';
   private activeBiome: BiomeThemeDef = BIOME_THEMES.skyport_canyon;
 
   private mode: WorldMode = 'TITLE';
@@ -2562,6 +2573,7 @@ export class UnifiedWorldController {
 
   public setBotTheme(theme: BotThemeId, burst = false) {
     const next = normalizeBotTheme(theme);
+    this.botTheme=next;
     this.rig.setTheme(next);
     if (burst) {
       const def = BOT_THEMES[next];
@@ -2583,9 +2595,22 @@ export class UnifiedWorldController {
     }
   }
 
+  public setBotEvolutionTier(tier: BotEvolutionTier) {
+    const clamped = Math.max(1, Math.min(4, Math.round(tier))) as BotEvolutionTier;
+    this.botEvolutionTier = clamped;
+    this.rig.setEvolutionTier(clamped);
+  }
+
+  public setBotTransformModeOverride(mode: BotTransformMode | null) {
+    this.rig.setTransformModeOverride(this.mode==='PAINT_BOOTH'?mode:null);
+  }
+
   public setPaintConfig(config: PaintBoothConfig, burstPart: PaintPartKey | null = null) {
     const norm = normalizePaintConfig(config);
     this.rig.applyPaintConfig(norm);
+    const accentHexStr=norm.parts.booster?.color||norm.parts.chassis?.color;
+    const parsedAccent=accentHexStr?parseInt(accentHexStr.slice(1),16):NaN;
+    this.customAccentHex=Number.isFinite(parsedAccent)&&parsedAccent>0?parsedAccent:null;
     if (burstPart) {
       const spec = norm.parts[burstPart];
       const hexNum = parseInt(spec.color.slice(1), 16) || 0x38bdf8;
@@ -2595,14 +2620,6 @@ export class UnifiedWorldController {
       this.spawnSparks(pPos.x, pPos.y, pPos.z, hexNum, 22);
       this.spawnSparks(pPos.x, pPos.y + 0.15, pPos.z, 0xfde047, 10);
     }
-  }
-
-  public setBotEvolutionTier(tier: import('../game/customization').BotEvolutionTier) {
-    this.rig.setEvolutionTier(tier);
-  }
-
-  public setBotTransformModeOverride(mode: import('../game/customization').BotTransformMode | null) {
-    this.rig.setTransformModeOverride(this.mode==='PAINT_BOOTH'?mode:null);
   }
 
   public setBotCharacter(charId: BotCharacterId, celebrate = false) {
@@ -4160,6 +4177,7 @@ export class UnifiedWorldController {
         : Math.max(0, this.botTrackY - (trackSurface?.y ?? 0));
 
     // Update Robot Articulated Animation Rig (spring kinematics, wheel suspension, plasma shaders)
+    const chassisInfo = computeChassisInfo(this.chassis);
     this.rig.update({
       dt,
       time: this.totalTime,
@@ -4184,7 +4202,48 @@ export class UnifiedWorldController {
       turboActive: Boolean(
         (this.runnerMetrics && this.runnerMetrics.turboTimer > 0) ||
           (this.planetMetrics && this.planetMetrics.boostActiveTimer > 0)
-      )
+      ),
+      hasDrive: chassisInfo.hasDrive,
+      isWorking: this.mode === 'BUILD_3D' || this.mode === 'CIRCUIT_3D'
+    });
+
+    // Synchronized Transform Mode SFX & Flight Energy-Wing Trail
+    const activeTransformMode = this.rig.getCurrentTransformMode();
+    if (activeTransformMode !== this.lastTransformMode) {
+      if (isSparkEditionCharacter(this.rig.getCharacter())) {
+        SFX.modeTransform(activeTransformMode, this.lastTransformMode);
+        if (activeTransformMode === 'flight') {
+          const wingProfile = getEnergyWingParticleProfile(this.botEvolutionTier);
+          const themeColor = BOT_THEMES[this.botTheme].bodyHex;
+          this.spawnSparks(
+            this.rig.root.position.x,
+            this.rig.root.position.y + 1.05,
+            this.rig.root.position.z,
+            themeColor,
+            wingProfile.burstSparkCount
+          );
+        }
+      }
+      this.lastTransformMode = activeTransformMode;
+    }
+
+    const wingsEmittingTrail =
+      activeTransformMode === 'flight' &&
+      this.rig.getFlightWingTipWorldPositions(_wingLeftWorld, _wingRightWorld);
+    _backDirWorld.set(0, 0, 1).applyQuaternion(this.rig.root.quaternion).normalize();
+    this.vfx.updateFlightWingTrail({
+      dt,
+      active: wingsEmittingTrail,
+      leftWingWorld: _wingLeftWorld,
+      rightWingWorld: _wingRightWorld,
+      backDirX: _backDirWorld.x,
+      backDirY: _backDirWorld.y,
+      backDirZ: _backDirWorld.z,
+      tier: this.botEvolutionTier,
+      themeId: this.botTheme,
+      customAccentHex: this.customAccentHex,
+      speed,
+      budget: this.qualityBudget
     });
 
     // Update 3D Helper Drone Companion (hovers beside SparkBot in Workshop, Coding Track & Victory)
