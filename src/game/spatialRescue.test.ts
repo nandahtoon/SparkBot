@@ -4,16 +4,27 @@ import fs from 'node:fs';
 import type {CodeBlock} from './types';
 import {
   getRescueGroundY,
+  getRescueTerrainTilt,
   interactRescue,
   isPointBlockedInRescue,
   RESCUE_COLLIDERS,
+  RESCUE_PLATFORMS,
+  RESCUE_RAMPS,
   RESCUE_SITES,
   rescueGuide,
+  resolveRescueMove,
   type RescuePhase
 } from './spatialRescue';
 import {getLevelById} from './levels';
 import {createEmptyChassis,simulateProgram,findShortestTrackPlan,computeChassisInfo} from './simulator';
-import {createInitialPlanetMetrics,derivePlanetCapabilities,getPlanetGroundY,PLANET_BOUNDS} from './planetAdventure';
+import {
+  createInitialPlanetMetrics,
+  derivePlanetCapabilities,
+  getPlanetGroundY,
+  getPlanetTerrainTilt,
+  PLANET_BOUNDS,
+  PLANET_RAMPS
+} from './planetAdventure';
 import {requiresRescueExpedition,beginEnergyExpedition,canFinishEnergyExpedition} from './energyExpedition';
 const point=(p:keyof typeof RESCUE_SITES)=>({...RESCUE_SITES[p],y:0});
 test('rescue requires tool, relay repair, robot pickup and home delivery in order',()=>{
@@ -83,4 +94,49 @@ test('Level 13 Rescue uses distinct Citadel Outpost terrain, solid colliders, an
  assert.match(worldSrc,/0x1a1230/);
  assert.match(worldSrc,/getRescueGroundY/);
  assert.match(worldSrc,/isPointBlockedInRescue/);
+});
+
+test('Level 13 terraces/ramps/sliding, Level 17 crater tilt/textures, and HUD ergonomic discipline',()=>{
+ assert.ok(RESCUE_PLATFORMS.length >= 2);
+ assert.ok(RESCUE_RAMPS.length >= 2);
+
+ const westPlat = RESCUE_PLATFORMS[0];
+ const platCenterX = (westPlat.minX + westPlat.maxX) * 0.5;
+ const platCenterZ = (westPlat.minZ + westPlat.maxZ) * 0.5;
+ assert.equal(getRescueGroundY(platCenterX, platCenterZ), westPlat.height);
+
+ const westRamp = RESCUE_RAMPS[0];
+ const rampMidX = (westRamp.minX + westRamp.maxX) * 0.5;
+ const rampMidZ = (westRamp.minZ + westRamp.maxZ) * 0.5;
+ const rampY = getRescueGroundY(rampMidX, rampMidZ);
+ assert.ok(rampY > 0.1 && rampY < westRamp.height);
+
+ const rescueTilt = getRescueTerrainTilt(rampMidX, rampMidZ, 0);
+ assert.ok(Math.abs(rescueTilt.pitch) > 0.02 && Math.abs(rescueTilt.pitch) <= 0.24);
+
+ const slid = resolveRescueMove(5, -7.2, 5.1, -8.8, 0, 0.52);
+ assert.equal(isPointBlockedInRescue(slid.x, slid.z, 0.52), false);
+
+ const craterRamp = PLANET_RAMPS[0];
+ const crMidX = (craterRamp.minX + craterRamp.maxX) * 0.5;
+ const crMidZ = (craterRamp.minZ + craterRamp.maxZ) * 0.5;
+ const craterTilt = getPlanetTerrainTilt(crMidX, crMidZ, 0);
+ assert.ok(Math.abs(craterTilt.pitch) > 0.02 && Math.abs(craterTilt.pitch) <= 0.28);
+
+ const rescueSrc = fs.readFileSync('src/three/rescueScene.ts', 'utf8');
+ assert.match(rescueSrc, /applyTextures/);
+ assert.match(rescueSrc, /citadelDeck/);
+
+ const planetSrc = fs.readFileSync('src/three/planetWorld.ts', 'utf8');
+ assert.match(planetSrc, /applyTextures/);
+ assert.match(planetSrc, /craterBasalt/);
+ assert.match(planetSrc, /sporePool/);
+
+ const worldSrc = fs.readFileSync('src/three/worldScene.ts', 'utf8');
+ assert.match(worldSrc, /planetCamLeadX/);
+ assert.match(worldSrc, /resolveRescueMove/);
+ assert.match(worldSrc, /getPlanetTerrainTilt/);
+
+ const hudSrc = fs.readFileSync('src/components/PlanetAdventureHud.tsx', 'utf8');
+ assert.doesNotMatch(hudSrc, /backdrop-blur/);
 });

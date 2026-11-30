@@ -3,15 +3,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   getVillageGroundY,
+  getVillageStreamCenterX,
+  getVillageTerrainTilt,
   interactSupply,
   isPointBlockedInVillage,
+  resolveVillageMove,
   startSupply,
   supplyActions,
   supplyGuide,
   SUPPLY_DEPOT,
   SUPPLY_VILLAGES,
+  VILLAGE_BRIDGE,
   VILLAGE_CROSSROADS,
   VILLAGE_ROAD_SEGMENTS,
+  VILLAGE_TREE_LOCATIONS,
   type Cargo
 } from './spatialSupply';
 import {getLevelById} from './levels';
@@ -109,4 +114,36 @@ test('Studio village renderer retains typed dispatch for rescue, energy, supply 
  assert.match(app,/startPlanetAdventure\(save.gentleSpeed,getSpatialMissionKind\(lvl\)\)/);
  assert.match(app,/startPlanetAdventure\(cur.save.gentleSpeed,getSpatialMissionKind\(cur.currentLevel\)\)/);
  assert.match(app,/startPlanetAdventure\(save.gentleSpeed\);/);
+});
+
+test('Level 18 sculpted terrain, arched stone bridge, slope tilt, collision sliding, and sky isolation',()=>{
+ const bridgeMidY=getVillageGroundY(VILLAGE_BRIDGE.centerX,VILLAGE_BRIDGE.centerZ);
+ assert.ok(bridgeMidY>0.5&&bridgeMidY<=VILLAGE_BRIDGE.archHeight+0.01);
+ assert.equal(isPointBlockedInVillage(VILLAGE_BRIDGE.centerX,VILLAGE_BRIDGE.centerZ),false);
+
+ // Bridge side parapets & deep stream outside bridge block traversal while tree trunks block cleanly
+ assert.equal(isPointBlockedInVillage(VILLAGE_BRIDGE.centerX,VILLAGE_BRIDGE.centerZ+2.0),true);
+ assert.equal(isPointBlockedInVillage(getVillageStreamCenterX(-14),-14),true);
+ const [treeX,treeZ]=VILLAGE_TREE_LOCATIONS[0];
+ assert.equal(isPointBlockedInVillage(treeX,treeZ),true);
+
+ // Ascending the western bridge approach produces bounded forward slope tilt
+ const approachX=VILLAGE_BRIDGE.centerX-1.1*VILLAGE_BRIDGE.dirX;
+ const approachZ=VILLAGE_BRIDGE.centerZ-1.1*VILLAGE_BRIDGE.dirZ;
+ const yawEast=-Math.PI/2;
+ const tilt=getVillageTerrainTilt(approachX,approachZ,yawEast);
+ assert.ok(Math.abs(tilt.pitch)>0.01&&Math.abs(tilt.pitch)<=0.22);
+ assert.ok(Math.abs(tilt.roll)<=0.22);
+
+ // Sliding resolution deflects along depot rear shed instead of penetrating
+ const slid=resolveVillageMove(0,4.2,0.4,5.4,0.52);
+ assert.equal(isPointBlockedInVillage(slid.x,slid.z,0.52),false);
+
+ // Per-world sky dome switching keeps Level 18 sunlit while Level 17/13 stay atmospheric
+ const worldSrc=fs.readFileSync('src/three/worldScene.ts','utf8');
+ assert.match(worldSrc,/skyDomeVillage/);
+ assert.match(worldSrc,/skyDomeCrater/);
+ assert.match(worldSrc,/skyDomeCitadel/);
+ assert.match(worldSrc,/getVillageTerrainTilt/);
+ assert.match(worldSrc,/resolveVillageMove/);
 });

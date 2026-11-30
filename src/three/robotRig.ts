@@ -14,6 +14,7 @@ import {
   BOT_CHARACTERS,
   BOT_THEMES,
   computeChassisInfo,
+  getBotCharacterProfile,
   getEnergyWingParticleProfile,
   isSparkEditionCharacter,
   normalizeBotCharacter,
@@ -557,6 +558,40 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   collarChrome.rotation.x = Math.PI / 2;
   collarChrome.position.set(0, 1.29, -0.01);
   torsoGroup.add(collar, collarChrome);
+
+  // Universal Evolution Tier Rank Pips & Halo Ring (visible across all 7 characters as stars grow!)
+  const evolutionBadgeGroup = new THREE.Group();
+  evolutionBadgeGroup.position.set(0, 1.3, 0);
+  const evolutionTierMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 1.15,
+    roughness: 0.18,
+    metalness: 0.15,
+    toneMapped: false
+  });
+  const evolutionPipGeo = new THREE.OctahedronGeometry(0.038, 0);
+  const evolutionPips: THREE.Mesh[] = [];
+  [-0.14, 0, 0.14].forEach((px, idx) => {
+    const pip = new THREE.Mesh(evolutionPipGeo, evolutionTierMat);
+    pip.position.set(px, idx === 1 ? 0.055 : 0.035, 0.255 - Math.abs(px) * 0.2);
+    pip.scale.set(1, 1.25, 0.75);
+    pip.visible = false;
+    evolutionBadgeGroup.add(pip);
+    evolutionPips.push(pip);
+  });
+  const tierOrbitMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false
+  });
+  const tierOrbitRing = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.012, 8, 32), tierOrbitMat);
+  tierOrbitRing.rotation.x = Math.PI / 2;
+  tierOrbitRing.position.y = 0.02;
+  tierOrbitRing.visible = false;
+  evolutionBadgeGroup.add(tierOrbitRing);
+  torsoGroup.add(evolutionBadgeGroup);
 
   // Glossy Chibi SparkBot Chest Heart-Spark Telemetry Core (hidden on Sprout/Nova/RoboBuddy/LearnBot)
   const sparkBotChestGroup = buildSparkBotChestCore({
@@ -2520,11 +2555,21 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   function syncEvolutionVisuals() {
     const profile = getEnergyWingParticleProfile(evolutionTier);
+    const charProfile = getBotCharacterProfile(activeCharacter);
     const glowScale = 0.72 + profile.brightness * 0.68;
     sparkCyanMat.emissiveIntensity = 0.75 * glowScale;
     sparkHighlightCyanMat.emissiveIntensity = 1.05 * glowScale;
     sparkHeroChest.heroAuraRing.visible = isSparkEditionCharacter(activeCharacter) && evolutionTier >= 4;
     sparkHeroPack.wingsGroup.scale.setScalar(0.82 + evolutionTier * 0.065);
+    evolutionTierMat.color.setHex(charProfile.primarySparkHex);
+    evolutionTierMat.emissive.setHex(charProfile.primarySparkHex);
+    evolutionTierMat.emissiveIntensity = 0.85 + evolutionTier * 0.24 * charProfile.tierAuraStrength;
+    tierOrbitMat.color.setHex(charProfile.secondarySparkHex);
+    tierOrbitMat.opacity = evolutionTier >= 4 ? 0.56 : 0.34;
+    tierOrbitRing.visible = evolutionTier >= 3;
+    evolutionPips.forEach((pip, idx) => {
+      pip.visible = evolutionTier >= idx + 2;
+    });
     syncCharacterEquipmentFit();
   }
 
@@ -2859,6 +2904,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     let showSad = false;
     let showConfused = false;
 
+    const charProfile = getBotCharacterProfile(activeCharacter);
+
     if (isInstalling || p.mood === 'build') {
       targetHeadPitch = 0.22;
       targetHeadYaw = Math.sin(p.time * 9) * 0.15;
@@ -2868,17 +2915,24 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       eyeHex = 0xfde047;
     } else if (isCelebrating) {
       showHappy = true;
-      const hop = Math.abs(Math.sin(p.time * 8.5));
-      targetDroop = hop * 0.36;
-      targetSquash = 1 + (hop - 0.45) * 0.14;
-      targetHeadPitch = -0.18;
-      targetHeadYaw = Math.sin(p.time * 6) * 0.26;
-      targetHeadRoll = Math.sin(p.time * 7) * 0.12;
+      const bounceFreq = 7.8 + charProfile.idleCadence * 1.4;
+      const hop = Math.abs(Math.sin(p.time * bounceFreq));
+      targetDroop = hop * (0.14 + charProfile.celebrateBounceAmp);
+      targetSquash = 1 + (hop - 0.45) * (0.1 + charProfile.celebrateBounceAmp * 0.22);
+      targetHeadPitch = charProfile.poseStyle === 'owl_glide' ? -0.24 : -0.18;
+      targetHeadYaw =
+        charProfile.poseStyle === 'scout_salute'
+          ? Math.sin(p.time * 4.5) * 0.16
+          : Math.sin(p.time * 6) * 0.26;
+      targetHeadRoll = Math.sin(p.time * 7) * (charProfile.poseStyle === 'forest_hop' ? 0.18 : 0.12);
       const spinProgress = THREE.MathUtils.clamp((1.75 - p.celebrateTimer) / 0.85, 0, 1);
       const easedSpin = 1 - Math.pow(1 - spinProgress, 3);
-      targetSpinY = easedSpin * Math.PI * 2;
-      antennaHex = 0xfde047;
-      eyeHex = 0x38bdf8;
+      targetSpinY =
+        charProfile.poseStyle === 'scout_salute'
+          ? Math.sin(spinProgress * Math.PI * 2) * 0.28
+          : easedSpin * Math.PI * 2;
+      antennaHex = charProfile.primarySparkHex;
+      eyeHex = charProfile.secondarySparkHex;
     } else if (isTouched) {
       showHappy = true;
       const bounce = Math.abs(Math.sin(p.time * 9.5));
@@ -3019,10 +3073,32 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     } else if (p.isMoving) {
       targetDroop = Math.abs(Math.sin(p.time * 11)) * 0.045;
     } else {
-      // Gentle living breathing cadence
-      const breath = Math.sin(p.time * 2.3);
-      targetDroop = breath * 0.024;
-      targetSquash = 1 + breath * 0.016;
+      // Character-distinct living idle breathing & subtle personality sway
+      const breath = Math.sin(p.time * 2.3 * charProfile.idleCadence);
+      if (charProfile.poseStyle === 'star_float') {
+        targetDroop = 0.055 + breath * 0.032;
+        targetSquash = 1 + breath * 0.014;
+        targetHeadRoll += Math.sin(p.time * 1.4) * 0.035;
+      } else if (charProfile.poseStyle === 'owl_glide') {
+        targetDroop = 0.025 + breath * 0.028;
+        targetSquash = 1 + breath * 0.015;
+        targetHeadYaw += Math.sin(p.time * 0.95) * 0.08;
+      } else if (charProfile.poseStyle === 'forest_hop') {
+        const bounce = Math.abs(Math.sin(p.time * 2.9));
+        targetDroop = bounce * 0.036;
+        targetSquash = 1 + (bounce - 0.5) * 0.024;
+      } else if (charProfile.poseStyle === 'scout_salute') {
+        targetDroop = breath * 0.022;
+        targetSquash = 1 + breath * 0.016;
+        targetHeadPitch -= 0.03;
+      } else if (charProfile.poseStyle === 'hero_vanguard' || charProfile.poseStyle === 'pure_charge') {
+        targetDroop = 0.016 + breath * 0.022;
+        targetSquash = 1 + breath * 0.018;
+      } else {
+        targetDroop = breath * 0.024;
+        targetSquash = 1 + breath * 0.016;
+        targetHeadPitch += Math.sin(p.time * 1.8) * 0.03;
+      }
     }
 
     // Second-order spring kinematics: volume-preserving squash-and-stretch, suspension & weight lean
@@ -3298,13 +3374,24 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       const isShock = p.mood === 'surprised' || p.mood === 'nervous';
       const isDefault = !isCheer && !isWink && !isThink && !isShock;
 
+      const visorLookX = THREE.MathUtils.clamp(-p.lookX * 0.034 + saccadeX * 0.9, -0.045, 0.045);
+      const visorLookY = THREE.MathUtils.clamp(p.lookY * 0.024 + saccadeY * 0.85, -0.028, 0.028);
+
       vf.pillEyes[0].visible = isDefault || isWink;
       vf.pillEyes[1].visible = isDefault;
+      vf.pillEyes[0].position.x = THREE.MathUtils.damp(vf.pillEyes[0].position.x, -0.17 + visorLookX, 14, dt);
+      vf.pillEyes[0].position.y = THREE.MathUtils.damp(vf.pillEyes[0].position.y, 0.07 + visorLookY, 14, dt);
+      vf.pillEyes[1].position.x = THREE.MathUtils.damp(vf.pillEyes[1].position.x, 0.17 + visorLookX, 14, dt);
+      vf.pillEyes[1].position.y = THREE.MathUtils.damp(vf.pillEyes[1].position.y, 0.07 + visorLookY, 14, dt);
       vf.winkChevron.visible = isWink;
       vf.happyArcs[0].visible = isCheer;
       vf.happyArcs[1].visible = isCheer;
       vf.surprisedRings[0].visible = isShock;
       vf.surprisedRings[1].visible = isShock;
+      vf.surprisedRings[0].position.x = -0.17 + visorLookX;
+      vf.surprisedRings[0].position.y = 0.07 + visorLookY;
+      vf.surprisedRings[1].position.x = 0.17 + visorLookX;
+      vf.surprisedRings[1].position.y = 0.07 + visorLookY;
       vf.thinkingDots.forEach((d, di) => {
         d.visible = isThink;
         if (isThink) {
@@ -3312,6 +3399,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
         }
       });
       vf.smileSmall.visible = isDefault || isWink;
+      vf.smileSmall.position.x = visorLookX * 0.45;
       vf.smileOpen.visible = isCheer;
       vf.crestSparks.visible = isCheer || flightSpreadWeight > 0.45;
       if (vf.crestSparks.visible) {
@@ -3410,9 +3498,30 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
         pinch = 0.02 + Math.abs(Math.sin(p.time * 18)) * 0.035;
         weldAlpha = 0.78 + Math.sin(p.time * 36) * 0.22;
       } else if (isCelebrating) {
-        shX = 1.65 + Math.sin(p.time * 11 + idx * Math.PI) * 0.35;
-        shZ = s * (0.45 + Math.sin(p.time * 9) * 0.12);
-        elX = 0.4;
+        if (charProfile.poseStyle === 'scout_salute') {
+          if (idx === 1) {
+            shX = 1.52;
+            shY = -0.32;
+            shZ = -0.22;
+            elX = 1.15 + Math.sin(p.time * 8) * 0.08;
+          } else {
+            shX = 1.28 + Math.sin(p.time * 10) * 0.28;
+            shZ = s * 0.48;
+            elX = 0.48;
+          }
+        } else if (charProfile.poseStyle === 'owl_glide') {
+          shX = 0.85 + Math.sin(p.time * 9) * 0.25;
+          shZ = s * (0.92 + Math.sin(p.time * 9) * 0.18);
+          elX = 0.22;
+        } else if (charProfile.poseStyle === 'hero_vanguard' || charProfile.poseStyle === 'pure_charge') {
+          shX = idx === 1 ? 1.82 + Math.sin(p.time * 9) * 0.18 : 1.38 + Math.cos(p.time * 9) * 0.24;
+          shZ = s * 0.52;
+          elX = idx === 1 ? 0.35 : 0.55;
+        } else {
+          shX = 1.65 + Math.sin(p.time * 11 + idx * Math.PI) * 0.35;
+          shZ = s * (0.45 + Math.sin(p.time * 9) * 0.12);
+          elX = 0.4;
+        }
         pinch = 0.024 + Math.abs(Math.sin(p.time * 14)) * 0.036;
       } else if (isTouched) {
         // Cheerful friendly one-hand wave + cute balance pose
@@ -3617,6 +3726,16 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     if (sproutExtrasGroup.visible) {
       scarfTailPivot.rotation.y = Math.sin(p.time * 4.2) * 0.18 + kin.antennaWhipZ * 0.5;
       scarfTailPivot.rotation.x = Math.cos(p.time * 3.2) * 0.08 + kin.antennaWhipX * 0.45;
+    }
+    if (tierOrbitRing.visible) {
+      tierOrbitRing.rotation.z = p.time * 1.15;
+      tierOrbitRing.position.y = 0.02 + Math.sin(p.time * 3.2) * 0.015;
+    }
+    if (evolutionTier >= 2) {
+      const pipPulse = 1 + Math.sin(p.time * 4.4) * 0.1;
+      evolutionPips.forEach((pip) => {
+        if (pip.visible) pip.scale.set(pipPulse, 1.25 * pipPulse, 0.75 * pipPulse);
+      });
     }
 
     // Fresnel Holographic Energy Shield Bubble

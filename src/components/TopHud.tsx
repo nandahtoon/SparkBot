@@ -25,7 +25,8 @@ import {
   type LevelTimeTargets
 } from '../game/challengeTimer';
 import type { WorldMode } from '../three/worldScene';
-import { HazardIcon, PartIcon, SparkBotEmblem } from './Icons';
+import { HazardIcon, PartIcon } from './Icons';
+import { CharacterPortrait } from './CharacterPortrait';
 import { MuteIndicator, useMuteFlash } from './MuteIndicator';
 import { OfflineIndicator } from './OfflineIndicator';
 import { CharacterVoiceButton } from './CharacterVoiceButton';
@@ -195,20 +196,11 @@ export const TopHud: React.FC<TopHudProps> = ({
                 data-hud-mode={mode}
                 className="anim-hud-robot-bounce flex h-full w-full items-center justify-center"
               >
-                {charDef.portraitUrl ? (
-                  <img
-                    src={charDef.portraitUrl}
-                    alt={charDef.name}
-                    className="h-full w-full object-cover"
-                    style={{
-                      objectPosition: charDef.portraitPosition,
-                      transform: `scale(${charDef.portraitScale})`,
-                      transformOrigin: charDef.portraitOrigin
-                    }}
-                  />
-                ) : (
-                  <SparkBotEmblem className="h-5 w-5 sm:h-6 sm:w-6" />
-                )}
+                <CharacterPortrait
+                  characterId={activeCharacter}
+                  variant="avatar"
+                  alt={charDef.name}
+                />
               </span>
             </span>
             <span

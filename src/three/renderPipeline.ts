@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
+import { isWebGLContextLost } from './materials';
 
 /**
  * Modular rendering and selective HDR bloom post-processing pipeline.
@@ -52,11 +53,16 @@ export class RenderPipeline {
   }
 
   private ensureComposer(): void {
-    if (this.composer || this.isSoftwareGl || this.disposed) return;
+    if (this.composer || this.isSoftwareGl || this.disposed || isWebGLContextLost(this.renderer)) {
+      return;
+    }
 
+    const maxSamples = this.renderer.capabilities.isWebGL2
+      ? Math.min(4, Math.max(0, this.renderer.capabilities.maxSamples || 0))
+      : 0;
     const rt = new THREE.WebGLRenderTarget(this.width, this.height, {
       type: THREE.HalfFloatType,
-      samples: this.renderer.capabilities.isWebGL2 ? 4 : 0
+      samples: maxSamples
     });
 
     this.composer = new EffectComposer(this.renderer, rt);
@@ -80,7 +86,7 @@ export class RenderPipeline {
   }
 
   public applyBudget(budget: GraphicsQualityBudget): void {
-    if (this.disposed) return;
+    if (this.disposed || isWebGLContextLost(this.renderer)) return;
 
     const targetDpr = this.isSoftwareGl
       ? 1
@@ -109,7 +115,7 @@ export class RenderPipeline {
   }
 
   public resize(width: number, height: number): void {
-    if (this.disposed) return;
+    if (this.disposed || isWebGLContextLost(this.renderer)) return;
     this.width = Math.max(320, width);
     this.height = Math.max(240, height);
     this.renderer.setSize(this.width, this.height);
@@ -130,7 +136,7 @@ export class RenderPipeline {
   }
 
   public render(): void {
-    if (this.disposed) return;
+    if (this.disposed || isWebGLContextLost(this.renderer)) return;
     if (this.bloomActive && !this.bloomSuppressed && this.composer) {
       this.composer.render();
     } else {

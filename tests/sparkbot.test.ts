@@ -1095,7 +1095,10 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
     hazard: tex, floorDeck: tex, floorBump: tex, magWall: tex, metalBump: tex,
     ceramicNormal: tex, ceramicRoughness: tex, brushedMetalNormal: tex,
     chassisPanel: tex, solarCells: tex, mudTex: tex, rampTex: tex,
-    shadowBlob: tex, skyDome: tex, turntableGlow: tex, chibiIris: tex, chestCore: tex,
+    shadowBlob: tex, skyDome: tex, skyDomeVillage: tex, skyDomeCrater: tex,
+    skyDomeCitadel: tex, skyDomeOcean: tex, villageGrass: tex, villageCobble: tex, villageWater: tex,
+    citadelDeck: tex, craterBasalt: tex, sporePool: tex,
+    turntableGlow: tex, chibiIris: tex, chestCore: tex,
     decals: { none: tex, stripes: tex, stars: tex, lightning: tex, flames: tex, leaf: tex, hearts: tex, checker: tex },
     dispose: () => tex.dispose()
   };

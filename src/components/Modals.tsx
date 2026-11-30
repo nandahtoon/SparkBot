@@ -30,7 +30,15 @@ import {
   X,
   Zap
 } from 'lucide-react';
-import { BONUS_LEVELS, BOT_CHARACTERS, LEVELS, normalizeBotCharacter, type BotCharacterId, type SaveProfile } from '../game/engine';
+import {
+  BONUS_LEVELS,
+  BOT_CHARACTERS,
+  LEVELS,
+  normalizeBotCharacter,
+  type BotCharacterId,
+  type BotEvolutionInfo,
+  type SaveProfile
+} from '../game/engine';
 import { DEBUG_MISSIONS } from '../game/debugMissions';
 import { MISSION_PROTOTYPES } from '../game/missionPrototypes';
 import { formatChallengeTime, type SpeedRunEvaluation } from '../game/challengeTimer';
@@ -44,6 +52,7 @@ import {
 } from '../game/educationStrategy';
 import { SPEECH, useReadAloud } from '../game/readAloud';
 import { CharacterVoiceButton } from './CharacterVoiceButton';
+import { CharacterPortrait } from './CharacterPortrait';
 import { JourneyCard } from './JourneyCard';
 import { AdventureMap } from './AdventureMap';
 import { RescueAdventure } from './RescueAdventure';
@@ -83,6 +92,7 @@ interface VictoryModalProps {
   isDebugMission?: boolean;
   debugBoltReward?: number;
   upgradedPillars?: AcademyPillarId[];
+  upgradedEvolution?: BotEvolutionInfo | null;
   speedRun?: VictorySpeedRunSummary | null;
   bugFixerBonus?: boolean;
   unlockedFacts?: StemFactCardDef[];
@@ -121,6 +131,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   isDebugMission = false,
   debugBoltReward = 0,
   upgradedPillars = [],
+  upgradedEvolution = null,
   speedRun = null,
   bugFixerBonus = false,
   unlockedFacts = [],
@@ -162,23 +173,18 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         {/* Friendly Robot Cheer Header */}
         <div className="flex w-full flex-col items-center gap-2 text-center">
           <div className="flex items-center gap-2.5">
-            {charDef.portraitUrl && (
-              <div
-                className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 bg-slate-800 shadow-md"
-                style={{ borderColor: charDef.accentCss }}
-              >
-                <img
-                  src={charDef.portraitUrl}
-                  alt={charDef.name}
-                  className="h-full w-full object-cover"
-                  style={{
-                    objectPosition: charDef.portraitPosition,
-                    transform: `scale(${charDef.portraitScale})`,
-                    transformOrigin: charDef.portraitOrigin
-                  }}
-                />
-              </div>
-            )}
+            <div
+              className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 bg-slate-800 shadow-md"
+              style={{ borderColor: charDef.accentCss }}
+            >
+              <CharacterPortrait
+                characterId={activeCharacter}
+                evolutionTier={upgradedEvolution?.tier ?? 1}
+                variant="avatar"
+                alt={charDef.name}
+                fallbackClassName="h-8 w-8"
+              />
+            </div>
             <h2 className="text-center text-3xl font-black tracking-tight text-white">You did it!</h2>
             <CharacterVoiceButton
               id="victory_voice"
@@ -213,6 +219,17 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>{isDebugMission ? 'Bug Fixed!' : 'Bonus Star Earned!'}</span>
+            </div>
+          )}
+          {upgradedEvolution && (
+            <div
+              data-testid="victory-evolution-banner"
+              className="mt-1 flex items-center gap-2 rounded-2xl border border-amber-300/70 bg-amber-400/15 px-3.5 py-1.5 text-xs font-black text-amber-200 shadow-sm"
+            >
+              <Sparkles className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <span>
+                Bot Evolved! {upgradedEvolution.levelBadge} · {upgradedEvolution.title}
+              </span>
             </div>
           )}
         </div>
