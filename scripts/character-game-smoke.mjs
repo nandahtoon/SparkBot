@@ -16,6 +16,8 @@ try {
  await profile.waitFor({timeout:90000});
  await page.locator('.webgl-canvas-mount canvas').waitFor({state:'attached',timeout:90000});
  await page.waitForFunction(()=>!document.getElementById('app-splash')||document.getElementById('app-splash').classList.contains('is-hidden'),{},{timeout:90000});
+ if((await page.getByTestId('character-release').textContent())?.trim()!=='Character V3 RC2')throw Error('Incorrect character release label');
+ results.push({check:'character RC2 title version',status:'PASS'});
  await profile.click();
  const dialog=page.getByRole('dialog',{name:'Bot Character Profile'});
  await dialog.waitFor();
