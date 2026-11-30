@@ -20,6 +20,9 @@ export const TIDE_SAMPLES = [
 ] as const;
 
 export type TideSampleId = (typeof TIDE_SAMPLES)[number]['id'];
+// Compatibility name for existing mission integrations; one canonical set of stations.
+export const TIDE_SITES = TIDE_SAMPLES;
+export type TideSiteId = TideSampleId;
 
 export interface TideSurveyState {
   readonly scanned: readonly TideSampleId[];
@@ -54,13 +57,13 @@ export function tideGuide(s: TideSurveyState, p: TidePosition) {
     label: target.label,
     distance: Math.round(dist),
     angle: Math.atan2(target.x - p.x, -(target.z - p.z)),
-    ready: !s.uploaded && dist <= INTERACT_RADIUS,
+    ready: !s.uploaded && dist <= INTERACT_RADIUS && Math.abs(p.y ?? 0) <= 0.9,
     action: remaining.length === 0 ? 'Upload research' : 'Scan sample'
   };
 }
 
 export function interactTide(s: TideSurveyState, p: TidePosition): TideSurveyState {
-  if (s.uploaded) return s;
+  if (s.uploaded || Math.abs(p.y ?? 0) > 0.9) return s;
 
   const sample = TIDE_SAMPLES.find(
     (item) => !s.scanned.includes(item.id) && flatDistance(p, item) <= INTERACT_RADIUS
