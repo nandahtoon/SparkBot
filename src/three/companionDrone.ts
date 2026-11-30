@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { DroneId } from '../game/shopAndQuests';
 import { getShopItemById } from '../game/shopAndQuests';
 
-export type CompanionPresentation = 'hidden' | 'workshop' | 'track' | 'adventure';
+export type CompanionPresentation = 'hidden' | 'workshop' | 'track' | 'adventure' | 'runner';
 
 // An equipped companion follows in every existing campaign world. No gameplay collider or reward changes.
 export function companionPresentation(mode: string, equipped: DroneId | null): CompanionPresentation {
@@ -11,7 +11,8 @@ export function companionPresentation(mode: string, equipped: DroneId | null): C
   switch (mode) {
     case 'TITLE': case 'BUILD_3D': case 'PAINT_BOOTH': return 'workshop';
     case 'CODE_3D': case 'SIMULATING': case 'CIRCUIT_3D': case 'VICTORY': return 'track';
-    case 'ACTION_RUN_3D': case 'PLANET_ADVENTURE_3D': return 'adventure';
+    case 'ACTION_RUN_3D': return 'runner';
+    case 'PLANET_ADVENTURE_3D': return 'adventure';
     default: return 'hidden';
   }
 }
@@ -252,7 +253,8 @@ export function createCompanionDroneRig(): CompanionDroneRig {
   ) => {
     root.visible = activeStyle !== null && presentation !== 'hidden';
     if (!root.visible) { resetFollow(); previousPresentation = 'hidden'; return; }
-    const adventure = presentation === 'adventure';
+    const runner = presentation === 'runner';
+    const adventure = presentation === 'adventure' || runner;
     const isTrackMode = presentation === 'track' || adventure;
     if (previousPresentation !== presentation || lastBotPos.distanceToSquared(botWorldPos) > 16) resetFollow();
     previousPresentation = presentation;
@@ -269,6 +271,12 @@ export function createCompanionDroneRig(): CompanionDroneRig {
         botWorldPos.y + 1.95 + Math.abs(Math.sin(angle * 2)) * 0.45,
         botWorldPos.z + Math.sin(angle) * 1.45
       );
+    } else if (runner) {
+      // Keep the shoulder offset inward on the left wall; right and center use
+      // the original left shoulder. Use actual robot position during lane transitions.
+      const side = botWorldPos.x < -1.0 ? 1 : -1;
+      targetPos.set(botWorldPos.x + side * 1.15 + Math.sin(time * 1.4) * 0.08,
+        botWorldPos.y + 1.55 + bob * 0.7, botWorldPos.z + 0.25);
     } else if (adventure) {
       // Fixed camera-side shoulder offset keeps the pet in view during free steering,
       // boosting, jumping and changing swimming depth. It never affects mission physics.
@@ -288,6 +296,15 @@ export function createCompanionDroneRig(): CompanionDroneRig {
       );
     }
 
+    // Runner wall inner faces are at +/-3.85; overhead ribs begin near y=4.35.
+    // Reserve clearance for the largest drone silhouette, spin scale and hop.
+    // Apply to every target including celebration, and to actual damped position.
+    const clampRunnerPosition = (pos: THREE.Vector3) => {
+      pos.x = THREE.MathUtils.clamp(pos.x, -3.05, 3.05);
+      pos.y = THREE.MathUtils.clamp(pos.y, 0.7, 3.0);
+    };
+    if (runner) clampRunnerPosition(targetPos);
+
     if (!initialized || (adventure && root.position.distanceToSquared(targetPos) > 6.25)) {
       root.position.copy(targetPos);
       initialized = true;
@@ -305,6 +322,8 @@ export function createCompanionDroneRig(): CompanionDroneRig {
       const leash = 0.9;
       if (error > leash) root.position.lerp(targetPos, 1 - leash / error);
     }
+
+    if (runner) clampRunnerPosition(root.position);
 
     // Playful tilt, hover ring rotation, wing flap, & tap barrel-roll
     hoverRing.rotation.z = time * 2.2;

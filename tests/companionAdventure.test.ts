@@ -11,7 +11,7 @@ test('equipped companion has a visible presentation in every existing campaign w
     assert.notEqual(companionPresentation(mode,'scout_pip'),'hidden',mode);
     assert.equal(companionPresentation(mode,null),'hidden',mode);
   }
-  assert.equal(companionPresentation('ACTION_RUN_3D','scout_pip'),'adventure');
+  assert.equal(companionPresentation('ACTION_RUN_3D','scout_pip'),'runner');
   assert.equal(companionPresentation('PLANET_ADVENTURE_3D','scout_pip'),'adventure');
   assert.equal(companionPresentation('unknown','scout_pip'),'hidden');
 });
@@ -79,4 +79,37 @@ test('adventure follow leash bounds visual drift at uneven runner frame rates',(
     assert.ok(drone.root.position.distanceTo(bot)<3.8,'celebration follow leash');
   }
  } finally{drone.dispose();}
+});
+
+test('all companion styles stay inside runner tunnel on wall lanes, spin and celebration',()=>{
+  const drone=createCompanionDroneRig(),bot=new THREE.Vector3();
+  try {
+    for(const id of ['scout_pip','magneto_bee','turbo_comet','golden_owl'] as const){
+      drone.setDroneStyle(id);
+      let t=0;
+      for(const [x,y] of [[0,0],[-2.2,0],[-3.33,1.5],[-3.33,3.2],[-3.33,1.5],[-2.2,0],[0,0],[2.2,0],[3.33,1.5],[3.33,3.2],[3.33,1.5],[2.2,0],[0,0]]){
+        for(let i=0;i<35;i++){
+          const dt=i%2?0.016:0.033;t+=dt;
+          bot.set(x,y,-t*16);
+          if(i===8)drone.triggerHappySpin();
+          if(i===16)drone.triggerCelebrate();
+          drone.update(dt,t,bot,'runner');
+          assert.equal(drone.root.visible,true);
+          assert.ok(Math.abs(drone.root.position.x)<=3.05);
+          assert.ok(drone.root.position.y>=0.7 && drone.root.position.y<=3);
+          assert.ok(drone.root.position.distanceTo(bot)<4);
+          drone.root.updateMatrixWorld(true);
+          const bounds=new THREE.Box3().setFromObject(drone.root,true);
+          assert.ok(bounds.min.x>-3.85 && bounds.max.x<3.85,'drone geometry inside wall faces');
+          assert.ok(bounds.min.y>0 && bounds.max.y<4.35,'drone geometry inside floor/arch clearance');
+        }
+      }
+      drone.resetFollow();bot.set(-3.33,1.5,0);
+      drone.update(3,0,bot,'runner');
+      assert.ok(drone.root.position.x>bot.x,'left wall shoulder faces inward');
+      drone.resetFollow();bot.set(3.33,1.5,0);
+      drone.update(3,0,bot,'runner');
+      assert.ok(drone.root.position.x<bot.x,'right wall shoulder faces inward');
+    }
+  } finally {drone.dispose();}
 });

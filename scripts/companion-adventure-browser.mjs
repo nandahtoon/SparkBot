@@ -79,6 +79,35 @@ try {
       if(moved<0.01)throw Error('No real runner movement');
       return {entry,jump:inspect(),moved};
     },
+    async actionWalls(){
+      world.setMode('TITLE');
+      world.startActionDash(true,true);
+      await frames(3);
+      const evidence=[];
+      const checkLane=async(dir,surface,lane,x,y)=>{
+        world.steerActionDash(dir);
+        const deadline=performance.now()+60000;
+        do {
+          await frames(1);
+          const p=world.scene.getObjectByName('companion-drone').position;
+          if(Math.abs(p.x)>3.05 || p.y<0.7 || p.y>3.0)throw Error('Companion crossed tunnel clearance during transition');
+          if(performance.now()>deadline)throw Error('Robot did not reach '+surface+'/'+lane);
+        } while(Math.abs(world.rig.root.position.x-x)>0.4 || Math.abs(world.rig.root.position.y-y)>0.4);
+        if(world.runnerMetrics.surface!==surface || world.runnerMetrics.lane!==lane)throw Error('Incorrect runner lane');
+        const visible=inspect();
+        const drone=world.scene.getObjectByName('companion-drone');
+        if(surface==='leftWall' && drone.position.x<=world.rig.root.position.x)throw Error('Left wall shoulder not inward');
+        if(surface==='rightWall' && drone.position.x>=world.rig.root.position.x)throw Error('Right wall shoulder not inward');
+        evidence.push({surface,lane,robot:world.rig.root.position.toArray(),drone:drone.position.toArray(),...visible});
+      };
+      for(const args of [
+        [-1,'floor',0,-2.2,0],[-1,'leftWall',0,-3.33,1.5],[-1,'leftWall',1,-3.33,3.2],
+        [1,'leftWall',0,-3.33,1.5],[1,'floor',0,-2.2,0],[1,'floor',1,0,0],
+        [1,'floor',2,2.2,0],[1,'rightWall',0,3.33,1.5],[1,'rightWall',1,3.33,3.2],
+        [-1,'rightWall',0,3.33,1.5],[-1,'floor',2,2.2,0],[-1,'floor',1,0,0]
+      ])await checkLane(...args);
+      return evidence;
+    },
     async unequip(){
       world.setPlayerLoadout({...loadout,equippedDroneId:null});await frames(3);
       if(world.scene.getObjectByName('companion-drone').visible)throw Error('Unequipped companion still visible');
@@ -99,6 +128,8 @@ try {
  await page.screenshot({path:dir+'/portrait.png'});
  results.push({check:'action runner and jump',status:'PASS',...await page.evaluate(()=>window.companionQA.action())});
  results.push({check:'unequip and re-equip',status:'PASS',...await page.evaluate(()=>window.companionQA.unequip())});
+ await page.setViewportSize({width:1024,height:768});
+ results.push({check:'action runner both wall lanes and transitions',status:'PASS',lanes:await page.evaluate(()=>window.companionQA.actionWalls())});
  await page.evaluate(()=>window.companionQA.dispose());
  if(errors.length)throw Error(errors.join('; '));
 } finally {
