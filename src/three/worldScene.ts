@@ -121,6 +121,7 @@ import {
   getPlanetBogSpeedMultiplier,
   getPlanetGroundY,
   getPlanetPullRadius,
+  getPlanetTerrainTilt,
   isPointInPlanetBog,
   PLANET_EXIT_GATE,
   PLANET_SPAWN,
@@ -129,11 +130,13 @@ import {
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
 import type { SpatialMissionKind } from '../game/spatialMissionPolicy';
 import {createRescueScene, type RescueScene} from './rescueScene';
-import {interactRescue,rescueGuide,getRescueGroundY,isPointBlockedInRescue} from '../game/spatialRescue';
+import {interactRescue,rescueGuide,getRescueGroundY,getRescueTerrainTilt,isPointBlockedInRescue,resolveRescueMove} from '../game/spatialRescue';
 import {
   getVillageGroundY,
+  getVillageTerrainTilt,
   interactSupply,
   isPointBlockedInVillage,
+  resolveVillageMove,
   startSupply,
   supplyGuide,
   type SupplyAction
@@ -425,10 +428,14 @@ export class UnifiedWorldController {
   private planetBotY = 0;
   private planetBotZ: number = PLANET_SPAWN.z;
   private planetBotYaw: number = PLANET_SPAWN.yaw;
+  private planetBotPitch = 0;
+  private planetBotRoll = 0;
   private planetBotVy = 0;
   private planetJumpsUsed = 0;
   private planetMoveForward = 0;
   private planetMoveStrafe = 0;
+  private planetCamLeadX = 0;
+  private planetCamLeadZ = 0;
   private planetLaserFlashTimer = 0;
   private planetMetricTimer = 0;
 
@@ -1046,12 +1053,19 @@ export class UnifiedWorldController {
     return color;
   }
 
+  private getWorkshopSkyTexture(biome: BiomeThemeDef): THREE.Texture {
+    if (biome.id === 'ocean_discovery') return this.tex.skyDomeOcean;
+    if (biome.id === 'reactor_citadel') return this.tex.skyDomeCitadel;
+    return this.tex.skyDome;
+  }
+
   public applyBiomeForLevel(level: LevelDef | null) {
     const biome = getBiomeForLevel(level);
     this.activeBiome = biome;
     if (this.mode !== 'PLANET_ADVENTURE_3D') {
       this.scene.background = new THREE.Color(biome.skyHex);
       this.scene.fog = new THREE.FogExp2(biome.fogHex, biome.fogDensity);
+      this.env.setSkyDomeTexture(this.getWorkshopSkyTexture(biome));
     }
     this.env.applyBiome(biome);
   }
@@ -1164,14 +1178,23 @@ export class UnifiedWorldController {
       const tz = TRACK_START_Z - i * TILE_SPACING;
 
       if (tile.type === 'gap') {
-        // Caution edges framing open chasm
+        // Caution edges framing open chasm with glowing corner beacon nodes
         const edgeGeo = new THREE.BoxGeometry(3.2, 0.24, 0.36);
         const edgeMat = new THREE.MeshStandardMaterial({ map: this.tex.hazard, roughness: 0.5 });
+        const beaconMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+        const beaconGeo = new THREE.SphereGeometry(0.11, 8, 8);
         const frontEdge = new THREE.Mesh(edgeGeo, edgeMat);
         frontEdge.position.set(0, -0.14, tz + TILE_SPACING * 0.46);
         const backEdge = new THREE.Mesh(edgeGeo, edgeMat);
         backEdge.position.set(0, -0.14, tz - TILE_SPACING * 0.46);
         this.trackGroup.add(frontEdge, backEdge);
+        for (const bx of [-1.52, 1.52]) {
+          for (const bz of [tz + TILE_SPACING * 0.46, tz - TILE_SPACING * 0.46]) {
+            const node = new THREE.Mesh(beaconGeo, beaconMat);
+            node.position.set(bx, 0.04, bz);
+            this.trackGroup.add(node);
+          }
+        }
         continue;
       }
 
@@ -1181,6 +1204,11 @@ export class UnifiedWorldController {
         const mudTop = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.12, TILE_SPACING - 0.42), mudMat);
         mudTop.position.set(0, -0.02, tz);
         this.trackGroup.add(basin, mudTop);
+        [-1.48, 1.48].forEach((lx) => {
+          const lip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, TILE_SPACING - 0.3), pylonMat);
+          lip.position.set(lx, 0.01, tz);
+          this.trackGroup.add(lip);
+        });
       } else if (tile.type === 'ramp') {
         const base = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.36, TILE_SPACING - 0.18, 2, 0.06), normalMat);
         base.position.set(0, -0.18, tz);
@@ -1192,6 +1220,12 @@ export class UnifiedWorldController {
         wedge.rotation.x = RAMP_WEDGE_ROT_X;
         wedge.receiveShadow = true;
         this.trackGroup.add(base, wedge);
+        [-1.46, 1.46].forEach((rx) => {
+          const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, RAMP_WEDGE_LENGTH * 0.92), railMat);
+          rRail.position.set(rx, RAMP_WEDGE_CENTER_Y + 0.12, tz);
+          rRail.rotation.x = RAMP_WEDGE_ROT_X;
+          this.trackGroup.add(rRail);
+        });
       } else {
         const isGateTile = tile.type === 'gate';
         const deckW = isGateTile ? GATE_DECK_WIDTH : ocean?oceanStyle.deckWidth:3.2;
@@ -1448,8 +1482,20 @@ export class UnifiedWorldController {
             capMats.push(capMat);
             const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), capMat);
             cap.position.set(px, 1.84, 0);
-            barrierGroup.add(baseCollar, post, cap);
+            const emitterCone = new THREE.Mesh(
+              new THREE.ConeGeometry(0.11, 0.22, 8),
+              hazCollarMat
+            );
+            emitterCone.rotation.z = px < 0 ? -Math.PI / 2 : Math.PI / 2;
+            emitterCone.position.set(px + (px < 0 ? 0.22 : -0.22), 0.96, 0);
+            barrierGroup.add(baseCollar, post, cap, emitterCone);
           });
+          const thresholdStrip = new THREE.Mesh(
+            new THREE.BoxGeometry(2.88, 0.03, 0.18),
+            railStripMat
+          );
+          thresholdStrip.position.y = 0.02;
+          barrierGroup.add(thresholdStrip);
 
           const beamGroup = new THREE.Group();
           const beamCoreMat = new THREE.MeshBasicMaterial({
@@ -1608,18 +1654,25 @@ export class UnifiedWorldController {
     frame.position.z = -0.08;
     this.circuitGroup.add(frame);
 
-    // Emitter gun on left row 2
+    // Emitter gun on left row 2 with luminous aperture lens ring
     const emitter = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.18, 0.35, 12),
       new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.5 })
     );
     emitter.rotation.z = Math.PI / 2;
     emitter.position.set(-boardW / 2 - 0.25, 0, 0.15);
-    this.circuitGroup.add(emitter);
+    const emitterAperture = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14, 0.03, 8, 18),
+      new THREE.MeshBasicMaterial({ color: 0xa5f3fc })
+    );
+    emitterAperture.rotation.y = Math.PI / 2;
+    emitterAperture.position.set(-boardW / 2 - 0.08, 0, 0.15);
+    this.circuitGroup.add(emitter, emitterAperture);
 
     const trace = traceCircuit(this.circuitGrid);
 
     const cellBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.45 });
+    const turretMountMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.72 });
     const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.1, metalness: 0.95, emissive: 0x38bdf8, emissiveIntensity: 0.35 });
     const splitterMat = new THREE.MeshPhysicalMaterial({ color: 0xa78bfa, roughness: 0.1, metalness: 0.3, clearcoat: 1.0, emissive: 0x7c3aed, emissiveIntensity: 0.5 });
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7, metalness: 0.5 });
@@ -1640,12 +1693,18 @@ export class UnifiedWorldController {
           const holder = new THREE.Group();
           holder.position.set(cx, cy, 0.18);
           holder.rotation.z = cell.rot === 0 ? Math.PI / 4 : -Math.PI / 4;
+          const turretDisc = new THREE.Mesh(
+            new THREE.CylinderGeometry(cellSize * 0.3, cellSize * 0.34, 0.08, 16),
+            turretMountMat
+          );
+          turretDisc.rotation.x = Math.PI / 2;
+          turretDisc.position.z = -0.07;
           const bar = new THREE.Mesh(
             new RoundedBoxGeometry(cellSize * 0.74, 0.1, 0.24, 2, 0.02),
             cell.type === 'splitter' ? splitterMat : mirrorMat
           );
           bar.userData = { circuitRow: r, circuitCol: c };
-          holder.add(bar);
+          holder.add(turretDisc, bar);
           // Invisible generous click hitbox
           const hit = new THREE.Mesh(
             new THREE.BoxGeometry(cellSize * 0.92, cellSize * 0.92, 0.38),
@@ -1976,6 +2035,7 @@ export class UnifiedWorldController {
       if(!this.currentScene){this.currentScene=createCurrentChannelScene();this.scene.add(this.currentScene.group);}
       this.currentScene.group.visible=true;
       this.env.setVillageLighting(false);this.env.applyBiome(this.activeBiome);
+      this.env.setSkyDomeTexture(this.tex.skyDomeOcean);
       this.scene.background=new THREE.Color(0x183d55);this.scene.fog=new THREE.FogExp2(0x183d55,0.019);
     }else if(aqua){
       if(this.planetWorld)this.planetWorld.planetGroup.visible=false;
@@ -1983,6 +2043,7 @@ export class UnifiedWorldController {
       this.aquaScene.group.visible=true;
       this.env.setVillageLighting(false);
       this.env.applyBiome(this.activeBiome);
+      this.env.setSkyDomeTexture(this.tex.skyDomeOcean);
       this.scene.background=new THREE.Color(0x124968);
       this.scene.fog=new THREE.FogExp2(0x124968,0.023);
     }else if(tide){
@@ -1991,6 +2052,7 @@ export class UnifiedWorldController {
       this.tideScene.group.visible=true;
       this.env.setVillageLighting(false);
       this.env.applyBiome(this.activeBiome);
+      this.env.setSkyDomeTexture(this.tex.skyDomeOcean);
       this.scene.background=new THREE.Color(0x126b86);
       this.scene.fog=new THREE.FogExp2(0x126b86,0.021);
     }else if(supply){
@@ -1999,11 +2061,13 @@ export class UnifiedWorldController {
       }
       if(!this.supplyScene){
         this.supplyScene = createSupplyScene(this.isSoftwareGl);
+        this.supplyScene.applyTextures(this.tex);
         this.scene.add(this.supplyScene.group);
       }
       this.supplyScene.group.visible = true;
       this.scene.background = new THREE.Color(0x87ceeb);
-      this.scene.fog = new THREE.FogExp2(0xbfe6f7, 0.0078);
+      this.scene.fog = new THREE.FogExp2(0xc7e9fb, 0.0062);
+      this.env.setSkyDomeTexture(this.tex.skyDomeVillage);
       this.env.setVillageLighting(true);
     }else if(rescue){
       if(this.planetWorld){
@@ -2011,19 +2075,26 @@ export class UnifiedWorldController {
         for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
         for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
       }
-      if(!this.rescueScene){this.rescueScene=createRescueScene(this.isSoftwareGl);this.scene.add(this.rescueScene.group);}
+      if(!this.rescueScene){
+        this.rescueScene=createRescueScene(this.isSoftwareGl);
+        this.rescueScene.applyTextures(this.tex);
+        this.scene.add(this.rescueScene.group);
+      }
       this.rescueScene.group.visible=true;
       this.env.setVillageLighting(false);this.env.applyBiome(this.activeBiome);
+      this.env.setSkyDomeTexture(this.tex.skyDomeCitadel);
       this.scene.background=new THREE.Color(0x1a1230);this.scene.fog=new THREE.FogExp2(0x1a1230,.014);
     }else{
       if (!this.planetWorld) {
         this.planetWorld = buildAlienPlanetWorld(this.isSoftwareGl);
+        this.planetWorld.applyTextures(this.tex);
         this.scene.add(this.planetWorld.planetGroup);
       }
       this.planetWorld.resetCollectibles();
       this.planetWorld.planetGroup.visible = true;
       this.env.setVillageLighting(false);
       this.env.applyBiome(this.activeBiome);
+      this.env.setSkyDomeTexture(this.tex.skyDomeCrater);
       this.scene.background = new THREE.Color(0x0c1b2e);
       this.scene.fog = new THREE.FogExp2(0x0c1b2e, 0.0135);
     }
@@ -2049,11 +2120,11 @@ export class UnifiedWorldController {
       this.tideScene?.update(this.planetMetrics.tide,this.totalTime);
     }else if(supply){
       this.planetMetrics.supply=startSupply();this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
-      this.supplyScene?.update(this.planetMetrics.supply,PLANET_SPAWN.x,0,PLANET_SPAWN.z,0,this.totalTime);
+      this.supplyScene?.update(this.planetMetrics.supply,PLANET_SPAWN.x,0,PLANET_SPAWN.z,0,this.totalTime,this.pathReducedMotion);
     }else if(rescue){
       this.planetMetrics.rescuePhase='tool';this.planetMetrics.rescueReady=false;
       this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
-      this.rescueScene?.update('tool',PLANET_SPAWN.x,0,PLANET_SPAWN.z,0);
+      this.rescueScene?.update('tool',PLANET_SPAWN.x,0,PLANET_SPAWN.z,0,this.totalTime,this.pathReducedMotion);
     }
     this.planetBotX = PLANET_SPAWN.x;
     this.planetBotZ = PLANET_SPAWN.z;
@@ -2061,10 +2132,14 @@ export class UnifiedWorldController {
       ? getVillageGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z)
       : getPlanetGroundY(PLANET_SPAWN.x, PLANET_SPAWN.z);
     this.planetBotYaw = PLANET_SPAWN.yaw;
+    this.planetBotPitch = 0;
+    this.planetBotRoll = 0;
     this.planetBotVy = 0;
     this.planetJumpsUsed = 0;
     this.planetMoveForward = 0;
     this.planetMoveStrafe = 0;
+    this.planetCamLeadX = 0;
+    this.planetCamLeadZ = 0;
     this.planetLaserFlashTimer = 0;
     this.planetMetricTimer = 0;
     if(current)this.updateCurrentGuide();else if(aqua)this.updateAquaGuide();else if(tide)this.updateTideGuide();else if(supply)this.updateSupplyGuide();else if(rescue)this.updateRescueGuide();
@@ -2137,7 +2212,10 @@ export class UnifiedWorldController {
     const m=this.planetMetrics;if(this.mode!=='PLANET_ADVENTURE_3D'||m?.status!=='playing'||!m.supply)return;
     const next=interactSupply(m.supply,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ},action);
     if(next===m.supply)return;
-    m.supply=next;this.updateSupplyGuide();this.supplyScene?.update(next,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw,this.totalTime);
+    m.supply=next;this.updateSupplyGuide();this.supplyScene?.update(next,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw,this.totalTime,this.pathReducedMotion);
+    const burstHex = action === 'deliver' ? 0x34d399 : action === 'medicine' ? 0x38bdf8 : 0xfbbf24;
+    this.spawnSparks(this.planetBotX, this.planetBotY + 0.85, this.planetBotZ, burstHex, action === 'deliver' ? 20 : 12);
+    this.vfx.emitShockwaveRing(this.planetBotX, this.planetBotY + 0.08, this.planetBotZ, burstHex, 0.45, action === 'deliver' ? 2.4 : 1.7, 0.42);
     SFX.crystal();this.setMood('happy',1.2);
     if(next.delivered.length===2){m.status='won';this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
     else this.cb.onPlanetMetrics?.({...m});
@@ -2153,8 +2231,11 @@ export class UnifiedWorldController {
     const next=interactRescue(m.rescuePhase,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
     if(next===m.rescuePhase)return;
     m.rescuePhase=next;this.updateRescueGuide();
-    this.rescueScene?.update(next,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw);
-    this.spawnSparks(this.planetBotX,0.8,this.planetBotZ,0x34d399,14);SFX.crystal();this.setMood('happy',1.2);
+    this.rescueScene?.update(next,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw,this.totalTime,this.pathReducedMotion);
+    const burstHex = next === 'complete' ? 0x34d399 : next === 'rescue' ? 0x38bdf8 : 0xfbbf24;
+    this.spawnSparks(this.planetBotX,this.planetBotY+0.8,this.planetBotZ,burstHex,next==='complete'?24:14);
+    this.vfx.emitShockwaveRing(this.planetBotX,this.planetBotY+0.08,this.planetBotZ,burstHex,0.45,next==='complete'?2.4:1.75,0.4);
+    SFX.crystal();this.setMood('happy',1.2);
     if(next==='complete'){m.status='won';this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
     else this.cb.onPlanetMetrics?.({...m});
   }
@@ -2329,6 +2410,7 @@ export class UnifiedWorldController {
       this.aquaScene?.hide();
       if(this.currentScene)this.currentScene.group.visible=false;
       this.env.setVillageLighting(false);
+      this.env.setSkyDomeTexture(this.getWorkshopSkyTexture(this.activeBiome));
       this.env.applyBiome(this.activeBiome);
       this.env.workshopGroup.visible = this.activeBiome.id!=='ocean_discovery'||mode==='TITLE'||mode==='BUILD_3D'||mode==='PAINT_BOOTH';
       this.env.skyportGroup.visible = true;
@@ -3986,7 +4068,28 @@ export class UnifiedWorldController {
           };
 
           const candFull = clampPlanetPosition(this.planetBotX + stepX, this.planetBotZ + stepZ);
-          if (canStepTo(candFull.x, candFull.z)) {
+          if (isVillage) {
+            const moved = resolveVillageMove(
+              this.planetBotX,
+              this.planetBotZ,
+              candFull.x,
+              candFull.z,
+              0.52
+            );
+            this.planetBotX = moved.x;
+            this.planetBotZ = moved.z;
+          } else if (isRescue) {
+            const moved = resolveRescueMove(
+              this.planetBotX,
+              this.planetBotZ,
+              candFull.x,
+              candFull.z,
+              this.planetBotY,
+              0.52
+            );
+            this.planetBotX = moved.x;
+            this.planetBotZ = moved.z;
+          } else if (canStepTo(candFull.x, candFull.z)) {
             this.planetBotX = candFull.x;
             this.planetBotZ = candFull.z;
           } else {
@@ -4008,7 +4111,39 @@ export class UnifiedWorldController {
           while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
           while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
           this.planetBotYaw += yawDiff * (1 - Math.exp(-12 * dt));
+
+          // Grounded wheel/tread dust & bog splash puffs while moving
+          if (!airborne && !this.pathReducedMotion) {
+            const puffChance = bogCheck.inBog && !caps.hasTreads ? 0.42 : m.boostActiveTimer > 0 ? 0.36 : 0.16;
+            if (Math.random() < puffChance) {
+              const dustHex =
+                bogCheck.inBog && !caps.hasTreads
+                  ? 0xc084fc
+                  : isVillage
+                    ? 0xfef3c7
+                    : isRescue
+                      ? 0x7dd3fc
+                      : 0x5eead4;
+              this.vfx.emitPuffs(
+                this.planetBotX - moveX * 0.52,
+                this.planetBotY + 0.08,
+                this.planetBotZ - moveZ * 0.52,
+                dustHex,
+                1,
+                this.qualityBudget,
+                bogCheck.inBog ? 1.05 : 0.72
+              );
+            }
+          }
         }
+
+        // Smooth velocity look-ahead camera offset (attenuated when reduced motion is active)
+        const leadScale = this.pathReducedMotion ? 0 : m.boostActiveTimer > 0 ? 2.15 : 1.45;
+        const { fx: fwdX, fz: fwdZ } = getBotForwardXZ(this.planetBotYaw);
+        const goalLeadX = isMoving ? fwdX * leadScale : 0;
+        const goalLeadZ = isMoving ? fwdZ * leadScale : 0;
+        this.planetCamLeadX = THREE.MathUtils.damp(this.planetCamLeadX, goalLeadX, 3.8, dt);
+        this.planetCamLeadZ = THREE.MathUtils.damp(this.planetCamLeadZ, goalLeadZ, 3.8, dt);
 
         // Vertical gravity + ground landing
         const groundNow = isRescue ? getRescueGroundY(this.planetBotX,this.planetBotZ) : isTide || isAqua || isCurrent ? 0 : isVillage
@@ -4032,7 +4167,7 @@ export class UnifiedWorldController {
                 this.planetBotX,
                 this.planetBotY + 0.06,
                 this.planetBotZ,
-                isVillage ? 0xfef3c7 : 0xa5f3fc,
+                isVillage ? 0xfef3c7 : isRescue ? 0x7dd3fc : 0xa5f3fc,
                 4,
                 this.qualityBudget,
                 1.1
@@ -4046,6 +4181,23 @@ export class UnifiedWorldController {
         }
         isAirborne = this.planetBotY > groundNow + 0.14;
         tiltPitch = m.boostActiveTimer > 0 ? -0.14 : isMoving ? -0.06 : 0;
+
+        if (isVillage && !isAirborne) {
+          const slope = getVillageTerrainTilt(this.planetBotX, this.planetBotZ, this.planetBotYaw);
+          this.planetBotPitch = THREE.MathUtils.damp(this.planetBotPitch, slope.pitch, 12, dt);
+          this.planetBotRoll = THREE.MathUtils.damp(this.planetBotRoll, slope.roll, 12, dt);
+        } else if (isRescue && !isAirborne) {
+          const slope = getRescueTerrainTilt(this.planetBotX, this.planetBotZ, this.planetBotYaw);
+          this.planetBotPitch = THREE.MathUtils.damp(this.planetBotPitch, slope.pitch, 12, dt);
+          this.planetBotRoll = THREE.MathUtils.damp(this.planetBotRoll, slope.roll, 12, dt);
+        } else if (!isTide && !isAqua && !isCurrent && !isAirborne) {
+          const slope = getPlanetTerrainTilt(this.planetBotX, this.planetBotZ, this.planetBotYaw);
+          this.planetBotPitch = THREE.MathUtils.damp(this.planetBotPitch, slope.pitch, 12, dt);
+          this.planetBotRoll = THREE.MathUtils.damp(this.planetBotRoll, slope.roll, 12, dt);
+        } else {
+          this.planetBotPitch = THREE.MathUtils.damp(this.planetBotPitch, 0, 10, dt);
+          this.planetBotRoll = THREE.MathUtils.damp(this.planetBotRoll, 0, 10, dt);
+        }
 
         // Booster spark wake
         if (m.boostActiveTimer > 0 && Math.random() < 0.65) {
@@ -4092,11 +4244,12 @@ export class UnifiedWorldController {
             this.planetBotY,
             this.planetBotZ,
             this.planetBotYaw,
-            this.totalTime
+            this.totalTime,
+            this.pathReducedMotion
           );
         } else if (m.rescuePhase) {
           this.updateRescueGuide();
-          this.rescueScene?.update(m.rescuePhase,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw,this.totalTime);
+          this.rescueScene?.update(m.rescuePhase,this.planetBotX,this.planetBotY,this.planetBotZ,this.planetBotYaw,this.totalTime,this.pathReducedMotion);
         } else if (pw) {
           // Core spin + Magnet Pull + Collection
           const pullRadius = getPlanetPullRadius(caps);
@@ -4237,8 +4390,17 @@ export class UnifiedWorldController {
       this.mode === 'PLANET_ADVENTURE_3D' ? this.planetBotZ : this.botTrackZ
     );
     this.rig.root.rotation.x =
-      this.mode === 'SIMULATING' || this.mode === 'CODE_3D' ? this.botTrackPitchX : 0;
-    this.rig.root.rotation.z = this.mode === 'ACTION_RUN_3D' ? this.runnerBotRoll : 0;
+      this.mode === 'SIMULATING' || this.mode === 'CODE_3D'
+        ? this.botTrackPitchX
+        : this.mode === 'PLANET_ADVENTURE_3D'
+          ? this.planetBotPitch
+          : 0;
+    this.rig.root.rotation.z =
+      this.mode === 'ACTION_RUN_3D'
+        ? this.runnerBotRoll
+        : this.mode === 'PLANET_ADVENTURE_3D'
+          ? this.planetBotRoll
+          : 0;
 
     // Workshop, Paint Booth, Expressive Mood, & Victory Facing: face -Z robot front toward camera
     if (this.mode === 'TITLE') {
@@ -4422,14 +4584,14 @@ export class UnifiedWorldController {
       );
     } else if (this.mode === 'PLANET_ADVENTURE_3D') {
       _camGoal.set(
-        this.planetBotX * 0.88,
-        5.1 + this.planetBotY * 0.72,
-        this.planetBotZ + 8.6 * framing.distanceScale
+        this.planetBotX * 0.88 + this.planetCamLeadX * 0.35,
+        5.15 + this.planetBotY * 0.72,
+        this.planetBotZ + 8.6 * framing.distanceScale + this.planetCamLeadZ * 0.28
       );
       _lookGoal.set(
-        this.planetBotX,
+        this.planetBotX + this.planetCamLeadX * 0.65,
         1.05 + this.planetBotY * 0.65 + framing.lookYOffset,
-        this.planetBotZ - 2.6
+        this.planetBotZ - 2.6 + this.planetCamLeadZ * 0.65
       );
     } else {
       // VICTORY
@@ -4455,7 +4617,7 @@ export class UnifiedWorldController {
       (this.mode === 'PLANET_ADVENTURE_3D' &&
         this.planetMetrics &&
         this.planetMetrics.boostActiveTimer > 0)
-        ? 4.5
+        ? 5.2
         : 0;
     const camJuice = this.cameraJuice.step(dt, targetFovBoost);
     this.camera.position.set(

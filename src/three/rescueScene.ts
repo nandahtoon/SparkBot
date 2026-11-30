@@ -1,202 +1,459 @@
 import * as THREE from 'three';
-import {RESCUE_SITES,type RescuePhase} from '../game/spatialRescue';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { ProceduralTextures } from './materials';
+import {
+  RESCUE_PLATFORMS,
+  RESCUE_RAMPS,
+  RESCUE_SITES,
+  type RescuePhase
+} from '../game/spatialRescue';
 
-export interface RescueScene{
-  group:THREE.Group;
-  update:(phase:RescuePhase,x:number,y:number,z:number,yaw:number,timeSec?:number)=>void;
-  dispose:()=>void;
+export interface RescueScene {
+  group: THREE.Group;
+  applyTextures: (tex: ProceduralTextures) => void;
+  update: (
+    phase: RescuePhase,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    timeSec?: number,
+    reducedMotion?: boolean
+  ) => void;
+  dispose: () => void;
 }
 
-export function createRescueScene(isSoftwareGl = false):RescueScene{
- const group=new THREE.Group();
- const resources:{dispose:()=>void}[]=[];
- const track=<T extends {dispose:()=>void}>(v:T)=>{resources.push(v);return v;};
- const mat=(color:number,roughness=0.45,metalness=0.25,extra:Partial<THREE.MeshStandardMaterialParameters>={})=>
-  track(new THREE.MeshStandardMaterial({color,roughness,metalness,...extra}));
+export function createRescueScene(
+  isSoftwareGl = false,
+  tex?: ProceduralTextures
+): RescueScene {
+  const group = new THREE.Group();
+  const resources: { dispose: () => void }[] = [];
+  const track = <T extends { dispose: () => void }>(v: T) => {
+    resources.push(v);
+    return v;
+  };
+  const mat = (
+    color: number,
+    roughness = 0.45,
+    metalness = 0.25,
+    extra: Partial<THREE.MeshStandardMaterialParameters> = {}
+  ) => track(new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }));
 
- const deckSlate=mat(0x1e293b,0.82,0.18);
- const deckPlinth=mat(0x334155,0.68,0.28);
- const deckTrim=mat(0x475569,0.45,0.55);
- const gridLineMat=mat(0x38bdf8,0.35,0.2,{emissive:0x0284c7,emissiveIntensity:0.35,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
- const violetGlow=mat(0xa78bfa,0.28,0.2,{emissive:0x7c3aed,emissiveIntensity:0.75});
- const cyanGlow=mat(0x38bdf8,0.25,0.2,{emissive:0x0ea5e9,emissiveIntensity:0.85});
- const amberGlow=mat(0xfbbf24,0.3,0.25,{emissive:0xd97706,emissiveIntensity:0.65});
- const greenGlow=mat(0x34d399,0.25,0.2,{emissive:0x10b981,emissiveIntensity:0.95});
- const redGlow=mat(0xfb7185,0.28,0.2,{emissive:0xe11d48,emissiveIntensity:0.85});
- const yellow=mat(0xfbbf24,0.42,0.22);
- const blue=mat(0x38bdf8,0.38,0.25);
- const dark=mat(0x0f172a,0.5,0.45);
- const white=mat(0xe2e8f0,0.45,0.18);
- const green=mat(0x34d399,0.35,0.2);
+  const deckSlate = mat(0x28364a, 0.78, 0.24, { map: tex?.citadelDeck ?? null });
+  const deckPlinth = mat(0x3b4d66, 0.6, 0.34, { map: tex?.citadelDeck ?? null });
+  const deckTrim = mat(0x475569, 0.42, 0.58);
+  const rampDeckMat = mat(0x334155, 0.52, 0.38);
+  const gridLineMat = mat(0x38bdf8, 0.35, 0.2, {
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.38,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  });
+  const violetGlow = mat(0xa78bfa, 0.28, 0.2, { emissive: 0x7c3aed, emissiveIntensity: 0.85 });
+  const cyanGlow = mat(0x38bdf8, 0.25, 0.2, { emissive: 0x0ea5e9, emissiveIntensity: 0.92 });
+  const amberGlow = mat(0xfbbf24, 0.3, 0.25, { emissive: 0xd97706, emissiveIntensity: 0.72 });
+  const greenGlow = mat(0x34d399, 0.25, 0.2, { emissive: 0x10b981, emissiveIntensity: 1.0 });
+  const redGlow = mat(0xfb7185, 0.28, 0.2, { emissive: 0xe11d48, emissiveIntensity: 0.9 });
+  const yellow = mat(0xfbbf24, 0.4, 0.22);
+  const blue = mat(0x38bdf8, 0.36, 0.25);
+  const dark = mat(0x0f172a, 0.5, 0.48);
+  const white = mat(0xe2e8f0, 0.42, 0.18);
+  const green = mat(0x34d399, 0.35, 0.2);
 
- const box=(parent:THREE.Object3D,w:number,h:number,d:number,m:THREE.Material,x=0,y=0,z=0,shadow=false)=>{
-  const mesh=new THREE.Mesh(track(new THREE.BoxGeometry(w,h,d)),m);
-  mesh.position.set(x,y,z);
-  mesh.castShadow=shadow&&!isSoftwareGl;
-  mesh.receiveShadow=!isSoftwareGl;
-  parent.add(mesh);
-  return mesh;
- };
+  const box = (
+    parent: THREE.Object3D,
+    w: number,
+    h: number,
+    d: number,
+    m: THREE.Material,
+    x = 0,
+    y = 0,
+    z = 0,
+    shadow = false
+  ) => {
+    const mesh = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), m);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = shadow && !isSoftwareGl;
+    mesh.receiveShadow = !isSoftwareGl;
+    parent.add(mesh);
+    return mesh;
+  };
 
- // 1. Citadel Relay Outpost Steel Courtyard Deck + Architectural Grid
- const floor=box(group,96,1.2,108,deckSlate,0,-0.6,-14,false);
- floor.castShadow=false;
+  // 1. Citadel Relay Outpost Steel Courtyard Deck + Architectural Grid
+  const floor = box(group, 96, 1.2, 108, deckSlate, 0, -0.6, -14, false);
+  floor.castShadow = false;
 
- // Raised central courtyard pad
- box(group,28,0.06,34,deckPlinth,0,0.03,-10,false);
+  // Raised central courtyard pad + beveled perimeter safety curbs
+  const courtyard = new THREE.Mesh(
+    track(new RoundedBoxGeometry(28, 0.08, 34, 2, 0.03)),
+    deckPlinth
+  );
+  courtyard.position.set(0, 0.02, -10);
+  courtyard.receiveShadow = !isSoftwareGl;
+  group.add(courtyard);
 
- // Recessed luminous circuit grid across the courtyard
- for(let gx=-12;gx<=12;gx+=4){
-  box(group,0.08,0.02,32,gridLineMat,gx,0.062,-10);
- }
- for(let gz=6;gz>=-26;gz-=4){
-  box(group,26,0.02,0.08,gridLineMat,0,0.062,gz);
- }
+  for (const sx of [-14.08, 14.08]) {
+    box(group, 0.26, 0.16, 34.4, deckTrim, sx, 0.08, -10, true);
+    box(group, 0.08, 0.04, 33.6, violetGlow, sx, 0.17, -10, false);
+  }
 
- // Glowing deck conduit strips linking Home -> Tool -> Relay -> Stranded Bot
- const addConduit=(x1:number,z1:number,x2:number,z2:number,material:THREE.Material)=>{
-  const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
-  const cGroup=new THREE.Group();
-  cGroup.position.set((x1+x2)*0.5,0.072,(z1+z2)*0.5);
-  cGroup.rotation.y=Math.atan2(dx,dz);
-  const strip=box(cGroup,0.22,0.025,len,material,0,0,0);
-  group.add(cGroup);
-  return strip;
- };
- const conduitTool=addConduit(RESCUE_SITES.return.x,RESCUE_SITES.return.z,RESCUE_SITES.tool.x,RESCUE_SITES.tool.z,amberGlow);
- const conduitRelay=addConduit(RESCUE_SITES.tool.x,RESCUE_SITES.tool.z,RESCUE_SITES.repair.x,RESCUE_SITES.repair.z,redGlow);
- const conduitRescue=addConduit(RESCUE_SITES.repair.x,RESCUE_SITES.repair.z,RESCUE_SITES.rescue.x,RESCUE_SITES.rescue.z,cyanGlow);
+  // Recessed luminous circuit grid across the courtyard
+  for (let gx = -12; gx <= 12; gx += 4) {
+    box(group, 0.08, 0.02, 32, gridLineMat, gx, 0.062, -10);
+  }
+  for (let gz = 6; gz >= -26; gz -= 4) {
+    box(group, 26, 0.02, 0.08, gridLineMat, 0, 0.062, gz);
+  }
 
- // 2. Citadel Gateway Piers flanking Home Base & Security Perimeter Pylons
- for(const gx of [-3.4,3.4]){
-  const pier=new THREE.Group();
-  pier.position.set(gx,0,5.2);
-  box(pier,1.1,0.26,1.1,deckTrim,0,0.13,0,true);
-  box(pier,0.68,2.7,0.68,deckPlinth,0,1.6,0,true);
-  box(pier,0.78,0.22,0.78,cyanGlow,0,2.85,0);
-  group.add(pier);
- }
- // Overhead Citadel arch header connecting the gateway piers cleanly above camera lookline
- box(group,7.8,0.38,0.62,deckTrim,0,3.15,5.2,true);
- box(group,3.2,0.14,0.7,cyanGlow,0,3.15,5.2);
+  // Stepped Flank Overlook Terraces & Walk-Up Ramps matching RESCUE_PLATFORMS / RESCUE_RAMPS
+  for (const plat of RESCUE_PLATFORMS) {
+    const pw = plat.maxX - plat.minX;
+    const pd = plat.maxZ - plat.minZ;
+    const cx = (plat.minX + plat.maxX) * 0.5;
+    const cz = (plat.minZ + plat.maxZ) * 0.5;
+    const platBody = new THREE.Mesh(
+      track(new RoundedBoxGeometry(pw, plat.height, pd, 2, 0.08)),
+      deckPlinth
+    );
+    platBody.position.set(cx, plat.height * 0.5, cz);
+    platBody.castShadow = !isSoftwareGl;
+    platBody.receiveShadow = !isSoftwareGl;
+    const platTrim = box(group, pw + 0.1, 0.07, pd + 0.1, violetGlow, cx, plat.height - 0.06, cz, false);
+    platTrim.receiveShadow = false;
+    group.add(platBody);
+  }
 
- const pylonCoords:[number,number,number][]=[
-  [-11.5,-22,3.4],[11.5,-22,3.4],
-  [-12,-10.5,2.9],[12,-11.5,2.9],
-  [-10.5,2.2,2.5],[10.5,2.2,2.5]
- ];
- const pylonCaps:THREE.Mesh[]=[];
- for(const [px,pz,h] of pylonCoords){
-  const pg=new THREE.Group();
-  pg.position.set(px,0,pz);
-  box(pg,1.3,0.24,1.3,deckTrim,0,0.12,0,true);
-  box(pg,0.85,h,0.85,dark,0,h*0.5+0.2,0,true);
-  box(pg,0.94,0.14,0.94,violetGlow,0,h*0.55,0);
-  const cap=box(pg,0.58,0.36,0.58,violetGlow,0,h+0.38,0);
-  pylonCaps.push(cap);
-  group.add(pg);
- }
+  for (const ramp of RESCUE_RAMPS) {
+    const rw = ramp.maxX - ramp.minX;
+    const rd = ramp.maxZ - ramp.minZ;
+    const cx = (ramp.minX + ramp.maxX) * 0.5;
+    const cz = (ramp.minZ + ramp.maxZ) * 0.5;
+    const run = Math.abs(ramp.highCoord - ramp.lowCoord);
+    const slopeLen = Math.hypot(run, ramp.height);
+    const pitchAngle = Math.atan2(ramp.height, run);
+    const plank = new THREE.Mesh(
+      track(new RoundedBoxGeometry(rw, 0.2, slopeLen, 2, 0.04)),
+      rampDeckMat
+    );
+    plank.position.set(cx, ramp.height * 0.5 - 0.05, cz);
+    plank.rotation.x = ramp.highCoord < ramp.lowCoord ? pitchAngle : -pitchAngle;
+    plank.receiveShadow = !isSoftwareGl;
+    const guideStrip = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.28, 0.03, slopeLen * 0.86)),
+      cyanGlow
+    );
+    guideStrip.position.set(cx, ramp.height * 0.5 + 0.05, cz);
+    guideStrip.rotation.copy(plank.rotation);
+    group.add(plank, guideStrip);
+  }
 
- // Distant Citadel Fortress Wall silhouette framing the North horizon
- box(group,32,4.2,1.6,dark,0,2.1,-27.5,false);
- box(group,32,0.24,1.72,violetGlow,0,4.25,-27.5,false);
+  // Glowing deck conduit strips linking Home -> Tool -> Relay -> Stranded Bot
+  const addConduit = (x1: number, z1: number, x2: number, z2: number, material: THREE.Material) => {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const cGroup = new THREE.Group();
+    cGroup.position.set((x1 + x2) * 0.5, 0.074, (z1 + z2) * 0.5);
+    cGroup.rotation.y = Math.atan2(dx, dz);
+    box(cGroup, 0.36, 0.018, len, dark, 0, -0.005, 0);
+    const strip = box(cGroup, 0.2, 0.025, len, material, 0, 0.006, 0);
+    group.add(cGroup);
+    return strip;
+  };
+  const conduitTool = addConduit(
+    RESCUE_SITES.return.x,
+    RESCUE_SITES.return.z,
+    RESCUE_SITES.tool.x,
+    RESCUE_SITES.tool.z,
+    amberGlow
+  );
+  const conduitRelay = addConduit(
+    RESCUE_SITES.tool.x,
+    RESCUE_SITES.tool.z,
+    RESCUE_SITES.repair.x,
+    RESCUE_SITES.repair.z,
+    redGlow
+  );
+  const conduitRescue = addConduit(
+    RESCUE_SITES.repair.x,
+    RESCUE_SITES.repair.z,
+    RESCUE_SITES.rescue.x,
+    RESCUE_SITES.rescue.z,
+    cyanGlow
+  );
 
- // 3. Four Rescue Interaction Stations
- const station=(site:{x:number;z:number},color:number)=>{
-  const g=new THREE.Group();
-  g.position.set(site.x,0,site.z);
-  const ring=new THREE.Mesh(track(new THREE.TorusGeometry(1.5,0.08,8,32)),track(new THREE.MeshBasicMaterial({color})));
-  ring.rotation.x=-Math.PI/2;
-  ring.position.y=0.095;
-  g.add(ring);
-  group.add(g);
-  return {g,ring};
- };
- const tool=station(RESCUE_SITES.tool,0xfbbf24);
- const relay=station(RESCUE_SITES.repair,0xfb7185);
- const robot=station(RESCUE_SITES.rescue,0x38bdf8);
- const home=station(RESCUE_SITES.return,0x34d399);
+  // 2. Citadel Gateway Piers flanking Home Base & Security Perimeter Pylons
+  for (const gx of [-3.4, 3.4]) {
+    const pier = new THREE.Group();
+    pier.position.set(gx, 0, 5.2);
+    const base = new THREE.Mesh(track(new RoundedBoxGeometry(1.18, 0.32, 1.18, 2, 0.06)), deckTrim);
+    base.position.y = 0.16;
+    base.castShadow = !isSoftwareGl;
+    const shaft = new THREE.Mesh(track(new RoundedBoxGeometry(0.72, 2.75, 0.72, 2, 0.06)), deckPlinth);
+    shaft.position.y = 1.66;
+    shaft.castShadow = !isSoftwareGl;
+    const collar = box(pier, 0.84, 0.18, 0.84, cyanGlow, 0, 2.95, 0);
+    const beacon = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.24, 0)), cyanGlow);
+    beacon.position.y = 3.55;
+    pier.add(base, shaft, collar, beacon);
+    group.add(pier);
+  }
+  const archHeader = new THREE.Mesh(track(new RoundedBoxGeometry(8.0, 0.44, 0.7, 2, 0.06)), deckTrim);
+  archHeader.position.set(0, 3.22, 5.2);
+  archHeader.castShadow = !isSoftwareGl;
+  group.add(archHeader);
+  box(group, 3.6, 0.16, 0.76, cyanGlow, 0, 3.22, 5.2);
 
- // Tool Crate + Citadel Supply Kiosk behind it (collider at -6.9, -2.4)
- box(tool.g,1.2,0.65,0.8,yellow,0,0.42,0,true);
- box(tool.g,0.45,0.22,0.2,dark,0,0.85,0);
- const kiosk=new THREE.Group();
- kiosk.position.set(-6.9,0,-2.4);
- box(kiosk,1.15,0.2,1.15,deckTrim,0,0.1,0,true);
- box(kiosk,0.86,1.65,0.86,deckPlinth,0,1.02,0,true);
- box(kiosk,0.62,0.32,0.1,amberGlow,0,1.45,0.44);
- group.add(kiosk);
+  const pylonCoords: [number, number, number][] = [
+    [-11.5, -22, 3.4],
+    [11.5, -22, 3.4],
+    [-12, -10.5, 2.9],
+    [12, -11.5, 2.9],
+    [-10.5, 2.2, 2.5],
+    [10.5, 2.2, 2.5]
+  ];
+  const pylonCaps: THREE.Mesh[] = [];
+  for (const [px, pz, h] of pylonCoords) {
+    const pg = new THREE.Group();
+    pg.position.set(px, 0, pz);
+    const base = new THREE.Mesh(track(new RoundedBoxGeometry(1.36, 0.28, 1.36, 2, 0.06)), deckTrim);
+    base.position.y = 0.14;
+    base.castShadow = !isSoftwareGl;
+    const tower = new THREE.Mesh(track(new THREE.CylinderGeometry(0.42, 0.56, h, 8)), dark);
+    tower.position.y = h * 0.5 + 0.22;
+    tower.castShadow = !isSoftwareGl;
+    const collar = new THREE.Mesh(track(new THREE.TorusGeometry(0.52, 0.06, 8, 16)), violetGlow);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = h * 0.56;
+    const cap = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.38, 0)), violetGlow);
+    cap.position.y = h + 0.46;
+    pg.add(base, tower, collar, cap);
+    pylonCaps.push(cap);
+    group.add(pg);
+  }
 
- // Broken Relay Console + Tall Relay Tower with Rotating Dish behind it (collider at 5, -8.95)
- box(relay.g,1,1.45,0.75,dark,0,0.72,0,true);
- const lamp=box(relay.g,0.7,0.45,0.12,redGlow,0,1.17,0.44);
+  // Distant Citadel Fortress Wall silhouette & twin horizon defense spires (framing N, W, E)
+  box(group, 36, 4.4, 1.8, dark, 0, 2.2, -27.5, false);
+  box(group, 36, 0.26, 1.94, violetGlow, 0, 4.45, -27.5, false);
+  for (const bx of [-14, -7, 0, 7, 14]) {
+    box(group, 2.4, 1.8, 2.0, deckPlinth, bx, 5.2, -27.5, false);
+    box(group, 1.4, 0.3, 2.08, cyanGlow, bx, 5.4, -27.5, false);
+  }
+  for (const sx of [-19.5, 19.5]) {
+    const bastion = new THREE.Mesh(track(new THREE.CylinderGeometry(1.6, 2.4, 9.5, 8)), dark);
+    bastion.position.set(sx, 4.75, -24.5);
+    const bastionRing = new THREE.Mesh(track(new THREE.TorusGeometry(1.75, 0.12, 8, 20)), violetGlow);
+    bastionRing.rotation.x = Math.PI / 2;
+    bastionRing.position.set(sx, 8.6, -24.5);
+    group.add(bastion, bastionRing);
+  }
 
- const tower=new THREE.Group();
- tower.position.set(5,0,-8.95);
- box(tower,1.35,0.24,1.35,deckTrim,0,0.12,0,true);
- box(tower,0.9,2.85,0.9,deckPlinth,0,1.65,0,true);
- const dishPivot=new THREE.Group();
- dishPivot.position.set(0,3.25,0);
- box(dishPivot,0.22,0.45,0.22,deckTrim,0,0.2,0);
- box(dishPivot,1.15,0.68,0.12,cyanGlow,0,0.55,0.18);
- tower.add(dishPivot);
- group.add(tower);
+  // 3. Four Rescue Interaction Stations
+  const station = (site: { x: number; z: number }, color: number) => {
+    const g = new THREE.Group();
+    g.position.set(site.x, 0, site.z);
+    const ringMat = track(new THREE.MeshBasicMaterial({ color }));
+    const ring = new THREE.Mesh(track(new THREE.TorusGeometry(1.5, 0.08, 8, 32)), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.095;
+    g.add(ring);
+    group.add(g);
+    return { g, ring, ringMat };
+  };
+  const tool = station(RESCUE_SITES.tool, 0xfbbf24);
+  const relay = station(RESCUE_SITES.repair, 0xfb7185);
+  const robot = station(RESCUE_SITES.rescue, 0x38bdf8);
+  const home = station(RESCUE_SITES.return, 0x34d399);
 
- // Lost Robot + Shielded Rescue Pod Bay behind it (collider at -4, -21.15)
- const bot=new THREE.Group();
- robot.g.add(bot);
- box(bot,0.8,0.65,0.6,white,0,0.45,0,true);
- box(bot,0.62,0.46,0.52,yellow,0,1.0,0,true);
- for(const x of [-0.19,0.19]){
-  box(bot,0.14,0.16,0.08,blue,x,1.03,0.30);
-  box(bot,0.23,0.29,0.52,dark,x*2,0.18,0);
- }
- const rescuePod=new THREE.Group();
- rescuePod.position.set(-4,0,-21.15);
- box(rescuePod,1.45,0.22,1.2,deckTrim,0,0.11,0,true);
- box(rescuePod,1.15,1.95,0.85,dark,0,1.18,0,true);
- box(rescuePod,0.85,0.22,0.12,cyanGlow,0,1.92,0.44);
- group.add(rescuePod);
+  // Tool Crate + Citadel Supply Kiosk behind it (collider at -6.9, -2.4)
+  const crate = new THREE.Mesh(track(new RoundedBoxGeometry(1.24, 0.68, 0.84, 2, 0.08)), yellow);
+  crate.position.y = 0.42;
+  crate.castShadow = !isSoftwareGl;
+  tool.g.add(crate);
+  box(tool.g, 0.48, 0.22, 0.24, dark, 0, 0.84, 0);
+  box(tool.g, 0.26, 0.1, 0.88, amberGlow, 0, 0.48, 0);
 
- // Home Base Pad
- box(home.g,1.5,0.16,1.5,green,0,0.09,0);
- box(home.g,0.9,0.06,0.9,greenGlow,0,0.19,0);
+  const kiosk = new THREE.Group();
+  kiosk.position.set(-6.9, 0, -2.4);
+  box(kiosk, 1.24, 0.22, 1.24, deckTrim, 0, 0.11, 0, true);
+  const kioskBody = new THREE.Mesh(track(new RoundedBoxGeometry(0.92, 1.75, 0.92, 2, 0.08)), deckPlinth);
+  kioskBody.position.y = 1.06;
+  kioskBody.castShadow = !isSoftwareGl;
+  kiosk.add(kioskBody);
+  box(kiosk, 0.68, 0.42, 0.1, amberGlow, 0, 1.48, 0.45);
+  box(kiosk, 0.5, 0.24, 0.5, amberGlow, 0, 2.08, 0);
+  group.add(kiosk);
 
- const all=[tool,relay,robot,home];
- return {
-  group,
-  update(phase,x,y,z,yaw,timeSec=0){
-   tool.g.visible=phase==='tool';
-   const relayRepaired=phase!=='tool'&&phase!=='repair';
-   lamp.material=relayRepaired?greenGlow:redGlow;
-   conduitTool.material=phase==='tool'?amberGlow:greenGlow;
-   conduitRelay.material=relayRepaired?greenGlow:redGlow;
-   conduitRescue.material=phase==='return'||phase==='complete'?greenGlow:cyanGlow;
-   dishPivot.rotation.y=timeSec*(relayRepaired?2.6:0.35);
+  // Broken Relay Console + Tall Relay Tower with Rotating Parabolic Dish behind it (collider at 5, -8.95)
+  const relayConsole = new THREE.Mesh(track(new RoundedBoxGeometry(1.06, 1.48, 0.82, 2, 0.08)), dark);
+  relayConsole.position.y = 0.74;
+  relayConsole.castShadow = !isSoftwareGl;
+  relay.g.add(relayConsole);
+  const lamp = box(relay.g, 0.74, 0.46, 0.12, redGlow, 0, 1.18, 0.44);
 
-   for(let i=0;i<pylonCaps.length;i++){
-    const pulse=1+Math.sin(timeSec*3.2+i*0.8)*0.12;
-    pylonCaps[i].scale.set(pulse,1,pulse);
-   }
+  const tower = new THREE.Group();
+  tower.position.set(5, 0, -8.95);
+  box(tower, 1.42, 0.26, 1.42, deckTrim, 0, 0.13, 0, true);
+  const towerCore = new THREE.Mesh(track(new RoundedBoxGeometry(0.92, 2.95, 0.92, 2, 0.08)), deckPlinth);
+  towerCore.position.y = 1.68;
+  towerCore.castShadow = !isSoftwareGl;
+  tower.add(towerCore);
+  box(tower, 1.02, 0.16, 1.02, redGlow, 0, 2.4, 0);
+  const towerStatusRing = box(tower, 1.02, 0.16, 1.02, redGlow, 0, 2.4, 0);
 
-   robot.ring.visible=phase==='tool'||phase==='repair'||phase==='rescue';
-   if(phase==='return'){
-    // The rescued robot is carried on a visible side mount, rather than an independent AI follower.
-    bot.position.set(x-RESCUE_SITES.rescue.x+Math.cos(yaw)*1.05,y+0.25,z-RESCUE_SITES.rescue.z-Math.sin(yaw)*1.05);
-    bot.rotation.y=yaw;
-   }else{
-    bot.position.set(0,0,0);
-    bot.rotation.y=0;
-   }
-   if(phase==='complete'){
-    bot.position.set(RESCUE_SITES.return.x-RESCUE_SITES.rescue.x+1,0,RESCUE_SITES.return.z-RESCUE_SITES.rescue.z);
-   }
-   const active=phase==='tool'?0:phase==='repair'?1:phase==='rescue'?2:3;
-   all.forEach((v,i)=>{
-    const pulse=i===active?1.14+Math.sin(timeSec*4.2)*0.05:0.85;
-    v.ring.scale.setScalar(pulse);
-   });
-  },
-  dispose(){for(const v of resources)v.dispose();}
- };
+  const dishPivot = new THREE.Group();
+  dishPivot.position.set(0, 3.3, 0);
+  box(dishPivot, 0.24, 0.48, 0.24, deckTrim, 0, 0.22, 0);
+  const dishBowl = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.82, 0.25, 0.36, 14)),
+    deckTrim
+  );
+  dishBowl.rotation.x = Math.PI / 2.6;
+  dishBowl.position.set(0, 0.58, 0.22);
+  const dishHorn = new THREE.Mesh(track(new THREE.CylinderGeometry(0.06, 0.12, 0.55, 8)), cyanGlow);
+  dishHorn.rotation.x = Math.PI / 2.6;
+  dishHorn.position.set(0, 0.72, 0.52);
+  dishPivot.add(dishBowl, dishHorn);
+  tower.add(dishPivot);
+  group.add(tower);
+
+  // Lost Robot + Shielded Rescue Pod Bay behind it (collider at -4, -21.15)
+  const bot = new THREE.Group();
+  robot.g.add(bot);
+  const lostBody = new THREE.Mesh(track(new RoundedBoxGeometry(0.84, 0.66, 0.64, 2, 0.12)), white);
+  lostBody.position.y = 0.48;
+  lostBody.castShadow = !isSoftwareGl;
+  const lostHead = new THREE.Mesh(track(new RoundedBoxGeometry(0.64, 0.46, 0.54, 2, 0.1)), yellow);
+  lostHead.position.y = 1.02;
+  lostHead.castShadow = !isSoftwareGl;
+  const lostAntenna = new THREE.Mesh(track(new THREE.SphereGeometry(0.11, 10, 8)), cyanGlow);
+  lostAntenna.position.y = 1.38;
+  bot.add(lostBody, lostHead, lostAntenna);
+  for (const x of [-0.19, 0.19]) {
+    box(bot, 0.14, 0.16, 0.08, blue, x, 1.04, 0.3);
+    box(bot, 0.24, 0.3, 0.54, dark, x * 2, 0.18, 0);
+  }
+
+  const rescuePod = new THREE.Group();
+  rescuePod.position.set(-4, 0, -21.15);
+  box(rescuePod, 1.54, 0.24, 1.28, deckTrim, 0, 0.12, 0, true);
+  const podShell = new THREE.Mesh(track(new RoundedBoxGeometry(1.18, 2.05, 0.9, 2, 0.1)), dark);
+  podShell.position.y = 1.22;
+  podShell.castShadow = !isSoftwareGl;
+  rescuePod.add(podShell);
+  box(rescuePod, 0.92, 0.24, 0.14, cyanGlow, 0, 1.95, 0.45);
+  box(rescuePod, 0.16, 1.7, 0.16, violetGlow, -0.58, 1.2, 0.36);
+  box(rescuePod, 0.16, 1.7, 0.16, violetGlow, 0.58, 1.2, 0.36);
+  group.add(rescuePod);
+
+  // Home Extraction Pad + Vertical Extraction Beacon Beam
+  const homePad = new THREE.Mesh(track(new THREE.CylinderGeometry(1.25, 1.42, 0.18, 8)), green);
+  homePad.position.y = 0.09;
+  const homeInner = new THREE.Mesh(track(new THREE.CylinderGeometry(0.75, 0.85, 0.08, 8)), greenGlow);
+  homeInner.position.y = 0.2;
+  const homeBeamMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  const homeBeam = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.55, 1.15, 18, 16, 1, true)),
+    homeBeamMat
+  );
+  homeBeam.position.y = 9.2;
+  home.g.add(homePad, homeInner, homeBeam);
+
+  // Orbiting Citadel Security Drone above the courtyard
+  const sentryGroup = new THREE.Group();
+  sentryGroup.position.set(0, 6.2, -11);
+  const sentryCore = new THREE.Mesh(track(new THREE.SphereGeometry(0.45, 14, 12)), deckTrim);
+  const sentryRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.72, 0.06, 8, 24)), cyanGlow);
+  sentryRing.rotation.x = Math.PI / 2;
+  const sentryEye = new THREE.Mesh(track(new THREE.SphereGeometry(0.18, 10, 8)), cyanGlow);
+  sentryEye.position.z = 0.38;
+  sentryGroup.add(sentryCore, sentryRing, sentryEye);
+  group.add(sentryGroup);
+
+  const all = [tool, relay, robot, home];
+
+  return {
+    group,
+    applyTextures(nextTex: ProceduralTextures) {
+      if (deckSlate.map !== nextTex.citadelDeck) {
+        deckSlate.map = nextTex.citadelDeck;
+        deckSlate.needsUpdate = true;
+      }
+      if (deckPlinth.map !== nextTex.citadelDeck) {
+        deckPlinth.map = nextTex.citadelDeck;
+        deckPlinth.needsUpdate = true;
+      }
+    },
+    update(phase, x, y, z, yaw, timeSec = 0, reducedMotion = false) {
+      tool.g.visible = phase === 'tool';
+      const relayRepaired = phase !== 'tool' && phase !== 'repair';
+      lamp.material = relayRepaired ? greenGlow : redGlow;
+      towerStatusRing.material = relayRepaired ? greenGlow : redGlow;
+      conduitTool.material = phase === 'tool' ? amberGlow : greenGlow;
+      conduitRelay.material = relayRepaired ? greenGlow : redGlow;
+      conduitRescue.material = phase === 'return' || phase === 'complete' ? greenGlow : cyanGlow;
+
+      if (!reducedMotion) {
+        dishPivot.rotation.y = timeSec * (relayRepaired ? 2.6 : 0.38);
+        sentryGroup.position.x = Math.cos(timeSec * 0.42) * 8.5;
+        sentryGroup.position.z = -11 + Math.sin(timeSec * 0.42) * 5.2;
+        sentryGroup.position.y = 6.2 + Math.sin(timeSec * 1.6) * 0.35;
+        sentryGroup.rotation.y = -timeSec * 0.42;
+
+        for (let i = 0; i < pylonCaps.length; i++) {
+          const pulse = 1 + Math.sin(timeSec * 3.2 + i * 0.8) * 0.14;
+          pylonCaps[i].scale.setScalar(pulse);
+          pylonCaps[i].rotation.y = timeSec * 1.4 + i * 0.5;
+        }
+      }
+
+      homeBeamMat.opacity = phase === 'return' ? 0.24 : phase === 'complete' ? 0.36 : 0.0;
+
+      robot.ring.visible = phase === 'tool' || phase === 'repair' || phase === 'rescue';
+      if (phase === 'return') {
+        // Carried on a visible side mount beside SparkBot
+        bot.position.set(
+          x - RESCUE_SITES.rescue.x + Math.cos(yaw) * 1.05,
+          y + 0.25,
+          z - RESCUE_SITES.rescue.z - Math.sin(yaw) * 1.05
+        );
+        bot.rotation.y = yaw;
+      } else {
+        bot.position.set(0, 0, 0);
+        bot.rotation.y = 0;
+      }
+      if (phase === 'complete') {
+        bot.position.set(
+          RESCUE_SITES.return.x - RESCUE_SITES.rescue.x + 1,
+          0,
+          RESCUE_SITES.return.z - RESCUE_SITES.rescue.z
+        );
+      }
+
+      const active = phase === 'tool' ? 0 : phase === 'repair' ? 1 : phase === 'rescue' ? 2 : 3;
+      all.forEach((v, i) => {
+        const pulse = reducedMotion
+          ? i === active
+            ? 1.12
+            : 0.85
+          : i === active
+            ? 1.14 + Math.sin(timeSec * 4.2) * 0.055
+            : 0.85;
+        v.ring.scale.setScalar(pulse);
+      });
+    },
+    dispose() {
+      for (const v of resources) v.dispose();
+    }
+  };
 }

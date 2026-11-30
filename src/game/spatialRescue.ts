@@ -14,6 +14,41 @@ export interface RescueCollider {
   radius: number;
 }
 
+export interface RescuePlatform {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  height: number;
+}
+
+export interface RescueRamp {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  axis: 'x' | 'z';
+  lowCoord: number;
+  highCoord: number;
+  height: number;
+}
+
+/**
+ * Stepped flank command terraces flanking the central Citadel courtyard.
+ * Every RESCUE_SITES coordinate stays at groundY === 0 for clean mission compatibility.
+ */
+export const RESCUE_PLATFORMS: RescuePlatform[] = [
+  { id: 'west_overlook', minX: -12.8, maxX: -7.6, minZ: -17.2, maxZ: -10.8, height: 0.72 },
+  { id: 'east_overlook', minX: 7.6, maxX: 12.8, minZ: -20.2, maxZ: -13.6, height: 0.72 }
+];
+
+export const RESCUE_RAMPS: RescueRamp[] = [
+  { id: 'west_ramp', minX: -12.2, maxX: -8.2, minZ: -10.8, maxZ: -7.4, axis: 'z', lowCoord: -7.4, highCoord: -10.8, height: 0.72 },
+  { id: 'east_ramp', minX: 8.2, maxX: 12.2, minZ: -13.6, maxZ: -10.2, axis: 'z', lowCoord: -10.2, highCoord: -13.6, height: 0.72 }
+];
+
 export const RESCUE_COLLIDERS: RescueCollider[] = [
   { id: 'gate_west', x: -3.4, z: 5.2, radius: 0.72 },
   { id: 'gate_east', x: 3.4, z: 5.2, radius: 0.72 },
@@ -28,8 +63,47 @@ export const RESCUE_COLLIDERS: RescueCollider[] = [
   { id: 'pylon_se', x: 10.5, z: 2.2, radius: 0.85 }
 ];
 
-export function getRescueGroundY(_x: number, _z: number): number {
-  return 0;
+export function getRescueGroundY(x: number, z: number): number {
+  let maxY = 0;
+  for (const p of RESCUE_PLATFORMS) {
+    if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) {
+      if (p.height > maxY) maxY = p.height;
+    }
+  }
+  for (const r of RESCUE_RAMPS) {
+    if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
+      const coord = r.axis === 'z' ? z : x;
+      const span = r.highCoord - r.lowCoord;
+      const t = span !== 0 ? Math.max(0, Math.min(1, (coord - r.lowCoord) / span)) : 0;
+      const y = t * r.height;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return maxY;
+}
+
+export function getRescueTerrainTilt(
+  x: number,
+  z: number,
+  yaw: number
+): { pitch: number; roll: number } {
+  const sample = 0.42;
+  const fx = -Math.sin(yaw);
+  const fz = -Math.cos(yaw);
+  const rx = Math.cos(yaw);
+  const rz = -Math.sin(yaw);
+
+  const hFront = getRescueGroundY(x + fx * sample, z + fz * sample);
+  const hBack = getRescueGroundY(x - fx * sample, z - fz * sample);
+  const hRight = getRescueGroundY(x + rx * sample, z + rz * sample);
+  const hLeft = getRescueGroundY(x - rx * sample, z - rz * sample);
+
+  const rawPitch = Math.atan2(hFront - hBack, sample * 2);
+  const rawRoll = -Math.atan2(hRight - hLeft, sample * 2);
+  return {
+    pitch: Math.max(-0.24, Math.min(0.24, rawPitch)),
+    roll: Math.max(-0.22, Math.min(0.22, rawRoll))
+  };
 }
 
 export function isPointBlockedInRescue(x: number, z: number, botRadius = 0.52): boolean {
@@ -39,6 +113,22 @@ export function isPointBlockedInRescue(x: number, z: number, botRadius = 0.52): 
     }
   }
   return false;
+}
+
+export function resolveRescueMove(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  currentY: number,
+  botRadius = 0.52
+): { x: number; z: number } {
+  const canMove = (tx: number, tz: number) =>
+    !isPointBlockedInRescue(tx, tz, botRadius) && getRescueGroundY(tx, tz) <= currentY + 0.45;
+  if (canMove(toX, toZ)) return { x: toX, z: toZ };
+  if (canMove(toX, fromZ)) return { x: toX, z: fromZ };
+  if (canMove(fromX, toZ)) return { x: fromX, z: toZ };
+  return { x: fromX, z: fromZ };
 }
 
 export function rescueTarget(phase:RescuePhase){return RESCUE_SITES[phase==='complete'?'return':phase];}

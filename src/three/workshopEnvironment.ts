@@ -23,6 +23,7 @@ export interface WorkshopEnvironmentHandles {
   moteSeeds: Array<{ x: number; y: number; z: number; phase: number; speed: number; scale: number }>;
   solarRing: THREE.Mesh;
   applyBiome: (biome: BiomeThemeDef) => void;
+  setSkyDomeTexture: (texture: THREE.Texture) => void;
   setVillageLighting: (active: boolean) => void;
   animateEnvironment: (time:number,reduced:boolean) => void;
   setQualityBudget: (budget: GraphicsQualityBudget) => void;
@@ -771,21 +772,40 @@ export function buildWorkshopEnvironment(
     if (beacons.instanceColor) beacons.instanceColor.needsUpdate = true;
   };
 
+  const setSkyDomeTexture = (texture: THREE.Texture) => {
+    if (skyDomeMat.map !== texture) {
+      skyDomeMat.map = texture;
+      skyDomeMat.needsUpdate = true;
+    }
+  };
+
   const setVillageLighting = (active: boolean) => {
     if (active) {
       hemi.color.setHex(0xe0f2fe);
       hemi.groundColor.setHex(0x4d7c0f);
-      hemi.intensity = 0.85;
+      hemi.intensity = 0.88;
       key.color.setHex(0xfff4d6);
-      key.intensity = 1.42;
+      key.intensity = 1.48;
+      key.position.set(14, 21, 11);
+      key.shadow.camera.left = -22;
+      key.shadow.camera.right = 22;
+      key.shadow.camera.top = 22;
+      key.shadow.camera.bottom = -22;
+      key.shadow.camera.updateProjectionMatrix();
       fill.color.setHex(0xdbeafe);
-      fill.intensity = 0.48;
+      fill.intensity = 0.52;
       rim.color.setHex(0xbae6fd);
-      rim.intensity = 0.42;
-      warmAccent.intensity = 0.15;
+      rim.intensity = 0.44;
+      warmAccent.intensity = 0.12;
     } else {
       hemi.intensity = 0.5;
       key.intensity = 1.22;
+      key.position.set(8.5, 14.5, 10.5);
+      key.shadow.camera.left = -16;
+      key.shadow.camera.right = 16;
+      key.shadow.camera.top = 18;
+      key.shadow.camera.bottom = -18;
+      key.shadow.camera.updateProjectionMatrix();
       fill.intensity = 0.36;
       rim.intensity = 0.75;
       warmAccent.intensity = 0.55;
@@ -810,6 +830,7 @@ export function buildWorkshopEnvironment(
     moteSeeds,
     solarRing,
     applyBiome,
+    setSkyDomeTexture,
     setVillageLighting,
     animateEnvironment: (time,reduced)=>{
       chapterLandmarks.animate(time,reduced);
