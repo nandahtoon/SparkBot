@@ -27,7 +27,16 @@ try {
   const loadout={...createDefaultLoadout(),ownedIds:['classic_spark','scout_pip'],equippedDroneId:'scout_pip'};
   world.setPlayerLoadout(loadout);
   world.setGraphicsQualityMode('eco');
-  const frames=async(n=5)=>{for(let i=0;i<n;i++)await new Promise(requestAnimationFrame);};
+  // The renderer is GPU-paced and can skip many browser RAF callbacks. Count actual
+  // completed controller ticks, not display callbacks, before inspecting or capturing.
+  const frames=async(n=3)=>{
+    let remaining=n,last=world.lastTs;const deadline=performance.now()+60000;
+    while(remaining>0){
+      await new Promise(requestAnimationFrame);
+      if(world.lastTs!==last){last=world.lastTs;remaining--;}
+      if(performance.now()>deadline)throw Error('Timed out waiting for real world frames in '+world.mode);
+    }
+  };
   const inspect=()=>{
     const drone=world.scene.getObjectByName('companion-drone');
     if(!drone?.visible)throw Error('Equipped drone hidden in '+world.mode);
@@ -46,29 +55,36 @@ try {
       if(!kind)throw Error('Missing spatial mission '+levelId);
       world.setLevel(level);world.updateChassis(spatialStarterChassis(level));
       world.startPlanetAdventure(true,kind);
-      await frames(8);
+      await frames(3);
       const entry=inspect();
+      const position=world.rig.root.position.clone();
+      if(kind==='aqua'){world.interactPlanetAqua();world.changePlanetAquaHeight(1);}
       world.setPlanetMoveInput(1,0.15);
-      await frames(12);
+      await frames(6);
       world.setPlanetMoveInput(0,0);
-      return {levelId,kind,entry,movement:inspect()};
+      const moved=world.rig.root.position.distanceTo(position);
+      if(moved<0.01)throw Error('No real movement in level '+levelId+' ('+kind+')');
+      return {levelId,kind,entry,movement:inspect(),moved};
     },
     async action(){
       world.setMode('TITLE');
       world.updateChassis([[null,null,null],[null,null,'thrusters'],['treads',null,null]]);
       world.startActionDash(false,true);
-      await frames(8);
+      await frames(3);
       const entry=inspect();
+      const start=world.rig.root.position.clone();
       world.jumpActionDash();
-      await frames(12);
-      return {entry,jump:inspect()};
+      await frames(6);
+      const moved=world.rig.root.position.distanceTo(start);
+      if(moved<0.01)throw Error('No real runner movement');
+      return {entry,jump:inspect(),moved};
     },
     async unequip(){
       world.setPlayerLoadout({...loadout,equippedDroneId:null});await frames(3);
       if(world.scene.getObjectByName('companion-drone').visible)throw Error('Unequipped companion still visible');
       world.setPlayerLoadout(loadout);await frames(5);return inspect();
     },
-    inspectAfterResize:async()=>{await frames(8);return inspect();},
+    inspectAfterResize:async()=>{await frames(3);return inspect();},
     dispose:()=>world.dispose()
   };
  });
@@ -76,6 +92,7 @@ try {
    const evidence=await page.evaluate(id=>window.companionQA.enter(id),id);
    results.push({check:'real spatial level '+id,status:'PASS',...evidence});
    await page.screenshot({path:dir+'/level-'+id+'.png'});
+   console.log(JSON.stringify(results.at(-1)));
  }
  await page.setViewportSize({width:390,height:844});
  results.push({check:'portrait camera',status:'PASS',...await page.evaluate(()=>window.companionQA.inspectAfterResize())});
