@@ -24,6 +24,7 @@ import {
   LEVELS,
   levelHasDynamicHazards,
   normalizeAudioSettings,
+  normalizeBiomeAmbience,
   normalizeBotCharacter,
   normalizeBotTheme,
   normalizePaintConfig,
@@ -77,7 +78,7 @@ import { intensityForWorldMode, soundscapeFor } from './game/soundscape';
 import { getJourneyPreview } from './game/journey';
 import { canEnterCampaign,createMissionTravel,type MissionTravel } from './game/adventureMap';
 import { MissionTravelOverlay } from './components/MissionTravelOverlay';
-import { getBiomeForLevel } from './game/biomes';
+import { getBiomeForLevel, type BiomeId } from './game/biomes';
 import { getPartPlacementSoundProfile } from './game/partAudio';
 import {
   normalizeGraphicsQualityMode,
@@ -393,6 +394,10 @@ export default function App() {
   },[mode,paused]);
 
   const normalizedAudio = useMemo(() => normalizeAudioSettings(save.audio), [save.audio]);
+  const normalizedBiomeAmbience = useMemo(
+    () => normalizeBiomeAmbience(save.biomeAmbience),
+    [save.biomeAmbience]
+  );
   const activeCharacter = useMemo(
     () => normalizeBotCharacter(save.botCharacter),
     [save.botCharacter]
@@ -485,8 +490,9 @@ export default function App() {
   // Sync master mute + granular channel volume sliders (+ Web Speech Read-Aloud)
   useEffect(() => {
     SFX.applySettings(save.muted, normalizedAudio);
+    SFX.setBiomeAmbience(normalizedBiomeAmbience);
     SPEECH.applySettings(save.muted, normalizedAudio.voiceVolume);
-  }, [save.muted, normalizedAudio]);
+  }, [save.muted, normalizedAudio, normalizedBiomeAmbience]);
 
   useEffect(()=>{
     const sync=()=>{
@@ -1945,6 +1951,18 @@ export default function App() {
     });
   };
 
+  const handleToggleBiomeAmbience = (biomeId: BiomeId) => {
+    SFX.uiTick();
+    setSave((prev) => {
+      const current = normalizeBiomeAmbience(prev.biomeAmbience);
+      const updated = { ...current, [biomeId]: !current[biomeId] };
+      SFX.setBiomeAmbience(updated);
+      const next: SaveProfile = { ...prev, biomeAmbience: updated };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  };
+
   const handleToggleSpeed = () => {
     setSave((prev) => {
       const next = { ...prev, gentleSpeed: !prev.gentleSpeed };
@@ -3301,6 +3319,7 @@ export default function App() {
         visible={showSettings}
         muted={save.muted}
         audio={normalizedAudio}
+        biomeAmbience={normalizedBiomeAmbience}
         gentleSpeed={save.gentleSpeed}
         lowGraphics={lowGraphics}
         graphicsQuality={graphicsQuality}
@@ -3311,6 +3330,9 @@ export default function App() {
         hapticsEnabled={save.hapticsEnabled !== false}
         onToggleMute={handleToggleMute}
         onChangeAudio={handleChangeAudio}
+        onToggleBiomeAmbience={handleToggleBiomeAmbience}
+        onPreviewBiomeAmbience={(biomeId, onEnded) => SFX.previewBiomeAmbience(biomeId, onEnded)}
+        onStopBiomeAmbiencePreview={() => SFX.stopAmbiencePreview()}
         onTestSfx={() => SFX.weldSparks()}
         onTestUi={() => SFX.click()}
         onTestVoice={() => {

@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Bot,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Gauge,
   Lightbulb,
@@ -9,22 +11,31 @@ import {
   Play,
   Rabbit,
   SlidersHorizontal,
+  Square,
   Timer,
   Turtle,
   Vibrate,
   Volume2,
   VolumeX,
+  Waves,
   Wrench,
   X
 } from 'lucide-react';
 import type { AudioSettings } from '../game/audioConfig';
+import type { BiomeId } from '../game/biomes';
 import type { GraphicsQualityMode } from '../game/graphicsConfig';
+import {
+  BIOME_AMBIENCE_META,
+  normalizeBiomeAmbience,
+  type BiomeAmbienceMap
+} from '../game/soundscape';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsModalProps {
   visible: boolean;
   muted: boolean;
   audio: AudioSettings;
+  biomeAmbience?: BiomeAmbienceMap;
   gentleSpeed: boolean;
   lowGraphics: boolean;
   graphicsQuality?: GraphicsQualityMode;
@@ -35,6 +46,9 @@ interface SettingsModalProps {
   hapticsEnabled?: boolean;
   onToggleMute: () => void;
   onChangeAudio: (next: Partial<AudioSettings>) => void;
+  onToggleBiomeAmbience?: (biomeId: BiomeId) => void;
+  onPreviewBiomeAmbience?: (biomeId: BiomeId, onEnded?: () => void) => boolean;
+  onStopBiomeAmbiencePreview?: () => void;
   onTestSfx: () => void;
   onTestUi: () => void;
   onTestVoice: () => void;
@@ -65,6 +79,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   visible,
   muted,
   audio,
+  biomeAmbience,
   gentleSpeed,
   lowGraphics,
   graphicsQuality,
@@ -75,6 +90,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   hapticsEnabled = true,
   onToggleMute,
   onChangeAudio,
+  onToggleBiomeAmbience,
+  onPreviewBiomeAmbience,
+  onStopBiomeAmbiencePreview,
   onTestSfx,
   onTestUi,
   onTestVoice,
@@ -90,7 +108,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenParentView,
   onClose
 }) => {
+  const [showBiomeAmbience, setShowBiomeAmbience] = useState(false);
+  const [previewingBiome, setPreviewingBiome] = useState<BiomeId | null>(null);
+
+  const stopPreview = useCallback(() => {
+    setPreviewingBiome(null);
+    onStopBiomeAmbiencePreview?.();
+  }, [onStopBiomeAmbiencePreview]);
+
+  useEffect(() => {
+    if (!visible) {
+      setShowBiomeAmbience(false);
+      stopPreview();
+    }
+  }, [visible, stopPreview]);
+
+  useEffect(() => {
+    if (muted && previewingBiome) {
+      stopPreview();
+    }
+  }, [muted, previewingBiome, stopPreview]);
+
+  useEffect(() => () => {
+    onStopBiomeAmbiencePreview?.();
+  }, [onStopBiomeAmbiencePreview]);
+
   if (!visible) return null;
+
+  const resolvedBiomeAmbience = normalizeBiomeAmbience(biomeAmbience);
+  const enabledBiomesCount = BIOME_AMBIENCE_META.filter(
+    (b) => resolvedBiomeAmbience[b.biomeId]
+  ).length;
+
+  const handleTogglePreview = (biomeId: BiomeId) => {
+    if (previewingBiome === biomeId) {
+      stopPreview();
+      return;
+    }
+    if (muted || !onPreviewBiomeAmbience) return;
+    setPreviewingBiome(biomeId);
+    const started = onPreviewBiomeAmbience(biomeId, () => {
+      setPreviewingBiome((cur) => (cur === biomeId ? null : cur));
+    });
+    if (!started) {
+      setPreviewingBiome(null);
+    }
+  };
 
   const sfxPct = Math.round(audio.sfxVolume * 100);
   const uiPct = Math.round(audio.uiVolume * 100);
@@ -249,6 +312,113 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="rounded-2xl border border-slate-700 bg-slate-900 p-3 space-y-3">
           {(['musicVolume','ambienceVolume'] as const).map(key=><label key={key} className="flex items-center gap-2 text-xs font-bold text-sky-100"><span className="w-24">{key==='musicVolume'?'Music':'Environment'}</span><input type="range" min={0} max={100} value={Math.round((audio[key]??0)*100)} aria-label={key==='musicVolume'?'Background Music Volume':'Environment Volume'} onChange={e=>onChangeAudio({[key]:Number(e.target.value)/100})} className="h-8 min-w-0 flex-1 accent-sky-400"/><span className="tabular-nums">{Math.round((audio[key]??0)*100)}%</span></label>)}
         </div>
+
+        {/* Collapsible Biome Ambient Soundscape Layer Controls */}
+        {onToggleBiomeAmbience && (
+          <div className="flex flex-col rounded-2xl border-2 border-slate-800 bg-slate-950/75">
+            <button
+              id="biomeAmbienceToggle"
+              type="button"
+              aria-expanded={showBiomeAmbience}
+              onClick={() => setShowBiomeAmbience((prev) => !prev)}
+              className="flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-slate-900/70 active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-500/15 text-cyan-300">
+                  <Waves className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <span className="text-xs font-black text-white">Biome Ambience</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="tabular text-[11px] font-black text-cyan-300">
+                  {enabledBiomesCount}/{BIOME_AMBIENCE_META.length}
+                </span>
+                {showBiomeAmbience ? (
+                  <ChevronUp className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                )}
+              </div>
+            </button>
+
+            {showBiomeAmbience && (
+              <div
+                data-testid="biome-ambience-drawer"
+                className="anim-pop flex flex-col gap-2 border-t border-slate-800 p-3"
+              >
+                {BIOME_AMBIENCE_META.map((biome) => {
+                  const enabled = resolvedBiomeAmbience[biome.biomeId];
+                  const isPreviewing = previewingBiome === biome.biomeId;
+                  return (
+                    <div
+                      key={biome.biomeId}
+                      data-testid={`biome-ambience-row-${biome.biomeId}`}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-2"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="h-3 w-3 shrink-0 rounded-full shadow-sm"
+                          style={{ backgroundColor: biome.accentCss }}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-black text-white">{biome.name}</div>
+                          <div className="truncate text-[11px] font-medium text-slate-400">
+                            {biome.chapterLabel} · {biome.cueLabel}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {onPreviewBiomeAmbience && (
+                          <button
+                            type="button"
+                            data-testid={`biome-preview-${biome.biomeId}`}
+                            disabled={muted}
+                            onClick={() => handleTogglePreview(biome.biomeId)}
+                            aria-label={
+                              isPreviewing
+                                ? `Stop ${biome.name} preview`
+                                : `Preview ${biome.name} ambience`
+                            }
+                            aria-pressed={isPreviewing}
+                            className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-transform active:scale-95 disabled:opacity-40 ${
+                              isPreviewing
+                                ? 'border-cyan-300 bg-cyan-500/25 text-cyan-200'
+                                : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-cyan-400'
+                            }`}
+                          >
+                            {isPreviewing ? (
+                              <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+                            ) : (
+                              <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
+
+                        <button
+                          id={`biomeAmbience-${biome.biomeId}`}
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={`${biome.name} Ambience`}
+                          onClick={() => onToggleBiomeAmbience(biome.biomeId)}
+                          className={`flex h-11 min-w-[60px] items-center justify-center rounded-xl border-2 px-2.5 text-[11px] font-black uppercase transition-colors active:scale-95 ${
+                            enabled
+                              ? 'border-emerald-300 bg-emerald-500/25 text-emerald-200'
+                              : 'border-slate-700 bg-slate-950 text-slate-400'
+                          }`}
+                        >
+                          {enabled ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 2-Column Tactile Icon Toggle Grid (Zero Reading Needed) */}
         <div className="grid grid-cols-2 gap-2">
