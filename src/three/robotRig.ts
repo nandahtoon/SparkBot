@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type {
   BotCharacterId,
+  BotEvolutionTier,
   BotThemeId,
+  BotTransformMode,
   ChassisGrid,
   PaintBoothConfig,
   PaintPartKey,
@@ -12,21 +14,34 @@ import {
   BOT_CHARACTERS,
   BOT_THEMES,
   computeChassisInfo,
+  getEnergyWingParticleProfile,
+  isSparkEditionCharacter,
   normalizeBotCharacter,
-  normalizeBotTheme
+  normalizeBotTheme,
+  resolveBotTransformMode
 } from '../game/engine';
+import { BOT_MODE_TRANSITION_DURATION_SEC } from '../game/partAudio';
 import type { ProceduralTextures } from './materials';
 import { getSharedTextureSet } from './materials';
 import type { RobotTouchZone } from '../game/robotVoice';
 import type { CodeComplexityTier } from '../game/codeFeedback';
 import {
+  buildArticulatedFiveFingerHand,
   buildChibiEyeAssembly,
   buildExplorerSneakerBoot,
   buildGimbalJoint,
   buildSparkBotChestCore,
-  type ChibiEyeHandle
+  buildSparkHeroBoot,
+  buildSparkHeroChestCore,
+  buildSparkHeroVisorFace,
+  buildSparkHeroWingsAndPack,
+  makeLightningBoltGeo,
+  type ChibiEyeHandle,
+  type FiveFingerHandHandle
 } from './botChibiCraft';
 import { disposeObject3D } from './disposeUtils';
+import { createCharacterArmorLibrary } from './characterArmorAssets';
+import { createEditionTransition } from './editionTransition';
 import { RobotKinematicsController } from '../game/springPhysics';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
 import { createEnergyShieldMaterial, createPlasmaPlumeMaterial } from './plasmaShaders';
@@ -67,6 +82,8 @@ export interface RobotAnimParams {
   shieldActive: boolean;
   turboActive: boolean;
   heightAboveGround?: number;
+  hasDrive?: boolean;
+  isWorking?: boolean;
 }
 
 export interface SlotScreenPoint {
@@ -110,6 +127,11 @@ export interface RobotRig {
   setTheme: (theme: BotThemeId) => void;
   applyPaintConfig: (config: PaintBoothConfig) => void;
   setCharacter: (charId: BotCharacterId) => void;
+  getCharacter: () => BotCharacterId;
+  setEvolutionTier: (tier: BotEvolutionTier) => void;
+  setTransformModeOverride: (mode: BotTransformMode | null) => void;
+  getCurrentTransformMode: () => BotTransformMode;
+  getFlightWingTipWorldPositions: (leftOut: THREE.Vector3, rightOut: THREE.Vector3) => boolean;
   setAccessory: (accessoryId: import('../game/shopAndQuests').AccessoryId | null) => void;
   injectImpact: (strength: number, pitchKick?: number, rollKick?: number) => void;
   setQualityBudget: (budget: GraphicsQualityBudget) => void;
@@ -468,10 +490,16 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   // ---------------------------------------------------------
   // 1. Sculpted Pillowy Toy-Ceramic Torso & Rounded Waist
   // ---------------------------------------------------------
+  const armorLibrary = createCharacterArmorLibrary();
+  let armorTier: 'detail' | 'eco' = isSoftwareGl ? 'eco' : 'detail';
+  const armorMounts: Array<{mesh: THREE.Mesh; kind: 'shoulder' | 'forearm'; fallback: THREE.BufferGeometry}> = [];
+  const editionArmorHinges: Array<{pivot:THREE.Group;side:number}> = [];
+  const editionWristPlates: Array<{pivot:THREE.Group;side:number}> = [];
+  const editionTransition=createEditionTransition();
   const torsoGroup = new THREE.Group();
   visual.add(torsoGroup);
 
-  const chassisMesh = new THREE.Mesh(
+  const chassisMesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>(
     new RoundedBoxGeometry(0.94, 0.78, 0.82, 6, 0.25),
     mats.body
   );
@@ -483,6 +511,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   visual.userData.touchZone = 'body' as RobotTouchZone;
   visual.userData.paintPart = 'chassis' as PaintPartKey;
   torsoGroup.add(chassisMesh);
+  chassisMesh.name='v3-torso';
+  const fallbackTorso=chassisMesh.geometry;
 
   // Soft sculpted waist belt + chrome buckle + rounded pelvis connector
   const waistBelt = new THREE.Mesh(
@@ -540,6 +570,78 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   });
   torsoGroup.add(sparkBotChestGroup);
 
+  // 1b. SparkBot Pure / Hero Edition Modular Materials, Chest Core, Pack & Hero Energy Wings
+  const sparkOrangeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xff8a00,
+    roughness: 0.28,
+    metalness: 0.14,
+    clearcoat: 0.65
+  });
+  const sparkCyanMat = new THREE.MeshStandardMaterial({
+    color: 0x00b8ff,
+    emissive: 0x00b8ff,
+    emissiveIntensity: 0.9,
+    roughness: 0.14,
+    metalness: 0.1,
+    toneMapped: false
+  });
+  const sparkHighlightCyanMat = new THREE.MeshStandardMaterial({
+    color: 0x6ff6ff,
+    emissive: 0x6ff6ff,
+    emissiveIntensity: 1.35,
+    roughness: 0.1,
+    metalness: 0.08,
+    toneMapped: false
+  });
+
+  const sparkHeroChest = buildSparkHeroChestCore({
+    shellMat: mats.headShell,
+    darkMat: mats.darkFrame,
+    orangeMat: sparkOrangeMat,
+    cyanMat: sparkCyanMat,
+    highlightCyanMat: sparkHighlightCyanMat
+  });
+  sparkHeroChest.group.name='v3-edition-core';
+  sparkHeroChest.group.visible = false;
+  torsoGroup.add(sparkHeroChest.group);
+
+  const sparkHeroPack = buildSparkHeroWingsAndPack({
+    shellMat: mats.headShell,
+    darkMat: mats.darkFrame,
+    orangeMat: sparkOrangeMat,
+    cyanMat: sparkCyanMat,
+    highlightCyanMat: sparkHighlightCyanMat,
+    flameMat: mats.flameMat,
+    flameCoreMat: mats.flameCoreMat
+  });
+  sparkHeroPack.packGroup.name='v3-edition-pack';
+  sparkHeroPack.wingsGroup.name='v3-edition-wings';
+  sparkHeroPack.packGroup.visible = false;
+  torsoGroup.add(sparkHeroPack.packGroup);
+
+  // Work-mode dorsal utility crane arm (deploys cleanly during 'work' mode)
+  const sparkWorkCraneGroup = new THREE.Group();
+  sparkWorkCraneGroup.position.set(0.28, 1.24, 0.28);
+  const workArmBoom = new THREE.Mesh(
+    new RoundedBoxGeometry(0.11, 0.44, 0.11, 3, 0.03),
+    sparkOrangeMat
+  );
+  workArmBoom.position.set(0, 0.2, 0);
+  const workArmFore = new THREE.Mesh(
+    new RoundedBoxGeometry(0.09, 0.36, 0.09, 3, 0.025),
+    mats.darkFrame
+  );
+  workArmFore.position.set(0, 0.42, -0.16);
+  workArmFore.rotation.x = -0.85;
+  const workArmClaw = new THREE.Mesh(
+    new THREE.TorusGeometry(0.07, 0.018, 8, 18, Math.PI * 1.45),
+    sparkHighlightCyanMat
+  );
+  workArmClaw.position.set(0, 0.52, -0.32);
+  sparkWorkCraneGroup.add(workArmBoom, workArmFore, workArmClaw);
+  sparkWorkCraneGroup.visible = false;
+  torsoGroup.add(sparkWorkCraneGroup);
+
   // ---------------------------------------------------------
   // 2. Sculpted Chubby Articulated Arms + Gimbal Joints + Cute Rounded Hands
   // ---------------------------------------------------------
@@ -553,6 +655,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     side: number;
   }
   const arms: ArmRig[] = [];
+  const sparkFiveFingerHands: FiveFingerHandHandle[] = [];
+  const shoulderArmorGeo = new RoundedBoxGeometry(0.25, 0.105, 0.26, 3, 0.045);
+  const shoulderArmorMat = new THREE.MeshStandardMaterial({color: 0xf59e0b, roughness: 0.35, metalness: 0.18});
   [-1, 1].forEach((side) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.52, 0.98, -0.02);
@@ -568,10 +673,22 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     shoulder.add(shoulderGimbal);
 
     const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.138, 22, 16), mats.armPaint);
-    pauldron.scale.set(1.06, 0.94, 1.06);
+    pauldron.scale.set(1.14, 1.0, 1.12);
     pauldron.position.set(side * 0.045, 0.03, 0);
     pauldron.castShadow = !isSoftwareGl;
     shoulder.add(pauldron);
+    const armor = new THREE.Mesh(shoulderArmorGeo, shoulderArmorMat);
+    armor.position.set(side * 0.045, 0.116, 0);
+    armor.name = `v3-shoulder-${side}`;
+    armorMounts.push({mesh:armor,kind:'shoulder',fallback:armor.geometry});
+    shoulder.add(armor);
+    const pivot=new THREE.Group();pivot.name=`v3-edition-pauldron-${side}`;
+    pivot.position.set(side*.125,.055,.015);pivot.visible=false;
+    const plate=new THREE.Mesh(new RoundedBoxGeometry(.15,.19,.23,3,.05),mats.headShell);
+    plate.position.set(side*.055,.035,0);
+    const stripe=new THREE.Mesh(new RoundedBoxGeometry(.026,.11,.14,2,.01),sparkCyanMat);
+    stripe.position.set(side*.137,.035,0);pivot.add(plate,stripe);shoulder.add(pivot);
+    editionArmorHinges.push({pivot,side});
 
     const pauldronTrim = new THREE.Mesh(
       new THREE.TorusGeometry(0.118, 0.016, 10, 22),
@@ -603,7 +720,18 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     const foreArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.084, 0.15, 10, 18), mats.armPaint);
     foreArm.rotation.x = Math.PI / 2;
     foreArm.position.set(0, 0, -0.13);
+    foreArm.name = `v3-forearm-${side}`;
+    armorMounts.push({mesh:foreArm,kind:'forearm',fallback:foreArm.geometry});
     elbow.add(foreArm);
+    const toolPlate=new THREE.Group();
+    toolPlate.name=`v3-edition-toolplate-${side}`;
+    toolPlate.visible=false;toolPlate.position.set(side*.07,.025,-.13);
+    const plateShell=new THREE.Mesh(new RoundedBoxGeometry(.09,.12,.19,3,.035),mats.headShell);
+    plateShell.position.x=side*.045;
+    const plateRail=new THREE.Mesh(new RoundedBoxGeometry(.025,.035,.13,2,.01),sparkCyanMat);
+    plateRail.position.set(side*.094,.026,0);
+    toolPlate.add(plateShell,plateRail);elbow.add(toolPlate);
+    editionWristPlates.push({pivot:toolPlate,side});
 
     const cuffRing = new THREE.Mesh(new THREE.TorusGeometry(0.084, 0.02, 10, 22), mats.chromeTrim);
     cuffRing.position.set(0, 0, -0.2);
@@ -615,19 +743,29 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     wrist.position.set(0, 0, -0.25);
     elbow.add(wrist);
 
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.076, 16, 14), mats.titaniumFrame);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 14), mats.titaniumFrame);
     wrist.add(palm);
 
     // Cute rounded smooth C-mitten fingers with glossy toy finish
-    const pincerL = new THREE.Mesh(new THREE.CapsuleGeometry(0.033, 0.078, 8, 14), mats.armPaint);
+    const pincerL = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.082, 8, 14), mats.armPaint);
     pincerL.rotation.x = Math.PI / 2;
     pincerL.position.set(0, 0.042, -0.07);
     wrist.add(pincerL);
 
-    const pincerR = new THREE.Mesh(new THREE.CapsuleGeometry(0.033, 0.078, 8, 14), mats.armPaint);
+    const pincerR = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.082, 8, 14), mats.armPaint);
     pincerR.rotation.x = Math.PI / 2;
     pincerR.position.set(0, -0.042, -0.07);
     wrist.add(pincerR);
+
+    const fiveFingerHand = buildArticulatedFiveFingerHand({
+      side,
+      shellMat: mats.headShell,
+      darkMat: mats.darkFrame,
+      orangeMat: sparkOrangeMat
+    });
+    fiveFingerHand.group.visible = false;
+    wrist.add(fiveFingerHand.group);
+    sparkFiveFingerHands.push(fiveFingerHand);
 
     const weldTip = new THREE.Mesh(
       new THREE.SphereGeometry(0.065, 12, 12),
@@ -645,6 +783,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   // ---------------------------------------------------------
   const bootsGroup = new THREE.Group();
   const legPivots: THREE.Group[] = [];
+  const shinGuardGeo = new RoundedBoxGeometry(.24,.19,.13,3,.045);
+  const shinStatusGeo = new RoundedBoxGeometry(.10,.047,.025,2,.013);
   [-1, 1].forEach((side) => {
     const legPivot = new THREE.Group();
     legPivot.position.set(side * 0.24, 0.42, 0);
@@ -661,6 +801,12 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     shin.position.set(0, -0.14, 0);
     shin.castShadow = !isSoftwareGl;
     legPivot.add(shin);
+    const guard = new THREE.Mesh(shinGuardGeo,mats.bootTrim);
+    guard.name = `v3-shin-guard-${side}`;
+    guard.position.set(0,-.115,-.085);
+    const status = new THREE.Mesh(shinStatusGeo,mats.eyeGlow);
+    status.position.set(0,-.095,-.158);
+    legPivot.add(guard,status);
 
     const sneakerBoot = buildExplorerSneakerBoot({
       isSoftwareGl,
@@ -676,6 +822,28 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     legPivots.push(legPivot);
   });
   visual.add(bootsGroup);
+
+  const sparkHeroBootsGroup = new THREE.Group();
+  const sparkLegPivots: THREE.Group[] = [];
+  const sparkBootHandles: Array<ReturnType<typeof buildSparkHeroBoot>> = [];
+  [-1, 1].forEach((side) => {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side * 0.24, 0.42, 0);
+    const boot = buildSparkHeroBoot({
+      isSoftwareGl,
+      shellMat: mats.headShell,
+      darkMat: mats.darkFrame,
+      orangeMat: sparkOrangeMat,
+      cyanMat: sparkCyanMat,
+      rubberMat: mats.rubber
+    });
+    legPivot.add(boot.group);
+    sparkHeroBootsGroup.add(legPivot);
+    sparkLegPivots.push(legPivot);
+    sparkBootHandles.push(boot);
+  });
+  sparkHeroBootsGroup.visible = false;
+  visual.add(sparkHeroBootsGroup);
 
   // ---------------------------------------------------------
   // 4. Articulated Ribbed Neck + Expressive Oversized Chibi Head
@@ -720,25 +888,34 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   podsGroup.add(eyeBridge, bridgeTrim);
 
   const brows: THREE.Mesh[] = [];
+  // Dedicated optical materials: dark pupil and subdued reflections preserve cyan contrast.
+  const pupilBlack = new THREE.MeshBasicMaterial({color: 0x030914});
+  const eyeGlass = mats.glassLens.clone();
+  eyeGlass.opacity = 0.08;
+  eyeGlass.depthWrite = false;
+  const podShellGeo = new RoundedBoxGeometry(0.475, 0.49, 0.39, 5, 0.17);
+  // V2: cream ceramic eye pods with a wider gold ear cap and recessed dark inset.
   [-1, 1].forEach((side) => {
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.195, 0.36, 32), mats.headShell);
-    pod.rotation.x = Math.PI / 2;
-    pod.position.set(side * 0.24, 0.04, -0.06);
+    const pod = new THREE.Mesh(podShellGeo, mats.headShell);
+    pod.position.set(side * 0.24, 0.04, -0.047);
     pod.castShadow = !isSoftwareGl;
     podsGroup.add(pod);
 
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 14, 32), mats.accent);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.202, 0.027, 12, 32), mats.darkFrame);
     rim.position.set(side * 0.24, 0.04, -0.24);
     podsGroup.add(rim);
 
-    const chromeRing = new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.012, 10, 28), mats.chromeTrim);
+    const chromeRing = new THREE.Mesh(new THREE.TorusGeometry(0.181, 0.014, 10, 28), mats.chromeTrim);
     chromeRing.position.set(side * 0.24, 0.04, -0.252);
     podsGroup.add(chromeRing);
 
-    const earBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.055, 16), mats.brass);
+    const earBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.078, 0.068, 20), mats.brass);
     earBolt.rotation.z = Math.PI / 2;
     earBolt.position.set(side * 0.455, 0.04, -0.06);
-    podsGroup.add(earBolt);
+    const earInset = new THREE.Mesh(new THREE.CylinderGeometry(0.051, 0.051, 0.018, 16), mats.darkFrame);
+    earInset.rotation.z = Math.PI / 2;
+    earInset.position.set(side * 0.493, 0.04, -0.06);
+    podsGroup.add(earBolt, earInset);
 
     const barrel = new THREE.Mesh(new THREE.CircleGeometry(0.18, 28), mats.eyeDeep);
     barrel.rotation.y = Math.PI;
@@ -747,7 +924,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
     const glassCap = new THREE.Mesh(
       new THREE.SphereGeometry(0.186, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.38),
-      mats.glassLens
+      eyeGlass
     );
     glassCap.rotation.x = -Math.PI / 2;
     glassCap.position.set(side * 0.24, 0.04, -0.17);
@@ -806,11 +983,39 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   visorHelmetGroup.visible = false;
   headGroup.add(visorHelmetGroup);
 
+  // SparkBot Pure / Hero Edition Head Crest, Helmet Trim & Interactive 7-Expression Visor Face
+  const sparkHeadExtrasGroup = new THREE.Group();
+  const sparkLightningCrest = new THREE.Mesh(
+    makeLightningBoltGeo(1.05, 0.055),
+    sparkHighlightCyanMat
+  );
+  sparkLightningCrest.position.set(0, 0.62, 0.02);
+  const sparkHelmetOrangeCrest = new THREE.Mesh(
+    new RoundedBoxGeometry(0.46, 0.11, 0.48, 3, 0.04),
+    sparkOrangeMat
+  );
+  sparkHelmetOrangeCrest.position.set(0, 0.46, -0.02);
+  sparkHeadExtrasGroup.add(sparkLightningCrest, sparkHelmetOrangeCrest);
+  sparkHeadExtrasGroup.visible = false;
+  headGroup.add(sparkHeadExtrasGroup);
+
+  const sparkVisorFace = buildSparkHeroVisorFace({
+    cyanMat: sparkCyanMat,
+    highlightCyanMat: sparkHighlightCyanMat,
+    sparkleMat: mats.sparkleMat
+  });
+  sparkVisorFace.group.name='v3-edition-face';
+  sparkVisorFace.group.position.z=-.03;
+  sparkVisorFace.group.visible = false;
+  headGroup.add(sparkVisorFace.group);
+
   // ---- 4c. Layered Glossy Chibi Eyes (Luminous Iris + Triple Catchlights + Articulated Eyelids + Blush + Smile) ----
   const chibiEyes: ChibiEyeHandle[] = [];
   const eyeGroups: THREE.Group[] = [];
   const eyeIrisMeshes: THREE.Mesh[] = [];
   const eyePupilGroups: THREE.Group[] = [];
+  const learnStarPupils: THREE.Mesh[] = [];
+  const learnStarGeo = makeStarGeo(0.085, 0.039, 0.003);
   const happyArcs: THREE.Mesh[] = [];
   const cheekBlushes: THREE.Mesh[] = [];
   const tears: THREE.Mesh[] = [];
@@ -818,10 +1023,10 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   [-1, 1].forEach((side) => {
     const eye = buildChibiEyeAssembly({
       irisMat: mats.eyeGlow,
-      pupilMat: mats.eyeDeep,
+      pupilMat: pupilBlack,
       catchlightMat: mats.catchlight,
       lidMat: mats.eyelidMat,
-      corneaMat: mats.glassLens
+      corneaMat: eyeGlass
     });
     eye.group.position.set(side * 0.24, 0.05, -0.258);
     headGroup.add(eye.group);
@@ -829,6 +1034,13 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     eyeGroups.push(eye.group);
     eyeIrisMeshes.push(eye.irisMesh);
     eyePupilGroups.push(eye.pupilGroup);
+    // Follow the same gaze and remain behind the existing animated eyelids.
+    const starPupil = new THREE.Mesh(learnStarGeo, mats.amberGlow);
+    starPupil.name = `v2-learn-star-pupil-${side}`;
+    starPupil.position.z = -0.003;
+    starPupil.visible = false;
+    eye.pupilGroup.add(starPupil);
+    learnStarPupils.push(starPupil);
 
     // Smooth 3D glowing happy ^ ^ crescent arc (positioned cleanly proud of visor/pods)
     const happyArc = new THREE.Mesh(
@@ -871,6 +1083,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   // 5a. Shared Warm Explorer Backpack with Rolled Bedroll (Sprout & RoboBuddy)
   const backpackGroup = new THREE.Group();
+  backpackGroup.name = 'v2-explorer-pack';
   const packBody = new THREE.Mesh(
     new RoundedBoxGeometry(0.62, 0.56, 0.32, 5, 0.1),
     mats.leather
@@ -882,15 +1095,29 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     mats.leatherLight
   );
   packFlap.position.set(0, 1.04, 0.51);
+  const bedrollMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.72 });
   const bedroll = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.11, 0.58, 18),
-    new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.72 })
+    new THREE.CylinderGeometry(0.12, 0.12, 0.58, 18), bedrollMat
   );
+  bedroll.name = 'v2-explorer-roll';
   bedroll.rotation.z = Math.PI / 2;
   bedroll.position.set(0, 1.18, 0.5);
   const buckle = new THREE.Mesh(new RoundedBoxGeometry(0.12, 0.1, 0.06, 2, 0.02), mats.brass);
   buckle.position.set(0, 0.94, 0.67);
   backpackGroup.add(packBody, packFlap, bedroll, buckle);
+  const pouchGeo = new RoundedBoxGeometry(0.15, 0.28, 0.25, 3, 0.04);
+  const pouchFlapGeo = new RoundedBoxGeometry(0.16, 0.08, 0.26, 3, 0.025);
+  const rollRingGeo = new THREE.TorusGeometry(0.08, 0.017, 8, 16);
+  for (const side of [-1, 1]) {
+    const pouch = new THREE.Mesh(pouchGeo, mats.leatherLight);
+    pouch.position.set(side * 0.36, 0.78, 0.50);
+    const flap = new THREE.Mesh(pouchFlapGeo, mats.leather);
+    flap.position.set(side * 0.36, 0.89, 0.50);
+    const rollRing = new THREE.Mesh(rollRingGeo, mats.darkFrame);
+    rollRing.rotation.y = Math.PI / 2;
+    rollRing.position.set(side * 0.297, 1.18, 0.5);
+    backpackGroup.add(pouch, flap, rollRing);
+  }
   backpackGroup.visible = false;
   torsoGroup.add(backpackGroup);
 
@@ -921,6 +1148,18 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   // 5c. Sprout Flowing Red Scarf + Glowing Eco Leaf Medallion
   const sproutExtrasGroup = new THREE.Group();
+  const sproutCrest = new THREE.Group();
+  sproutCrest.name = 'v2-sprout-crest';
+  const crestGeo = new THREE.SphereGeometry(0.10, 14, 10);
+  const crestMat = new THREE.MeshStandardMaterial({color: 0x84cc16, roughness: 0.43});
+  for (const side of [-1, 1]) {
+    const blade = new THREE.Mesh(crestGeo, crestMat);
+    blade.scale.set(0.48, 1.25, 0.28);
+    blade.rotation.z = -side * 0.66;
+    blade.position.set(-0.39 + side * 0.055, 0.52 + (side > 0 ? 0.04 : 0), 0.02);
+    sproutCrest.add(blade);
+  }
+  headGroup.add(sproutCrest);
   const redScarfMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.72, metalness: 0.04 });
   const scarfCollar = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.105, 14, 28), redScarfMat);
   scarfCollar.rotation.x = Math.PI / 2;
@@ -928,6 +1167,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   scarfCollar.position.set(0, 1.24, -0.01);
 
   const scarfTailPivot = new THREE.Group();
+  scarfTailPivot.name = 'v2-sprout-scarf-tail';
   scarfTailPivot.position.set(-0.28, 1.22, 0.18);
   const scarfTail1 = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.08, 0.42, 4, 0.035), redScarfMat);
   scarfTail1.position.set(-0.1, -0.02, 0.18);
@@ -962,6 +1202,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   // 5d. Nova Owl-Bot Beak + Ear Tufts + 5-Feather Layered Glowing Wings + Brass Compass
   const novaHeadGroup = new THREE.Group();
+  novaHeadGroup.name = 'v2-nova-owl-mask';
   const beakMat = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.26, clearcoat: 0.6 });
   const owlBeakTop = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.14, 16), beakMat);
   owlBeakTop.rotation.x = -Math.PI / 2 - 0.18;
@@ -970,6 +1211,16 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   owlBeakBot.rotation.x = -Math.PI / 2 + 0.35;
   owlBeakBot.position.set(0, -0.065, -0.445);
   novaHeadGroup.add(owlBeakTop, owlBeakBot);
+  // V2 owl mask: individual round ivory/gold optical housings, not aviator goggles.
+  const owlRimGeo = new THREE.TorusGeometry(0.194, 0.035, 10, 24);
+  const owlInnerGeo = new THREE.TorusGeometry(0.158, 0.014, 8, 24);
+  for (const side of [-1, 1]) {
+    const rim = new THREE.Mesh(owlRimGeo, mats.headShell);
+    rim.position.set(side * 0.23, 0.055, -0.435);
+    const trim = new THREE.Mesh(owlInnerGeo, mats.brass);
+    trim.position.set(side * 0.23, 0.055, -0.464);
+    novaHeadGroup.add(rim, trim);
+  }
 
   // Cute sculpted owl ear-feather tufts
   [-1, 1].forEach((side) => {
@@ -997,14 +1248,15 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   });
   [-1, 1].forEach((side) => {
     const wPivot = new THREE.Group();
+    wPivot.name = `v2-nova-wing-${side}`;
     wPivot.position.set(side * 0.48, 0.98, 0.22);
     for (let f = 0; f < 5; f++) {
       const len = 0.62 - f * 0.075;
       const feather = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.068 - f * 0.005, len, 8, 16),
-        f < 2 ? featherWhiteMat : featherTipGlowMat
+        f < 2 ? featherWhiteMat : f === 2 ? mats.brass : featherTipGlowMat
       );
-      feather.scale.set(1, 1, 0.45);
+      feather.scale.set(1.28, 1, 0.55);
       feather.rotation.z = side * (Math.PI / 2 - 0.35 + f * 0.22);
       feather.rotation.y = side * -0.25;
       feather.position.set(
@@ -1113,6 +1365,11 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   const antennaStar = new THREE.Mesh(makeStarGeo(0.18, 0.085, 0.055), starGoldMat);
   antennaStar.position.set(0, 0.64, 0.02);
   learnBotHeadGroup.add(antennaStar);
+  const learnOrbit = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.014, 8, 32), starGoldMat);
+  learnOrbit.name = 'v2-learn-orbit';
+  learnOrbit.rotation.x = Math.PI / 2.7;
+  learnOrbit.position.set(0, 0.64, 0.02);
+  learnBotHeadGroup.add(learnOrbit);
 
   // Soft pastel yellow eyebrow caps over LearnBot's big twin eyes
   [-1, 1].forEach((side) => {
@@ -1153,7 +1410,15 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   beltStarRing.position.set(0, 0.61, -0.425);
   const beltStar = new THREE.Mesh(makeStarGeo(0.105, 0.048, 0.04), starGoldMat);
   beltStar.position.set(0, 0.61, -0.445);
-  learnBotBodyGroup.add(smileScreen, smileArc, beltStarRing, beltStar);
+  const screenFrame = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.34, 0.07, 3, 0.055), mats.brass);
+  screenFrame.position.set(0, 0.92, -0.385);
+  const screenEyeGeo = new THREE.TorusGeometry(0.045, 0.012, 8, 16, Math.PI);
+  const screenEyes = [-1, 1].map(side => {
+    const eye = new THREE.Mesh(screenEyeGeo, mats.happyArc);
+    eye.position.set(side * 0.12, 0.99, -0.466);
+    return eye;
+  });
+  learnBotBodyGroup.add(screenFrame, smileScreen, smileArc, ...screenEyes, beltStarRing, beltStar);
   learnBotBodyGroup.visible = false;
   torsoGroup.add(learnBotBodyGroup);
 
@@ -1572,6 +1837,23 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   ];
 
   const treadSprockets: THREE.Object3D[] = [];
+  // Batch identical rigid hardware while retaining each animated sprocket parent.
+  const trackInstanceBatches: THREE.InstancedMesh[] = [];
+  const trackInstanceDummy = new THREE.Object3D();
+  function trackBatch(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, transforms: Array<[number,number,number,number]>) {
+    const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
+    mesh.name = name;
+    transforms.forEach(([x,y,z,rx], i) => {
+      trackInstanceDummy.position.set(x,y,z);
+      trackInstanceDummy.rotation.set(rx,0,0);
+      trackInstanceDummy.updateMatrix();
+      mesh.setMatrixAt(i,trackInstanceDummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    trackInstanceBatches.push(mesh);
+    return mesh;
+  }
   [-1, 1].forEach((side) => {
     const tx = side * 0.65;
     const tm = new THREE.Mesh(treadGeo, mats.rubber);
@@ -1581,12 +1863,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     treadsGroup.add(tm);
 
     // Molded perimeter rubber grouser cleats
-    cleatSamples.forEach(([cy, cz, rx]) => {
-      const cleat = new THREE.Mesh(cleatGeo, mats.machinedGunmetal);
-      cleat.position.set(tx, cy, cz);
-      cleat.rotation.x = rx;
-      treadsGroup.add(cleat);
-    });
+    treadsGroup.add(trackBatch('v2-track-cleats', cleatGeo, mats.machinedGunmetal, cleatSamples.map(([cy,cz,rx]) => [tx,cy,cz,rx])));
 
     // Top armored track rail + angled front/rear heavy mudguard bumpers
     const topRail = new THREE.Mesh(trackRailGeo, mats.titaniumFrame);
@@ -1639,13 +1916,11 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       const cap = new THREE.Mesh(sprocketBoltGeo, mats.brass);
       spGroup.add(body, rim, cap);
 
-      for (let t = 0; t < 8; t++) {
-        const ta = (t / 8) * Math.PI * 2;
-        const tooth = new THREE.Mesh(sprocketToothGeo, mats.machinedGunmetal);
-        tooth.position.set(0, Math.cos(ta) * 0.142, Math.sin(ta) * 0.142);
-        tooth.rotation.x = -ta;
-        spGroup.add(tooth);
-      }
+      spGroup.add(trackBatch('v2-sprocket-teeth', sprocketToothGeo, mats.machinedGunmetal,
+        Array.from({length:8}, (_,t): [number,number,number,number] => {
+          const ta = (t / 8) * Math.PI * 2;
+          return [0, Math.cos(ta) * 0.142, Math.sin(ta) * 0.142, -ta];
+        })));
       treadsGroup.add(spGroup);
       treadSprockets.push(spGroup);
     });
@@ -1912,10 +2187,14 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     return g;
   };
 
+  const boosterWingHinges: Array<{ side: number; wing: THREE.Group }> = [];
   [-1, 1].forEach((side) => {
     const wingAssembly = new THREE.Group();
+    wingAssembly.name = `v2-booster-wing-${side}`;
     wingAssembly.position.set(side * 0.12, 0.04, 0.02);
     wingAssembly.rotation.z = side * 0.2;
+    wingAssembly.rotation.y = -side * 0.55;
+    boosterWingHinges.push({ side, wing: wingAssembly });
 
     const wingMesh = new THREE.Mesh(makeSweptWingGeo(side), mats.boosterPink);
     wingMesh.castShadow = !isSoftwareGl;
@@ -1963,6 +2242,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   // 6e. Front Laser Emitter (Hex Collar, Cooling Fins, Copper Conduit, Sight, Crystal & Glass Dome)
   const laserGroup = new THREE.Group();
+  laserGroup.name='v3-front-tool-mount';
   laserGroup.position.set(0, 0.78, -0.49);
 
   // Hexagonal machined turret mounting flange + 6 chrome bolts
@@ -2194,6 +2474,101 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   };
 
   let activeCharacter: BotCharacterId = 'sparkbot';
+  let evolutionTier: BotEvolutionTier = 1;
+  let transformModeOverride: BotTransformMode | null = null;
+  let resolvedTransformMode: BotTransformMode = 'standard';
+  let prevTransformMode: BotTransformMode = 'standard';
+  let modeTransitionElapsed = BOT_MODE_TRANSITION_DURATION_SEC;
+  let flightSpreadWeight = 0;
+  let driveTuckWeight = 0;
+  let workDeployWeight = 0;
+
+  function syncFrontEmblemFit(){
+    // Leave the functional emitter, collision and beam origin unchanged.
+    const compact=laserGroup.visible;
+    const heart=sparkBotChestGroup.getObjectByName('v3-heart-emblem');
+    const gauge=sparkBotChestGroup.getObjectByName('v3-heart-gauge');
+    const scale=compact?.35:1;
+    if(heart){
+      heart.scale.setScalar(scale);
+      heart.position.set(0,compact?1.09-.83*scale:0,compact?-.40+.385*scale:0);
+    }
+    if(gauge)gauge.visible=!compact;
+    sparkHeroChest.group.scale.setScalar(scale);
+    sparkHeroChest.group.position.set(0,compact?1.09-.86*scale:0,compact?-.40+.405*scale:0);
+  }
+  function syncArmorGeometry() {
+    chassisMesh.geometry = armorLibrary.get(`${activeCharacter}-torso-${armorTier}`) ?? fallbackTorso;
+    for (const mount of armorMounts) mount.mesh.geometry = armorLibrary.get(`${mount.kind}-${armorTier}`) ?? mount.fallback;
+  }
+  // Reserve the rear mounting envelope for functional equipment. Cosmetic parts
+  // return automatically when the equipment is removed, regardless of update order.
+  function syncCharacterEquipmentFit() {
+    syncFrontEmblemFit();
+    const rearOccupied = thrustersGroup.visible || boosterGroup.visible;
+    const isSparkEdition = isSparkEditionCharacter(activeCharacter);
+    backpackGroup.visible = !rearOccupied && (activeCharacter === 'sprout' || activeCharacter === 'robobuddy');
+    scarfTailPivot.visible = !rearOccupied;
+    for (const wing of wingPivots) wing.visible = !rearOccupied;
+    editionArmorHinges.forEach(({pivot})=>{pivot.visible=isSparkEdition&&evolutionTier>=2;});
+    editionWristPlates.forEach(({pivot})=>{pivot.visible=isSparkEdition&&evolutionTier>=2;});
+    sparkHeroPack.packGroup.visible =
+      isSparkEdition && !rearOccupied && (evolutionTier >= 3 || flightSpreadWeight > 0.05 || resolvedTransformMode === 'flight' || transformModeOverride==='flight');
+    sparkHeroPack.wingsGroup.visible =
+      sparkHeroPack.packGroup.visible && (evolutionTier >= 4 || flightSpreadWeight > 0.04 || transformModeOverride==='flight');
+  }
+
+  function syncEvolutionVisuals() {
+    const profile = getEnergyWingParticleProfile(evolutionTier);
+    const glowScale = 0.72 + profile.brightness * 0.68;
+    sparkCyanMat.emissiveIntensity = 0.75 * glowScale;
+    sparkHighlightCyanMat.emissiveIntensity = 1.05 * glowScale;
+    sparkHeroChest.heroAuraRing.visible = isSparkEditionCharacter(activeCharacter) && evolutionTier >= 4;
+    sparkHeroPack.wingsGroup.scale.setScalar(0.82 + evolutionTier * 0.065);
+    syncCharacterEquipmentFit();
+  }
+
+  function setEvolutionTier(tier: BotEvolutionTier) {
+    const clamped = Math.max(1, Math.min(4, Math.round(tier))) as BotEvolutionTier;
+    evolutionTier = clamped;
+    syncEvolutionVisuals();
+  }
+
+  function setTransformModeOverride(mode: BotTransformMode | null) {
+    transformModeOverride = mode;
+    if(mode===null && resolvedTransformMode==='standard')flightSpreadWeight=0;
+    syncCharacterEquipmentFit();
+  }
+
+  function getCurrentTransformMode(): BotTransformMode {
+    return resolvedTransformMode;
+  }
+
+  function getCharacter(): BotCharacterId {
+    return activeCharacter;
+  }
+
+  function getFlightWingTipWorldPositions(leftOut: THREE.Vector3, rightOut: THREE.Vector3): boolean {
+    const isSpark = isSparkEditionCharacter(activeCharacter);
+    const hasNovaFlight = activeCharacter === 'nova' && novaWingsGroup.visible && (flightSpreadWeight > 0.1 || resolvedTransformMode === 'flight');
+    if (isSpark && sparkHeroPack.packGroup.visible && sparkHeroPack.wingsGroup.visible && (resolvedTransformMode === 'flight' || flightSpreadWeight > 0.12)) {
+      const span = 0.86 + flightSpreadWeight * 0.24;
+      const yOff = 1.06 + Math.sin(modeTransitionElapsed * 6) * 0.04;
+      leftOut.set(-span, yOff, 0.56);
+      rightOut.set(span, yOff, 0.56);
+      visual.localToWorld(leftOut);
+      visual.localToWorld(rightOut);
+      return true;
+    }
+    if (hasNovaFlight || (boosterGroup.visible && resolvedTransformMode === 'flight')) {
+      leftOut.set(-0.74, 1.02, 0.54);
+      rightOut.set(0.74, 1.02, 0.54);
+      visual.localToWorld(leftOut);
+      visual.localToWorld(rightOut);
+      return true;
+    }
+    return false;
+  }
   let currentEyeXSpan = 0.24;
 
   const popScales: Record<PartId, number> = {
@@ -2224,7 +2599,21 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     kinematics.injectImpact(strength, pitchKick, rollKick);
   }
 
+  function applyArmorFinish(tier:'detail'|'eco') {
+    const detail=tier==='detail';
+    // Keep original paint/decal maps; texture and clearcoat cost track quality.
+    for(const m of [mats.body,mats.headShell,mats.armPaint]){
+      m.roughness=detail?.34:.56;
+      m.clearcoat=detail?.78:0;
+      m.clearcoatRoughness=.19;
+      m.normalScale.setScalar(detail?.38:.12);
+      m.metalness=.13;
+    }
+  }
   function setQualityBudget(budget: GraphicsQualityBudget) {
+    const tier = budget.lowGraphics || isSoftwareGl ? 'eco' : 'detail';
+    applyArmorFinish(tier);
+    if (tier !== armorTier) { armorTier = tier; syncArmorGeometry(); }
     dynamicBotLightAllowed = !isSoftwareGl && budget.dynamicBotLightEnabled;
     botUnderGlow.visible = dynamicBotLightAllowed;
   }
@@ -2254,22 +2643,53 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   function setCharacter(charId: BotCharacterId) {
     const norm = normalizeBotCharacter(charId);
+    if(activeCharacter!==norm){editionTransition.reset();flightSpreadWeight=driveTuckWeight=workDeployWeight=0;resolvedTransformMode=prevTransformMode='standard';sparkWorkCraneGroup.visible=false;}
     activeCharacter = norm;
-    const isVisor = norm === 'sprout' || norm === 'nova' || norm === 'robobuddy';
+    syncArmorGeometry();
+    const isSparkEdition = isSparkEditionCharacter(norm);
+    const isVisor = norm === 'sprout' || norm === 'nova' || norm === 'robobuddy' || isSparkEdition;
     const isLearn = norm === 'learnbot';
 
     podsGroup.visible = !isVisor;
     visorHelmetGroup.visible = isVisor;
-    gogglesGroup.visible = norm === 'sprout' || norm === 'nova';
+    gogglesGroup.visible = norm === 'sprout';
+    sproutCrest.visible = norm === 'sprout';
+    bedrollMat.color.setHex(norm === 'robobuddy' ? 0x2563eb : 0x65a30d);
     sproutExtrasGroup.visible = norm === 'sprout';
     novaHeadGroup.visible = norm === 'nova';
     novaWingsGroup.visible = norm === 'nova';
     roboBuddyHatGroup.visible = norm === 'robobuddy';
     roboBuddyBodyGroup.visible = norm === 'robobuddy';
-    backpackGroup.visible = norm === 'sprout' || norm === 'robobuddy';
     learnBotHeadGroup.visible = isLearn;
     learnBotBodyGroup.visible = isLearn;
     sparkBotChestGroup.visible = norm === 'sparkbot';
+
+    // Spark Edition (Pure & Hero) overlays
+    sparkHeadExtrasGroup.visible = isSparkEdition;
+    sparkHelmetOrangeCrest.visible = norm === 'sparkhero';
+    sparkVisorFace.group.visible = isSparkEdition;
+    sparkHeroChest.group.visible = isSparkEdition;
+    sparkHeroChest.orangeTrim.visible = norm === 'sparkhero';
+    const driveInstalled=wheelsGroup.visible||treadsGroup.visible;
+    bootsGroup.visible=!driveInstalled&&!isSparkEdition;
+    sparkHeroBootsGroup.visible=!driveInstalled&&isSparkEdition;
+    sparkOrangeMat.color.setHex(norm === 'sparkhero' ? 0xff8a00 : 0xdbeafe);
+    for (const acc of sparkHeroPack.orangeAccents) {
+      acc.visible = norm === 'sparkhero';
+    }
+    for (const hand of sparkFiveFingerHands) {
+      hand.group.visible = isSparkEdition;
+      hand.orangePlate.visible = norm === 'sparkhero';
+    }
+    for (const arm of arms) {
+      arm.pincerL.visible = !isSparkEdition;
+      arm.pincerR.visible = !isSparkEdition;
+    }
+    for (const bh of sparkBootHandles) {
+      bh.orangeToe.visible = norm === 'sparkhero';
+      bh.orangeKnee.visible = norm === 'sparkhero';
+    }
+    syncEvolutionVisuals();
 
     antennaStem.visible = norm === 'sparkbot' || norm === 'sprout' || norm === 'learnbot';
     antennaBulb.visible = norm === 'sparkbot' || norm === 'sprout';
@@ -2279,11 +2699,15 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
     // Oversized binocular eyes for LearnBot matching its adorable reference art
     podsGroup.scale.setScalar(isLearn ? 1.22 : 1.0);
+    headGroup.scale.setScalar(norm==='sparkbot'?1.10:norm==='learnbot'?1.04:1.05);
 
     // Clean non-Z-fighting front Z clearance for eyes, rosy cheeks, and mouth
-    const eyeZ = isVisor ? -0.442 : isLearn ? -0.305 : -0.258;
-    const eyeXSpan = isVisor ? 0.195 : isLearn ? 0.29 : 0.24;
-    const eyeScale = isLearn ? 1.36 : isVisor ? 0.96 : 1.06;
+    const eyeZ = norm === 'nova' ? -0.473 : isVisor ? -0.442 : isLearn ? -0.316 : -0.266;
+    const eyeXSpan = norm === 'nova' ? 0.23 : isVisor ? 0.195 : isLearn ? 0.29 : 0.24;
+    const eyeScale = isLearn ? 1.36 : norm === 'nova' ? 1.12 : isVisor ? 1.04 : 1.30;
+    eyePupilGroups.forEach((pupil, i) => {
+      for (const child of pupil.children) child.visible = child === learnStarPupils[i] ? isLearn : !isLearn;
+    });
     currentEyeXSpan = eyeXSpan;
 
     eyeGroups.forEach((eg, idx) => {
@@ -2293,8 +2717,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       happyArcs[idx].position.set(s * eyeXSpan, 0.04, eyeZ - 0.014);
       happyArcs[idx].scale.setScalar(isLearn ? 1.15 : 0.98);
       tears[idx].position.set(s * eyeXSpan, -0.09, eyeZ - 0.02);
-      // Rosy chibi cheek blush visible on ALL 5 characters, positioned snugly under each eye/visor!
-      cheekBlushes[idx].visible = true;
+      // Rosy chibi cheek blush visible on classic 5 characters (Spark Edition uses full visor)
+      cheekBlushes[idx].visible = !isSparkEdition;
       cheekBlushes[idx].position.set(
         s * (isVisor ? 0.275 : isLearn ? 0.31 : 0.255),
         isVisor ? -0.068 : -0.115,
@@ -2303,13 +2727,27 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       cheekBlushes[idx].scale.set(isVisor ? 1.38 : 1.05, isVisor ? 0.72 : 0.56, 1);
     });
 
-    // Cute smiling mouth visible on SparkBot, Sprout, RoboBuddy, and LearnBot (Nova has a 3D golden beak!)
-    cuteMouthMesh.visible = norm !== 'nova';
+    // Cute smiling mouth visible on SparkBot, Sprout, RoboBuddy, and LearnBot
+    cuteMouthMesh.visible = norm !== 'nova' && !isSparkEdition;
     cuteMouthMesh.position.set(0, isVisor ? -0.058 : isLearn ? -0.088 : -0.072, eyeZ - 0.006);
     cuteMouthMesh.scale.setScalar(isLearn ? 0.85 : isVisor ? 1.0 : 0.76);
 
     const def = BOT_CHARACTERS[norm];
     mats.accent.color.set(def.defaultAccentHex);
+    const identityTrim =
+      norm === 'sprout'
+        ? 0xb45309
+        : norm === 'robobuddy'
+          ? 0x2563eb
+          : norm === 'learnbot'
+            ? 0x0ea5e9
+            : norm === 'sparkpure'
+              ? 0x38bdf8
+              : norm === 'sparkhero'
+                ? 0xff8a00
+                : 0xf59e0b;
+    shoulderArmorMat.color.setHex(identityTrim);
+    mats.bootTrim.color.setHex(identityTrim);
   }
 
   function applyChassis(
@@ -2317,7 +2755,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     hoverSlot?: { r: number; c: number; valid: boolean; part: PartId } | null
   ) {
     const info = computeChassisInfo(chassis);
-    bootsGroup.visible = !info.hasDrive;
+    const isSparkEdition = isSparkEditionCharacter(activeCharacter);
+    bootsGroup.visible = !info.hasDrive && !isSparkEdition;
+    sparkHeroBootsGroup.visible = !info.hasDrive && isSparkEdition;
     const activeMap: Record<PartId, boolean> = {
       wheels: info.hasWheels && !info.hasTreads,
       treads: info.hasTreads,
@@ -2335,6 +2775,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       }
       prevVisible[pid] = vis;
     });
+    syncCharacterEquipmentFit();
 
     if (hoverSlot) {
       const off = CHASSIS_SLOT_OFFSETS[`${hoverSlot.r},${hoverSlot.c}`] || [0, 0.85, 0];
@@ -2687,10 +3128,58 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       saccadeY = Math.cos(p.time * 5.9) * 0.008;
     }
 
-    const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.06 : 0.96;
+    const isSparkEdition = isSparkEditionCharacter(activeCharacter);
+    if (isSparkEdition) {
+      const nextMode = resolveBotTransformMode({
+        activeCharacter,
+        overrideMode: transformModeOverride,
+        hasDrive: p.hasDrive ?? (!bootsGroup.visible && !sparkHeroBootsGroup.visible),
+        isMoving: p.isMoving,
+        isAirborne: p.isAirborne,
+        isBoost: p.mood === 'boost' || Boolean(p.turboActive),
+        isWorking: p.isWorking || isInstalling || p.mood === 'build'
+      });
+      if (nextMode !== prevTransformMode) {
+        prevTransformMode = nextMode;
+        modeTransitionElapsed = 0;
+      }
+      resolvedTransformMode = nextMode;
+      modeTransitionElapsed = Math.min(BOT_MODE_TRANSITION_DURATION_SEC, modeTransitionElapsed + dt);
+      const transLambda = 8.5;
+      flightSpreadWeight = THREE.MathUtils.damp(
+        flightSpreadWeight,
+        nextMode === 'flight' ? 1 : 0,
+        transLambda,
+        dt
+      );
+      driveTuckWeight = THREE.MathUtils.damp(
+        driveTuckWeight,
+        nextMode === 'drive' ? 1 : 0,
+        transLambda,
+        dt
+      );
+      workDeployWeight = THREE.MathUtils.damp(
+        workDeployWeight,
+        nextMode === 'work' ? 1 : 0,
+        transLambda,
+        dt
+      );
+    } else {
+      resolvedTransformMode = p.isAirborne || p.mood === 'boost' || p.turboActive ? 'flight' : 'standard';
+      flightSpreadWeight = THREE.MathUtils.damp(
+        flightSpreadWeight,
+        resolvedTransformMode === 'flight' ? 1 : 0,
+        8.5,
+        dt
+      );
+      driveTuckWeight = 0;
+      workDeployWeight = 0;
+    }
+
+    const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.30 : activeCharacter === 'nova' ? 1.12 : 1.04;
     eyeGroups.forEach((eg, idx) => {
-      eg.visible = !showHappy;
-      happyArcs[idx].visible = showHappy;
+      eg.visible = !isSparkEdition && !showHappy;
+      happyArcs[idx].visible = !isSparkEdition && showHappy;
       eg.scale.setScalar(baseEyeScale);
 
       const eyeHandle = chibiEyes[idx];
@@ -2710,6 +3199,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
         eyeHandle.upperLid.scale.set(1, nextU, 1);
         eyeHandle.upperLid.visible = nextU > 0.02;
         eyeHandle.lowerLid.scale.set(1, nextL, 1);
+        eyeHandle.upperLid.position.y=.142*(1-nextU);
+        eyeHandle.lowerLid.position.y=-.142*(1-nextL);
         eyeHandle.lowerLid.visible = nextL > 0.02;
       }
 
@@ -2776,11 +3267,18 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       });
     }
 
-    // Articulated Cute Walking/Hopping Legs when wearing Explorer Boots
-    if (bootsGroup.visible) {
-      legPivots.forEach((leg, idx) => {
+    // Aero pose uses existing airborne/boost state; it never grants flight or changes physics.
+    const aeroPose = p.isAirborne && (thrustersGroup.visible || boosterGroup.visible);
+    // Articulated Cute Walking/Hopping Legs when wearing Explorer Boots (or Spark Hero Boots)
+    if (bootsGroup.visible || sparkHeroBootsGroup.visible) {
+      const targetLegs = sparkHeroBootsGroup.visible ? sparkLegPivots : legPivots;
+      targetLegs.forEach((leg, idx) => {
         let legPitch = 0;
-        if (p.isMoving) {
+        if (aeroPose || flightSpreadWeight > 0.35) {
+          legPitch = -0.48 + Math.sin(p.time * 5 + idx * Math.PI) * 0.06;
+        } else if (driveTuckWeight > 0.35) {
+          legPitch = 0.28;
+        } else if (p.isMoving) {
           legPitch = Math.sin(p.time * Math.max(8, p.speed * 1.05) + idx * Math.PI) * 0.52;
         } else if (isCelebrating || isTouched || showHappy) {
           legPitch = Math.sin(p.time * 10 + idx * Math.PI) * 0.26;
@@ -2788,6 +3286,103 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
           legPitch = Math.sin(p.time * 2.3 + idx * Math.PI) * 0.03;
         }
         leg.rotation.x = THREE.MathUtils.damp(leg.rotation.x, legPitch, 12, dt);
+      });
+    }
+
+    // Spark Edition 7-Expression Interactive Visor Face + Pack/Wings/Work Crane
+    if (isSparkEdition) {
+      const vf = sparkVisorFace;
+      const isCheer = isCelebrating || p.mood === 'happy';
+      const isWink = isTouched && !isCheer;
+      const isThink = isInstalling || p.mood === 'build' || p.mood === 'confused' || p.mood === 'scan';
+      const isShock = p.mood === 'surprised' || p.mood === 'nervous';
+      const isDefault = !isCheer && !isWink && !isThink && !isShock;
+
+      vf.pillEyes[0].visible = isDefault || isWink;
+      vf.pillEyes[1].visible = isDefault;
+      vf.winkChevron.visible = isWink;
+      vf.happyArcs[0].visible = isCheer;
+      vf.happyArcs[1].visible = isCheer;
+      vf.surprisedRings[0].visible = isShock;
+      vf.surprisedRings[1].visible = isShock;
+      vf.thinkingDots.forEach((d, di) => {
+        d.visible = isThink;
+        if (isThink) {
+          d.position.y = 0.055 + Math.sin(p.time * 8 + di * 1.2) * 0.02;
+        }
+      });
+      vf.smileSmall.visible = isDefault || isWink;
+      vf.smileOpen.visible = isCheer;
+      vf.crestSparks.visible = isCheer || flightSpreadWeight > 0.45;
+      if (vf.crestSparks.visible) {
+        vf.crestSparks.scale.setScalar(0.9 + Math.sin(p.time * 12) * 0.14);
+      }
+
+      // Hero Energy Wings & Jet Flames during Flight Mode & Tier 4 Evolution
+      syncCharacterEquipmentFit();
+      const pose=editionTransition.step(resolvedTransformMode,dt);
+      editionArmorHinges.forEach(({pivot,side})=>{pivot.rotation.z=side*pose.shoulder;});
+      editionWristPlates.forEach(({pivot,side})=>{pivot.rotation.z=side*pose.wristPlate;});
+      sparkCyanMat.emissiveIntensity=pose.reactor*(.72+getEnergyWingParticleProfile(evolutionTier).brightness*.68);
+      sparkHeroPack.wingPivots.forEach((wp, wi) => {
+        const s = wi === 0 ? -1 : 1;
+        const spreadAngle = 0.18 + flightSpreadWeight * 0.54;
+        const flap = Math.sin(p.time * (flightSpreadWeight > 0.3 ? 11.5 : 3.2)) * (0.08 + flightSpreadWeight * 0.18);
+        wp.rotation.y = s * (pose.wingSweep + flap*.25);
+        wp.rotation.z = s * pose.wingFold;
+        void spreadAngle;
+      });
+      const showFlightJets = flightSpreadWeight > 0.18;
+      sparkHeroPack.jetFlames.forEach((jf, fi) => {
+        jf.visible = showFlightJets;
+        if (showFlightJets) {
+          const fl = (0.7 + flightSpreadWeight * 0.55) + Math.sin(p.time * 32 + fi) * 0.18;
+          jf.scale.set(0.95, fl, 0.95);
+        }
+      });
+      sparkBootHandles.forEach((bh, bi) => {
+        bh.jetFlame.visible = showFlightJets && sparkHeroBootsGroup.visible;
+        if (bh.jetFlame.visible) {
+          bh.jetFlame.scale.set(1, 0.75 + Math.sin(p.time * 28 + bi) * 0.25, 1);
+        }
+      });
+
+      // Work-mode dorsal utility arm deployment
+      sparkWorkCraneGroup.visible = workDeployWeight > 0.04 && !thrustersGroup.visible && !boosterGroup.visible;
+      if (sparkWorkCraneGroup.visible) {
+        sparkWorkCraneGroup.scale.setScalar(THREE.MathUtils.clamp(workDeployWeight, 0.05, 1));
+        sparkWorkCraneGroup.rotation.x = THREE.MathUtils.lerp(0.85, -0.18, workDeployWeight);
+        sparkWorkCraneGroup.rotation.z = Math.sin(p.time * 4.5) * 0.08 * workDeployWeight;
+      }
+
+      // Thumbs-up victory gesture on right five-finger hand
+      sparkFiveFingerHands.forEach((hand, hi) => {
+        const cheerPose = isCheer && hi === 1;
+        hand.fingersPivot.rotation.x = THREE.MathUtils.damp(
+          hand.fingersPivot.rotation.x,
+          cheerPose ? 1.1 : 0.15,
+          12,
+          dt
+        );
+        hand.thumbPivot.rotation.z = THREE.MathUtils.damp(
+          hand.thumbPivot.rotation.z,
+          cheerPose ? -0.45 : 0,
+          12,
+          dt
+        );
+      });
+
+      sparkHeroChest.boltMesh.rotation.z = Math.sin(p.time * 3.5) * 0.04;
+      if (sparkHeroChest.heroAuraRing.visible) {
+        sparkHeroChest.heroAuraRing.rotation.z = p.time * 1.4;
+      }
+    } else {
+      sparkWorkCraneGroup.visible = false;
+      sparkHeroPack.jetFlames.forEach((jf) => {
+        jf.visible = false;
+      });
+      sparkBootHandles.forEach((bh) => {
+        bh.jetFlame.visible = false;
       });
     }
 
@@ -2876,6 +3471,15 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
           shZ = -0.45;
           elX = 0.4;
         }
+      } else if (isSparkEdition && resolvedTransformMode==='work') {
+        shX=.32;shY=-s*.25;shZ=s*.16;elX=.85;pinch=.025;
+      } else if (isSparkEdition && resolvedTransformMode==='drive') {
+        shX=-.28;shY=s*.12;shZ=s*.12;elX=.68;
+      } else if (aeroPose || (isSparkEdition && resolvedTransformMode==='flight')) {
+        shX = -0.78;
+        shY = s * 0.10;
+        shZ = s * 0.28;
+        elX = 0.24;
       } else if (p.isMoving) {
         const swing = Math.sin(p.time * Math.max(8, p.speed * 0.95) + idx * Math.PI);
         shX = swing * 0.52;
@@ -2959,6 +3563,12 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       boostFlame.scale.set(1.04, 0.94 + Math.sin(p.time * 38) * 0.3, 1.04);
     }
     if (boosterGroup.visible) {
+      // Sweep rearward at rest, deploy outwards when the actual booster fires.
+      // Rotation is visual-only and does not change chassis or movement logic.
+      for (const { side, wing } of boosterWingHinges) {
+        wing.rotation.y = THREE.MathUtils.damp(wing.rotation.y, -side * (fireBooster ? 0.06 : 0.55), 9, dt);
+        wing.rotation.z = THREE.MathUtils.damp(wing.rotation.z, side * (fireBooster ? 0.13 : 0.32), 9, dt);
+      }
       for (let i = 0; i < boosterPetals.length; i++) {
         const bp = boosterPetals[i];
         bp.mesh.rotation.x = -0.14 + nozzleFlare * 0.28;
@@ -3001,6 +3611,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       antennaStar.rotation.x = kin.antennaWhipX * 0.55;
       antennaStar.rotation.z = kin.antennaWhipZ * 0.55;
       antennaStar.position.y = 0.64 + Math.sin(p.time * 4.5) * 0.025;
+      learnOrbit.position.y = antennaStar.position.y;
+      learnOrbit.rotation.z = Math.sin(p.time * 1.2) * 0.18;
     }
     if (sproutExtrasGroup.visible) {
       scarfTailPivot.rotation.y = Math.sin(p.time * 4.2) * 0.18 + kin.antennaWhipZ * 0.5;
@@ -3088,10 +3700,15 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   }
 
   function dispose() {
+    const active = new Set<THREE.BufferGeometry>([chassisMesh.geometry, ...armorMounts.map(m=>m.mesh.geometry)]);
+    armorLibrary.disposeUnused(active);
+    for (const g of new Set([fallbackTorso,...armorMounts.map(m=>m.fallback)])) if(!active.has(g))g.dispose();
+    for (const batch of trackInstanceBatches) batch.dispose();
     disposeObject3D(root, getSharedTextureSet(tex));
   }
 
   // Align default SparkBot chibi cheeks, mouth, and binocular eyes immediately on construction
+  applyArmorFinish(armorTier);
   setCharacter('sparkbot');
 
   // Keep reference clean to avoid unused variable warning
@@ -3112,6 +3729,11 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     setTheme,
     applyPaintConfig,
     setCharacter,
+    getCharacter,
+    setEvolutionTier,
+    setTransformModeOverride,
+    getCurrentTransformMode,
+    getFlightWingTipWorldPositions,
     setAccessory,
     injectImpact,
     setQualityBudget,

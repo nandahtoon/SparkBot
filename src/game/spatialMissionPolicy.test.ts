@@ -25,7 +25,7 @@ test('all 24 campaign IDs retain the exact existing spatial and direct-drive eli
     }
     if (supportsDirectDrive(level)) drive.push(id);
   }
-  assert.deepEqual(spatial, [[13, 'rescue'], [17, 'energy'], [18, 'supply']]);
+  assert.deepEqual(spatial, [[13, 'rescue'], [17, 'energy'], [18, 'supply'], [21, 'tide'], [22, 'aqua'], [23, 'current']]);
   assert.deepEqual(drive, [13, 14, 17, 18, 21, 22, 23]);
 });
 

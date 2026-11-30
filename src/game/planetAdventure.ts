@@ -1,3 +1,6 @@
+import type { CurrentState } from './spatialCurrent';
+import type { AquaState } from './spatialAqua';
+import type { TideSurveyState } from './spatialTideSurvey';
 import type {SupplyState,SupplyAction} from './spatialSupply';
 import type { RescuePhase } from './spatialRescue';
 import type { ChassisInfo, PartId } from './engine';
@@ -405,6 +408,18 @@ export function computePlanetObjectiveGuide(
 }
 
 export interface PlanetAdventureMetrics {
+  current?: CurrentState;
+  currentOpen?: boolean;
+  currentSeconds?: number;
+  currentReady?: boolean;
+  aqua?: AquaState;
+  aquaReady?: boolean;
+  aquaAction?: string;
+  aquaHeight?: number;
+  aquaTargetHeight?: number;
+  tide?: TideSurveyState;
+  tideReady?: boolean;
+  tideAction?: string;
   supply?: SupplyState;
   supplyActions?: SupplyAction[];
   rescuePhase?: RescuePhase;

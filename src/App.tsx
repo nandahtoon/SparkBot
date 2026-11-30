@@ -8,6 +8,7 @@ import {
   canPlacePartInSlot,
   cloneChassis,
   cloneCircuitGrid,
+  computeBotEvolutionInfo,
   computeChassisInfo,
   computeGhostPreviewPlan,
   countBlocks,
@@ -40,6 +41,7 @@ import {
   type ActionDashMetrics,
   type AudioSettings,
   type BotCharacterId,
+  type BotEvolutionTier,
   type BotThemeId,
   type ChassisGrid,
   type CircuitGrid,
@@ -133,7 +135,7 @@ import {
   SANDBOX_MAX_SAVED,
   sandboxDraftToLevelDef
 } from './game/sandboxCodec';
-import type { SandboxMissionDraft } from './game/engine';
+import type { BotTransformMode, SandboxMissionDraft } from './game/engine';
 import type { UnifiedWorldController, WorldMode } from './three/worldScene';
 import { getNextCodeCameraPreset, type CodeCameraPreset } from './three/codeCamera';
 import type { HeadScreenPoint, SlotScreenPoint } from './three/robotRig';
@@ -424,6 +426,8 @@ export default function App() {
   const [circuitSolvedFreeze, setCircuitSolvedFreeze] = useState(false);
   const [lastVictorySpeedRun, setLastVictorySpeedRun] =
     useState<VictorySpeedRunSummary | null>(null);
+  const [evolutionPreviewTier, setEvolutionPreviewTier] = useState<BotEvolutionTier | null>(null);
+  const [transformModePreview, setTransformModePreview] = useState<BotTransformMode | null>(null);
 
   const currentSandboxDraft = useMemo(
     () => normalizeSandboxDraft(save.sandbox || createDefaultSandboxDraft()),
@@ -1315,7 +1319,34 @@ export default function App() {
           finalizeMissionVictory(campaign.route,undefined,campaign.drivenCommands,{session:campaign,metrics});
         }else{
           const level=stateRef.current.currentLevel;
-          setSave(prev=>{const next=awardSpatialClear(prev,level,campaign,metrics);if(next!==prev)saveActiveRosterProfile(next);return next;});
+          const levelFacts=getUnlockedFactCardsForLevel(level.id);
+          const curSave=stateRef.current.save;
+          const unlocks=detectLearningMilestoneUnlocks({
+            prevSkillStats:curSave.skillStats,
+            nextSkillStats:curSave.skillStats,
+            prevUnlockedFactIds:curSave.unlockedFactIds,
+            candidateFacts:levelFacts
+          });
+          const newFactIds=unlocks.newlyUnlockedFacts.map((f)=>f.id);
+          setNewlyUnlockedFacts(unlocks.newlyUnlockedFacts);
+          setUpgradedPillars(unlocks.newlyUpgradedBadges.map((b)=>b.id));
+          setSave(prev=>{
+            const clearNext=awardSpatialClear(prev,level,campaign,metrics);
+            if(clearNext===prev)return prev;
+            const mergedFacts=Array.from(new Set([...(clearNext.unlockedFactIds||[]),...newFactIds]));
+            const next:SaveProfile={
+              ...clearNext,
+              unlockedFactIds:mergedFacts,
+              learningTelemetry:recordLevelAttemptResult(clearNext.learningTelemetry,{
+                levelId:level.id,
+                won:true,
+                hintTierUsed:maxHintTierRef.current,
+                fixedPriorFail:hadPriorFailRef.current
+              })
+            };
+            saveActiveRosterProfile(next);
+            return next;
+          });
           setSpatialVictory(true);setLastVictorySpeedRun(null);setMode('VICTORY');worldRef.current?.setMode('VICTORY');
           SFX.victoryStars(3);HAPTICS.trigger('victory');
         }
@@ -1452,6 +1483,7 @@ export default function App() {
         );
         ctrl.setBotTheme(initTheme);
         ctrl.setBotCharacter(initChar, false);
+        ctrl.setBotEvolutionTier(computeBotEvolutionInfo(computeTotalStarsEarned(latest.save)).tier);
         ctrl.setPaintConfig(initPaint, null);
         ctrl.setPlayerLoadout(normalizePlayerLoadout(latest.save.loadout), false);
         ctrl.updateChassis(latest.chassis, null);
@@ -1747,7 +1779,26 @@ export default function App() {
   const handleExitDrive=(useCode=false)=>{
     const session=driveRef.current;
     if(!session||session.busy)return;
-    if(useCode){applyProgramChange(session.commands);}
+    if(useCode){
+      applyProgramChange(session.commands);
+      const curLvl=stateRef.current.currentLevel;
+      if(session.commands.length>curLvl.parBlocks&&curLvl.loopUnlocked){
+        const charDef=BOT_CHARACTERS[normalizeBotCharacter(stateRef.current.save.botCharacter)];
+        triggerRobotSpeech({
+          phrase:'proud',
+          variant:codeFeedbackCountRef.current++,
+          emote:'stars',
+          mood:'playful',
+          accentColor:charDef.accentCss,
+          pitchScale:charDef.voicePitch,
+          syllables:3,
+          ariaLabel:`Great route! Try wrapping repeating blocks in a LOOP to hit Par ${curLvl.parBlocks}.`
+        });
+        if(stateRef.current.save.readAloudEnabled&&!stateRef.current.save.muted){
+          SPEECH.speak(`Nice driving! Try wrapping repeating blocks in a LOOP to reach Par ${curLvl.parBlocks}.`);
+        }
+      }
+    }
     cancelDrive();setMode('CODE_3D');
   };
 
@@ -2087,6 +2138,8 @@ export default function App() {
     setSave((prev) => {
       const nextTheme = normalizeBotTheme(prev.botTheme);
       const curPaint = normalizePaintConfig(prev.paintBooth, nextTheme, normChar);
+      const armDefaultHex =
+        normChar === 'sparkpure' || normChar === 'sparkhero' ? '#ffffff' : def.defaultAccentHex;
       const nextPaint = setPartPaint(
         setPartPaint(
           setPartPaint(curPaint, 'chassis', { color: def.defaultBodyHex }),
@@ -2094,7 +2147,7 @@ export default function App() {
           { color: def.defaultHeadHex }
         ),
         'arms',
-        { color: def.defaultAccentHex }
+        { color: armDefaultHex }
       );
       const next: SaveProfile = { ...prev, botCharacter: normChar, paintBooth: nextPaint };
       saveActiveRosterProfile(next);
@@ -2465,6 +2518,9 @@ export default function App() {
 
   const handleExitPaintBooth = () => {
     SFX.click();
+    setEvolutionPreviewTier(null);
+    setTransformModePreview(null);
+    worldRef.current?.setBotTransformModeOverride(null);
     setWorkshopAutoSpin(false);
     worldRef.current?.setWorkshopAutoSpin(false);
     setMode('BUILD_3D');
@@ -2617,6 +2673,18 @@ export default function App() {
   );
 
   const totalStarsEarned = useMemo(() => computeTotalStarsEarned(save), [save]);
+  const activeEvolutionInfo = useMemo(
+    () => computeBotEvolutionInfo(totalStarsEarned, evolutionPreviewTier),
+    [totalStarsEarned, evolutionPreviewTier]
+  );
+
+  useEffect(() => {
+    worldRef.current?.setBotEvolutionTier(activeEvolutionInfo.tier);
+  }, [activeCharacter, activeEvolutionInfo.tier]);
+
+  useEffect(() => {
+    worldRef.current?.setBotTransformModeOverride(transformModePreview);
+  }, [activeCharacter, transformModePreview]);
 
   const workshopCameraControls = useMemo<WorkshopCameraControls>(
     () => ({
@@ -2868,8 +2936,19 @@ export default function App() {
         />
       )}
 
-      {/* Top Gameplay Icon HUD */}
-      {mode !== 'TITLE' && (
+      {/* Top Gameplay Icon HUD (hidden when Victory or full-screen dialogs are open) */}
+      {mode !== 'TITLE' &&
+        mode !== 'VICTORY' &&
+        !showMap &&
+        !showProfile &&
+        !showSettings &&
+        !showTrophies &&
+        !showShop &&
+        !showQuests &&
+        !showGameRoom &&
+        !showParentDashboard &&
+        !showSandbox &&
+        !showClassCode && (
         <TopHud
           levelId={currentLevel.id}
           activeCharacter={activeCharacter}
@@ -2887,11 +2966,11 @@ export default function App() {
             return chap?`${chapterIntroVoice(chap.title,activeCharacter)} ${mVoice}`:mVoice;
           })()}
           ghostHelp={ghostHelp}
-          moodCue={currentAdaptiveHint || activeMissionTutorialStep ? null : moodCue}
+          moodCue={currentAdaptiveHint || activeMissionTutorialStep || robotSpeech ? null : moodCue}
           challengeTimerEnabled={challengeTimerEnabled}
           elapsedMs={levelElapsedMs}
           timeTargets={currentTimeTargets}
-          timerPaused={challengeTimerEnabled && !isChallengeTimerRunning && mode !== 'VICTORY'}
+          timerPaused={challengeTimerEnabled && !isChallengeTimerRunning}
           bestTimeMs={currentLevelBestMs}
           onToggleChallengeTimer={handleToggleChallengeTimer}
           onGoHome={() => {
@@ -3019,6 +3098,17 @@ export default function App() {
           selectedPart={selectedPaintPart}
           savedThemes={savedPaintThemes}
           camera={workshopCameraControls}
+          evolutionPreviewTier={evolutionPreviewTier}
+          activeEvolutionTier={activeEvolutionInfo.tier}
+          onPreviewEvolutionTier={(tier) => {
+            SFX.uiTick();
+            setEvolutionPreviewTier(tier);
+          }}
+          transformModePreview={transformModePreview}
+          onPreviewTransformMode={(nextMode) => {
+            SFX.uiTick();
+            setTransformModePreview(nextMode);
+          }}
           onSelectPart={(part) => {
             SFX.uiTick();
             setSelectedPaintPart(part);
@@ -3184,6 +3274,10 @@ export default function App() {
           metrics={planetMetrics}
           directEntry={energyExpeditionRef.current?.route===null}
           campaignTitle={energyExpeditionRef.current?getSpatialMission(currentLevel)?.title:undefined}
+          onCurrentDeliver={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.deliverPlanetCurrent();}}
+          onAquaInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetAqua();}}
+          onAquaDepth={dir=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.changePlanetAquaHeight(dir);}}
+          onTideInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetTide();}}
           onSupplyInteract={action=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetSupply(action);}}
           onRescueInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetRescue();}}
           onMoveInput={(forward, strafe) => worldRef.current?.setPlanetMoveInput(forward, strafe)}
@@ -3207,10 +3301,12 @@ export default function App() {
       )}
 
       {/* Expressive Robot Voice Speech Bubble */}
-      {!showSettings &&
+      {mode !== 'VICTORY' &&
+        !showSettings &&
         !showProfile &&
         !showMap &&
         !showTrophies &&
+        !showShop &&
         !showGameRoom &&
         !showParentDashboard &&
         !showSandbox &&
@@ -3284,6 +3380,7 @@ export default function App() {
         visible={showProfile}
         profileName={activeProfileName}
         activeCharacter={activeCharacter}
+        evolutionInfo={activeEvolutionInfo}
         totalStars={totalStarsEarned}
         totalBolts={save.totalBolts}
         savedThemes={savedPaintThemes}

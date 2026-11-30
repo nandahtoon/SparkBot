@@ -43,6 +43,28 @@ try {
     await page.locator('#stage').screenshot({path:dir+'/'+id+'-mega.png'});
     results.push({name:id+'-mega',metrics});
   }
+  await page.selectOption('#loadout','bare');
+  await page.selectOption('#pose','neutral');
+  for(const id of ['sparkpure','sparkhero']){
+    await page.selectOption('#character',id);
+    for(const tier of ['1','4']){
+      await page.selectOption('#evolution',tier);
+      await page.locator('[data-angle="45"]').click();
+      await page.waitForTimeout(1500);
+      const name=id+'-tier-'+tier;
+      results.push({name,metrics:await check()});
+      await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
+    }
+  }
+  for(const form of ['drive','flight','work']){
+    await page.selectOption('#form',form);
+    await page.waitForTimeout(1500);
+    const name='sparkhero-form-'+form;
+    results.push({name,metrics:await check()});
+    await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
+  }
+  await page.selectOption('#form','');
+  await page.selectOption('#evolution','1');
   await page.selectOption('#character','sparkbot');
   await page.selectOption('#pose','neutral');
   await page.selectOption('#loadout','aqua');
@@ -70,6 +92,16 @@ try {
     results.push({name,metrics:await check()});
     await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
   }
+  await page.selectOption('#loadout','bare');
+  await page.locator('[data-angle="45"]').click();
+  for(const tier of ['detail','eco']){
+    await page.selectOption('#geometry',tier);
+    await page.waitForTimeout(1500);
+    const name='sparkbot-armor-'+tier;
+    results.push({name,metrics:await check()});
+    await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
+  }
+  await page.selectOption('#geometry','detail');
   await page.selectOption('#loadout','mega');
   if(await page.locator('#character').isDisabled()) throw new Error('Character selection did not restore after Space preview');
   await page.setViewportSize({width:390,height:844});
