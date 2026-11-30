@@ -2843,6 +2843,9 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
         eyeHandle.upperLid.scale.set(1, nextU, 1);
         eyeHandle.upperLid.visible = nextU > 0.02;
         eyeHandle.lowerLid.scale.set(1, nextL, 1);
+        // Slide shutters toward the iris center rather than growing outside the eye.
+        eyeHandle.upperLid.position.y = .142 * (1-nextU);
+        eyeHandle.lowerLid.position.y = -.142 * (1-nextL);
         eyeHandle.lowerLid.visible = nextL > 0.02;
       }
 
