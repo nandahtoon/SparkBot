@@ -43,6 +43,20 @@ try {
     await page.locator('#stage').screenshot({path:dir+'/'+id+'-mega.png'});
     results.push({name:id+'-mega',metrics});
   }
+  await page.selectOption('#loadout','bare');
+  await page.selectOption('#pose','neutral');
+  for(const id of ['sparkpure','sparkhero']){
+    await page.selectOption('#character',id);
+    for(const tier of ['1','4']){
+      await page.selectOption('#evolution',tier);
+      await page.locator('[data-angle="45"]').click();
+      await page.waitForTimeout(1500);
+      const name=id+'-tier-'+tier;
+      results.push({name,metrics:await check()});
+      await page.locator('#stage').screenshot({path:dir+'/'+name+'.png'});
+    }
+  }
+  await page.selectOption('#evolution','1');
   await page.selectOption('#character','sparkbot');
   await page.selectOption('#pose','neutral');
   await page.selectOption('#loadout','aqua');
