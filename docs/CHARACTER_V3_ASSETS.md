@@ -17,3 +17,7 @@ Run existing 3D studio and production browser/offline workflow. Compare all five
 ## Follow-on scope (not implemented here)
 
 Artist-sculpted full-body GLB meshes, texture baking, facial animation polish, full-body transformations and device-measured performance improvements require separate evidence-based work. Retain V2 as stable baseline and coordinate with issue #31.
+
+## V3-B/C visual refinement
+
+V3-A exact head fb1c39a5 Core CI and browser/offline QA PASS (46318958557 / 46318958534). Render inspection shows simplified silhouettes, thin boots, rectangular chest display and oversized white optical housing compared with approved concept. V3-B replaces SparkBot screen with a layered extruded heart/spark reactor, increases boot footprint and toe cap, adds armored shin/status details, adjusts head/eye proportions and dark optical rims, and corrects eyelid shutter travel. These are shared rig changes, not a full-body artist sculpt. Verify chest/equipment intersections, boot contact/clearance, expression and accessories for all identities, software and hardware rendering, physical QA. No new capabilities or save changes.
