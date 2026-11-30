@@ -1133,6 +1133,9 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
       assert.equal(shoulder.geometry.name,'shoulder-eco');
       assert.equal(forearm.geometry.name,'forearm-eco');
       assert.equal(torso.material,material);
+      assert.equal(visible('v3-heart-core'),id==='sparkbot');
+      assert.equal(visible('v3-heart-spark'),id==='sparkbot');
+      assert.equal(visible('v3-shin-guard-1'),true);
       const expected = [id === 'sprout', id === 'nova', id === 'learnbot', id === 'learnbot', id === 'learnbot', id === 'sprout' || id === 'robobuddy'];
       assert.deepEqual(markers.map(visible), expected, id);
       if (id === 'sprout' || id === 'robobuddy') {
@@ -1144,6 +1147,7 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
     const trackGrid = E.createEmptyChassis();
     trackGrid[2][0] = 'treads';
     rig.applyChassis(trackGrid);
+    assert.equal(visible('v3-shin-guard-1'),false);
     const batches: import('three').InstancedMesh[] = [];
     rig.root.traverse(obj => {
       if (obj instanceof THREE.InstancedMesh && (obj.name === 'v2-track-cleats' || obj.name === 'v2-sprocket-teeth')) batches.push(obj);
