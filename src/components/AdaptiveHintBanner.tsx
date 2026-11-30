@@ -92,26 +92,21 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
       data-testid="adaptive-hint-banner"
       data-hint-tier={hint.tier}
       data-hint-phase={hint.phase}
-      className={`pointer-events-auto anim-pop flex w-full max-w-4xl flex-row items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 shadow-lg backdrop-blur-md sm:px-3 sm:py-2 ${tierTone}`}
+      className={`pointer-events-auto anim-pop flex w-full max-w-4xl flex-row items-center justify-between gap-2.5 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md sm:px-3.5 sm:py-2.5 ${tierTone}`}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-2">
-        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/90">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/90">
           {hint.tier === 3 ? (
-            <Sparkles className={`h-4 w-4 ${iconTone}`} aria-hidden="true" />
+            <Sparkles className={`h-4.5 w-4.5 ${iconTone}`} aria-hidden="true" />
           ) : (
-            <Lightbulb className={`h-4 w-4 ${iconTone}`} aria-hidden="true" />
+            <Lightbulb className={`h-4.5 w-4.5 ${iconTone}`} aria-hidden="true" />
           )}
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col text-left">
-          <div className="flex items-center gap-1.5">
-            <span className={`shrink-0 tabular text-[10px] font-black ${iconTone}`}>
-              {hint.tier}/3
-            </span>
-            <span className="truncate text-xs font-black text-white sm:text-sm">
-              {shortHeadline}
-            </span>
-          </div>
+          <span className="truncate text-xs font-black text-white sm:text-sm">
+            {shortHeadline}
+          </span>
           <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-200 sm:text-xs">
             {hint.clue}
           </p>

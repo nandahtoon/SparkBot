@@ -2314,4 +2314,73 @@ test('Mode transform sound profiles cover Drive-to-Flight, Flight-to-Work, and W
   }
 });
 
+test('Flight mode energy wing trail cycles bot theme colors and scales with evolution tier and quality budget', () => {
+  const amberPal = ActionTrail.getBotThemeTrailPalette('amber');
+  const cobaltPal = ActionTrail.getBotThemeTrailPalette('cobalt');
+  const emeraldPal = ActionTrail.getBotThemeTrailPalette('emerald');
+  const fallbackPal = ActionTrail.getBotThemeTrailPalette(null);
+
+  assert.ok(amberPal.length >= 3);
+  assert.ok(cobaltPal.length >= 3);
+  assert.ok(emeraldPal.length >= 3);
+  assert.deepEqual(fallbackPal, amberPal);
+  assert.notDeepEqual(amberPal, cobaltPal);
+  assert.notDeepEqual(cobaltPal, emeraldPal);
+
+  // Custom Paint Booth accent color injects cleanly into the cycled palette
+  const customPal = ActionTrail.getBotThemeTrailPalette('cobalt', 0xff8a00);
+  assert.ok(customPal.includes(0xff8a00), 'Custom accent hex should cycle in Flight trail palette');
+
+  // Monotonic scaling across evolution tiers 1..4
+  const tier1 = ActionTrail.computeFlightWingTrailConfig({ tier: 1, themeId: 'cobalt', speed: 12 });
+  const tier2 = ActionTrail.computeFlightWingTrailConfig({ tier: 2, themeId: 'cobalt', speed: 12 });
+  const tier3 = ActionTrail.computeFlightWingTrailConfig({ tier: 3, themeId: 'cobalt', speed: 12 });
+  const tier4 = ActionTrail.computeFlightWingTrailConfig({ tier: 4, themeId: 'cobalt', speed: 12 });
+
+  assert.ok(tier1.spawnRatePerSec < tier2.spawnRatePerSec);
+  assert.ok(tier2.spawnRatePerSec < tier3.spawnRatePerSec);
+  assert.ok(tier3.spawnRatePerSec < tier4.spawnRatePerSec);
+  assert.ok(tier1.brightness < tier4.brightness);
+  assert.ok(tier1.streakLength < tier4.streakLength);
+  assert.deepEqual(tier4.palette, cobaltPal);
+
+  // Low-graphics budget throttles spawn rate cleanly without zeroing out feedback
+  const lowGfx = ActionTrail.computeFlightWingTrailConfig({
+    tier: 4,
+    themeId: 'emerald',
+    speed: 14,
+    lowGraphics: true
+  });
+  const highGfx = ActionTrail.computeFlightWingTrailConfig({
+    tier: 4,
+    themeId: 'emerald',
+    speed: 14,
+    lowGraphics: false
+  });
+  assert.ok(lowGfx.spawnRatePerSec > 0 && lowGfx.spawnRatePerSec < highGfx.spawnRatePerSec);
+});
+
+test('VictoryModal simplifies celebration into Hero stars + Next CTA with collapsed More & Details drawer and quiet overlays', () => {
+  const modalsSrc = fs.readFileSync('src/components/Modals.tsx', 'utf8');
+  assert.match(modalsSrc, /useState\(false\)/, 'Victory details drawer starts collapsed');
+  assert.match(modalsSrc, /data-testid="victory-details-toggle"/);
+  assert.match(modalsSrc, /data-testid="victory-details-drawer"/);
+  assert.match(modalsSrc, /Next Mission/);
+
+  // Hero 3-star focus and Primary CTA appear before the collapsible technical drawer
+  const nextMissionIdx = modalsSrc.indexOf('Next Mission</span>');
+  const drawerIdx = modalsSrc.indexOf('data-testid="victory-details-drawer"');
+  const bonusRowIdx = modalsSrc.indexOf('id="victoryBonusRow"');
+  assert.ok(nextMissionIdx > -1 && drawerIdx > nextMissionIdx, 'Drawer follows primary Next Mission CTA');
+  assert.ok(bonusRowIdx > drawerIdx, 'Technical ratios live inside the optional drawer');
+
+  // TopHud hides when VICTORY or full-screen modal overlays are active
+  const appSrc = fs.readFileSync('src/App.tsx', 'utf8');
+  assert.match(appSrc, /mode !== 'TITLE' &&\s*mode !== 'VICTORY'/);
+  assert.match(appSrc, /!showMap &&\s*!showProfile/);
+
+  // AdaptiveHintBanner no longer exposes cryptic 1/3 fraction text
+  const hintSrc = fs.readFileSync('src/components/AdaptiveHintBanner.tsx', 'utf8');
+  assert.equal(/\{hint\.tier\}\/3/.test(hintSrc), false);
+});
 

@@ -1,49 +1,117 @@
 import * as THREE from 'three';
-import { TIDE_DOCK,TIDE_SITES,type TideSurveyState } from '../game/spatialTideSurvey';
+import {
+  allTideSamples,
+  TIDE_DOCK,
+  TIDE_SAMPLES,
+  type TideSurveyState
+} from '../game/spatialTideSurvey';
 
-export function createTideSurveyScene(){
-  const group=new THREE.Group(); group.visible=false;
-  const resources: {dispose:()=>void}[]=[];
-  const track=<T extends {dispose:()=>void}>(r:T)=>{resources.push(r);return r;};
-  const mat=(color:number,emissive=0)=>track(new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:emissive?0.35:0,roughness:0.78}));
-  const sand=mat(0xc0b28a),blue=mat(0x167d96),teal=mat(0x36c7bc),coral=mat(0xff907f),purple=mat(0xa78bfa),kelp=mat(0x248b61),white=mat(0xe2f5fa),done=mat(0x45f3a0,0x16a34a),active=mat(0xffd064,0xb45309);
-  const mesh=(p:THREE.Object3D,g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number)=>{
-    const v=new THREE.Mesh(g,m);v.position.set(x,y,z);p.add(v);return v;
+export function createTideSurveyScene() {
+  const group = new THREE.Group();
+  group.visible = false;
+
+  const resources: { dispose: () => void }[] = [];
+  const track = <T extends { dispose: () => void }>(v: T): T => {
+    resources.push(v);
+    return v;
   };
-  mesh(group,track(new THREE.BoxGeometry(64,1,74)),sand,0,-.5,-12);
-  const stripe=track(new THREE.CircleGeometry(1,24));
-  const patchMat=mat(0x9da783);
-  for(const [x,z,r] of [[-13,0,4],[12,-11,5],[-4,-23,4],[5,-13,3],[-15,-29,3]]){
-    const p=mesh(group,stripe,patchMat,x,.012,z);p.rotation.x=-Math.PI/2;p.scale.setScalar(r);
-  }
-  const ringGeo=track(new THREE.TorusGeometry(1.65,.075,8,32));
-  const pillar=track(new THREE.CylinderGeometry(.18,.25,.9,8));
-  const sampleGeo=track(new THREE.IcosahedronGeometry(.48,0));
-  const tube=track(new THREE.CylinderGeometry(.1,.15,1.25,6));
-  const rock=track(new THREE.IcosahedronGeometry(1,0));
-  const dock=new THREE.Group();dock.position.set(TIDE_DOCK.x,0,TIDE_DOCK.z);group.add(dock);
-  mesh(dock,track(new THREE.BoxGeometry(3,.15,2.7)),blue,0,.08,0);
-  mesh(dock,track(new THREE.BoxGeometry(1.3,1.4,.6)),white,0,.8,1.35);
-  const uplink=mesh(dock,ringGeo,active,0,.23,0);uplink.rotation.x=-Math.PI/2;
-  const pads=TIDE_SITES.map((s,i)=>{
-    const g=new THREE.Group();g.position.set(s.x,0,s.z);group.add(g);
-    const ring=mesh(g,ringGeo,active,0,.06,0);ring.rotation.x=-Math.PI/2;
-    mesh(g,pillar,blue,0,.45,0);
-    const sample=mesh(g,sampleGeo,[white,coral,kelp,purple,teal][i],0,1.14,0);
-    for(let k=0;k<5;k++){
-      const angle=k*Math.PI*2/5;const x=Math.cos(angle)*2.6,z=Math.sin(angle)*2.6;
-      const stem=mesh(g,tube,i===2?kelp: i===3?purple:coral,x,.65,z);stem.rotation.z=.2*Math.sin(k*2);stem.scale.y=.6+.25*(k%3);
-      mesh(g,rock,blue,x,.15,z).scale.set(.35,.23,.45);
+  const mat = (color: number, emissive = 0, roughness = 0.65) =>
+    track(
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness,
+        emissive,
+        emissiveIntensity: emissive ? 0.5 : 0
+      })
+    );
+
+  const sandMat = mat(0x74a39e, 0, 0.85);
+  const rockMat = mat(0x284e68, 0, 0.78);
+  const coralPinkMat = mat(0xf472b6, 0x9d174d, 0.55);
+  const kelpTealMat = mat(0x2dd4bf, 0x0f766e, 0.6);
+  const dockDeckMat = mat(0xdff6ff, 0, 0.45);
+  const dockPostMat = mat(0x163952, 0, 0.55);
+  const cyanBeaconMat = mat(0x38bdf8, 0x0ea5e9, 0.35);
+  const amberRingMat = mat(0xfcd34d, 0xd97706, 0.35);
+  const emeraldDoneMat = mat(0x4ade80, 0x16a34a, 0.35);
+
+  const box = (w: number, h: number, d: number) => track(new THREE.BoxGeometry(w, h, d));
+  const cyl = (rTop: number, rBot: number, h: number, seg = 12) =>
+    track(new THREE.CylinderGeometry(rTop, rBot, h, seg));
+  const cone = (r: number, h: number, seg = 6) => track(new THREE.ConeGeometry(r, h, seg));
+  const torus = (r: number, tube: number) => track(new THREE.TorusGeometry(r, tube, 8, 24));
+  const gemGeo = track(new THREE.OctahedronGeometry(0.58, 0));
+
+  const addMesh = (
+    parent: THREE.Object3D,
+    geo: THREE.BufferGeometry,
+    material: THREE.Material,
+    x: number,
+    y: number,
+    z: number
+  ) => {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  };
+
+  // Sandy tidal bay seabed
+  addMesh(group, box(62, 1, 70), sandMat, 0, -0.5, -12);
+
+  // Perimeter coral spires and reef rocks framing the bay without obstructing navigation
+  const rockGeo = cyl(1.1, 1.55, 3.2, 7);
+  const kelpGeo = cone(0.38, 2.5, 5);
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = 4 - i * 3.1;
+    addMesh(group, kelpGeo, i % 3 === 0 ? coralPinkMat : kelpTealMat, side * 16.5, 1.25, z);
+    if (i % 3 === 0) {
+      addMesh(group, rockGeo, rockMat, side * 18.2, 1.5, z - 0.8);
     }
-    return {id:s.id,ring,sample};
-  });
-  // Low-poly reef silhouettes are kept outside interaction pads; no hidden physics barriers.
-  for(let i=0;i<18;i++){
-    const x=i%2===0?-18:18,z=5-Math.floor(i/2)*4.7;
-    const v=mesh(group,rock, i%3===0?purple:blue,x,.8,z);v.scale.set(1.3,1.2+(i%4)*.45,1.8);
   }
-  return {group,update(state:TideSurveyState,time:number){
-    for(const p of pads){const scanned=state.scanned.includes(p.id);p.ring.material=scanned?done:active;p.sample.rotation.y=time*.8;p.sample.position.y=1.14+Math.sin(time*2+p.sample.id)*.1;}
-    uplink.material=state.scanned.length===TIDE_SITES.length?done:blue;
-  },dispose(){for(const r of resources)r.dispose();}};
+
+  // Research Upload Dock at south bay
+  const dockGroup = new THREE.Group();
+  dockGroup.position.set(TIDE_DOCK.x, 0, TIDE_DOCK.z);
+  group.add(dockGroup);
+  addMesh(dockGroup, box(3.8, 0.16, 3.2), dockDeckMat, 0, 0.08, 0);
+  addMesh(dockGroup, box(1.3, 1.5, 0.5), dockPostMat, 0, 0.85, 1.55);
+  const dockRing = addMesh(dockGroup, torus(1.45, 0.1), amberRingMat, 0, 0.22, 0);
+  dockRing.rotation.x = -Math.PI / 2;
+
+  // Five Reef Sample Stations
+  const ringGeo = torus(1.3, 0.09);
+  const baseGeo = cyl(0.65, 0.82, 0.34, 12);
+  const sampleNodes = TIDE_SAMPLES.map((sample) => {
+    const node = new THREE.Group();
+    node.position.set(sample.x, sample.y, sample.z);
+    group.add(node);
+
+    addMesh(node, baseGeo, rockMat, 0, 0.17, 0);
+    const halo = addMesh(node, ringGeo, amberRingMat, 0, 0.38, 0);
+    halo.rotation.x = -Math.PI / 2;
+    const crystal = addMesh(node, gemGeo, cyanBeaconMat, 0, 1.15, 0);
+
+    return { id: sample.id, halo, crystal, phase: Math.abs(sample.x + sample.z) * 0.25 };
+  });
+
+  return {
+    group,
+    update(s: TideSurveyState, time: number) {
+      for (const node of sampleNodes) {
+        const scanned = s.scanned.includes(node.id);
+        node.halo.material = scanned ? emeraldDoneMat : amberRingMat;
+        node.crystal.material = scanned ? emeraldDoneMat : cyanBeaconMat;
+        node.crystal.scale.setScalar(scanned ? 0.58 : 1);
+        node.crystal.rotation.y = time * (scanned ? 0.5 : 1.6) + node.phase;
+        node.crystal.position.y = (scanned ? 0.82 : 1.15) + Math.sin(time * 2.4 + node.phase) * 0.12;
+      }
+      dockRing.material = allTideSamples(s) ? emeraldDoneMat : amberRingMat;
+    },
+    dispose() {
+      group.removeFromParent();
+      for (const r of resources) r.dispose();
+    }
+  };
 }

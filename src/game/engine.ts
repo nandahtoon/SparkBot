@@ -1,3 +1,8 @@
+import {
+  computeFlightWingTrailConfig,
+  getBotThemeTrailPalette,
+  type FlightWingTrailConfig
+} from './actionTrail';
 import { DEFAULT_AUDIO_SETTINGS, normalizeAudioSettings, type AudioSettings } from './audioConfig';
 import {
   BOT_CHARACTER_ORDER,
@@ -116,6 +121,9 @@ import {
 } from './hazards';
 
 export {
+  computeFlightWingTrailConfig,
+  getBotThemeTrailPalette,
+  type FlightWingTrailConfig,
   DEFAULT_AUDIO_SETTINGS,
   normalizeAudioSettings,
   type AudioSettings,

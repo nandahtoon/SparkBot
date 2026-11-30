@@ -2918,8 +2918,19 @@ export default function App() {
         />
       )}
 
-      {/* Top Gameplay Icon HUD */}
-      {mode !== 'TITLE' && (
+      {/* Top Gameplay Icon HUD (hidden when Victory or full-screen dialogs are open) */}
+      {mode !== 'TITLE' &&
+        mode !== 'VICTORY' &&
+        !showMap &&
+        !showProfile &&
+        !showSettings &&
+        !showTrophies &&
+        !showShop &&
+        !showQuests &&
+        !showGameRoom &&
+        !showParentDashboard &&
+        !showSandbox &&
+        !showClassCode && (
         <TopHud
           levelId={currentLevel.id}
           activeCharacter={activeCharacter}
@@ -2937,11 +2948,11 @@ export default function App() {
             return chap?`${chapterIntroVoice(chap.title,activeCharacter)} ${mVoice}`:mVoice;
           })()}
           ghostHelp={ghostHelp}
-          moodCue={currentAdaptiveHint || activeMissionTutorialStep ? null : moodCue}
+          moodCue={currentAdaptiveHint || activeMissionTutorialStep || robotSpeech ? null : moodCue}
           challengeTimerEnabled={challengeTimerEnabled}
           elapsedMs={levelElapsedMs}
           timeTargets={currentTimeTargets}
-          timerPaused={challengeTimerEnabled && !isChallengeTimerRunning && mode !== 'VICTORY'}
+          timerPaused={challengeTimerEnabled && !isChallengeTimerRunning}
           bestTimeMs={currentLevelBestMs}
           onToggleChallengeTimer={handleToggleChallengeTimer}
           onGoHome={() => {
@@ -3272,10 +3283,12 @@ export default function App() {
       )}
 
       {/* Expressive Robot Voice Speech Bubble */}
-      {!showSettings &&
+      {mode !== 'VICTORY' &&
+        !showSettings &&
         !showProfile &&
         !showMap &&
         !showTrophies &&
+        !showShop &&
         !showGameRoom &&
         !showParentDashboard &&
         !showSandbox &&
