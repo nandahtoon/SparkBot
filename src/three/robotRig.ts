@@ -660,6 +660,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   // ---------------------------------------------------------
   const bootsGroup = new THREE.Group();
   const legPivots: THREE.Group[] = [];
+  const shinGuardGeo = new RoundedBoxGeometry(.24,.19,.13,3,.045);
+  const shinStatusGeo = new RoundedBoxGeometry(.10,.047,.025,2,.013);
   [-1, 1].forEach((side) => {
     const legPivot = new THREE.Group();
     legPivot.position.set(side * 0.24, 0.42, 0);
@@ -676,6 +678,12 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     shin.position.set(0, -0.14, 0);
     shin.castShadow = !isSoftwareGl;
     legPivot.add(shin);
+    const guard = new THREE.Mesh(shinGuardGeo,mats.bootTrim);
+    guard.name = `v3-shin-guard-${side}`;
+    guard.position.set(0,-.115,-.085);
+    const status = new THREE.Mesh(shinStatusGeo,mats.eyeGlow);
+    status.position.set(0,-.095,-.158);
+    legPivot.add(guard,status);
 
     const sneakerBoot = buildExplorerSneakerBoot({
       isSoftwareGl,
@@ -740,19 +748,19 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   const eyeGlass = mats.glassLens.clone();
   eyeGlass.opacity = 0.08;
   eyeGlass.depthWrite = false;
-  const podShellGeo = new RoundedBoxGeometry(0.455, 0.46, 0.36, 4, 0.15);
+  const podShellGeo = new RoundedBoxGeometry(0.475, 0.49, 0.39, 5, 0.17);
   // V2: cream ceramic eye pods with a wider gold ear cap and recessed dark inset.
   [-1, 1].forEach((side) => {
     const pod = new THREE.Mesh(podShellGeo, mats.headShell);
-    pod.position.set(side * 0.24, 0.04, -0.06);
+    pod.position.set(side * 0.24, 0.04, -0.047);
     pod.castShadow = !isSoftwareGl;
     podsGroup.add(pod);
 
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.032, 14, 32), mats.headShell);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.202, 0.027, 12, 32), mats.darkFrame);
     rim.position.set(side * 0.24, 0.04, -0.24);
     podsGroup.add(rim);
 
-    const chromeRing = new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.012, 10, 28), mats.chromeTrim);
+    const chromeRing = new THREE.Mesh(new THREE.TorusGeometry(0.181, 0.014, 10, 28), mats.chromeTrim);
     chromeRing.position.set(side * 0.24, 0.04, -0.252);
     podsGroup.add(chromeRing);
 
@@ -2396,11 +2404,12 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
     // Oversized binocular eyes for LearnBot matching its adorable reference art
     podsGroup.scale.setScalar(isLearn ? 1.22 : 1.0);
+    headGroup.scale.setScalar(norm === 'sparkbot' ? 1.10 : norm === 'learnbot' ? 1.04 : 1.05);
 
     // Clean non-Z-fighting front Z clearance for eyes, rosy cheeks, and mouth
-    const eyeZ = norm === 'nova' ? -0.473 : isVisor ? -0.442 : isLearn ? -0.305 : -0.258;
+    const eyeZ = norm === 'nova' ? -0.473 : isVisor ? -0.442 : isLearn ? -0.316 : -0.266;
     const eyeXSpan = norm === 'nova' ? 0.23 : isVisor ? 0.195 : isLearn ? 0.29 : 0.24;
-    const eyeScale = isLearn ? 1.36 : norm === 'nova' ? 1.08 : isVisor ? 0.96 : 1.25;
+    const eyeScale = isLearn ? 1.36 : norm === 'nova' ? 1.12 : isVisor ? 1.04 : 1.30;
     eyePupilGroups.forEach((pupil, i) => {
       for (const child of pupil.children) child.visible = child === learnStarPupils[i] ? isLearn : !isLearn;
     });
@@ -2811,7 +2820,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
       saccadeY = Math.cos(p.time * 5.9) * 0.008;
     }
 
-    const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.25 : activeCharacter === 'nova' ? 1.08 : 0.96;
+    const baseEyeScale = activeCharacter === 'learnbot' ? 1.36 : activeCharacter === 'sparkbot' ? 1.30 : activeCharacter === 'nova' ? 1.12 : 1.04;
     eyeGroups.forEach((eg, idx) => {
       eg.visible = !showHappy;
       happyArcs[idx].visible = showHappy;
