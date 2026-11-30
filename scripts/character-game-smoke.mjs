@@ -19,7 +19,7 @@ try {
  await profile.click();
  const dialog=page.getByRole('dialog',{name:'Bot Character Profile'});
  await dialog.waitFor();
- for(const id of ['sparkbot','sprout','nova','robobuddy','learnbot']){
+ for(const id of ['sparkbot','sprout','nova','robobuddy','sparkpure','sparkhero','learnbot']){
   const button=dialog.locator('[data-character="'+id+'"]');
   await button.click();
   await page.waitForFunction(id=>document.querySelector('[data-character="'+id+'"]')?.getAttribute('aria-pressed')==='true',id);
