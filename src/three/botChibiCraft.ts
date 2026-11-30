@@ -352,6 +352,10 @@ export function buildSparkBotChestCore(params: {
   bolt.moveTo(.035,.13);bolt.lineTo(-.075,-.005);bolt.lineTo(-.01,-.005);bolt.lineTo(-.035,-.13);bolt.lineTo(.083,.035);bolt.lineTo(.019,.035);bolt.closePath();
   const spark=new THREE.Mesh(new THREE.ExtrudeGeometry(bolt,{depth:.014,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:2}),new THREE.MeshBasicMaterial({color:0xbdfcff}));
   spark.name='v3-heart-spark';spark.rotation.y=Math.PI;spark.position.set(0,.86,-.492);g.add(spark);
+  // Group the decorative emblem so the rig can compact it above a mounted tool.
+  const emblem=new THREE.Group();
+  emblem.name='v3-heart-emblem';
+  emblem.add(bezel,gasket,core,spark);g.add(emblem);
   // Keep texture resource ownership with caller; V3 emblem is geometry, not a flat display.
   void params.chestCoreTex;
   // Top sculpted status bar + twin micro indicator gems
@@ -359,6 +363,7 @@ export function buildSparkBotChestCore(params: {
     new RoundedBoxGeometry(0.32, 0.052, 0.045, 3, 0.022),
     params.eyeGlowMat
   );
+  chestGauge.name='v3-heart-gauge';
   chestGauge.position.set(0, 1.07, -0.405);
 
   const ledL = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), params.amberGlowMat);
