@@ -298,6 +298,14 @@ export function createCompanionDroneRig(): CompanionDroneRig {
       root.position.z = THREE.MathUtils.damp(root.position.z, targetPos.z, followRate, dt);
     }
 
+    // Bound lag relative to the moving shoulder target, even during irregular/slow frames.
+    // Ordinary damped following is unchanged while inside the leash.
+    if (adventure) {
+      const error = root.position.distanceTo(targetPos);
+      const leash = 0.9;
+      if (error > leash) root.position.lerp(targetPos, 1 - leash / error);
+    }
+
     // Playful tilt, hover ring rotation, wing flap, & tap barrel-roll
     hoverRing.rotation.z = time * 2.2;
     if (beeGroup.visible) {

@@ -62,3 +62,21 @@ test('actual world controller updates the companion from real robot coordinates 
   assert.match(src,/this\.cb\.onDroneTap\?\.\(\)/);
   assert.doesNotMatch(src,/const showCompanionDrone/);
 });
+
+test('adventure follow leash bounds visual drift at uneven runner frame rates',()=>{
+ const drone=createCompanionDroneRig(),bot=new THREE.Vector3();
+ try{
+  drone.setDroneStyle('scout_pip');drone.update(1/60,0,bot,'adventure');
+  for(let i=1;i<=80;i++){
+    // Large advances below the teleport threshold, with uneven animation dt.
+    bot.set(Math.sin(i/3),0.8+Math.sin(i/4)*0.8,-i*2.7);
+    drone.update(i%2?0.001:0.05,i/25,bot,'adventure');
+    assert.ok(drone.root.position.distanceTo(bot)<3.1,'runner follow leash');
+  }
+  drone.triggerCelebrate();
+  for(let i=1;i<=50;i++){
+    bot.z-=2.7;drone.update(0.001,4+i/25,bot,'adventure');
+    assert.ok(drone.root.position.distanceTo(bot)<3.8,'celebration follow leash');
+  }
+ } finally{drone.dispose();}
+});
