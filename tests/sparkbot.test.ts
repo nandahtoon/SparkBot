@@ -1133,6 +1133,9 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
       assert.equal(shoulder.geometry.name,'shoulder-eco');
       assert.equal(forearm.geometry.name,'forearm-eco');
       assert.equal(torso.material,material);
+      assert.equal((torso.material as import('three').MeshPhysicalMaterial).clearcoat,0);
+      rig.setQualityBudget(ULTRA_GRAPHICS_BUDGET);
+      assert.equal((torso.material as import('three').MeshPhysicalMaterial).clearcoat,.78);
       assert.equal(visible('v3-heart-core'),id==='sparkbot');
       assert.equal(visible('v3-heart-spark'),id==='sparkbot');
       assert.equal(visible('v3-shin-guard-1'),true);
@@ -1149,6 +1152,10 @@ test('Character Collection V2 uses the shared rig and resets character-only mesh
       assert.equal(visible('v3-edition-core'),true);
       assert.equal(visible('v3-edition-face'),true);
       assert.equal(visible('v3-heart-core'),false);
+      assert.equal(visible('v3-edition-pack'),false);
+      assert.equal(visible('v3-edition-pauldron-1'),false);
+      rig.setEvolutionTier(2);
+      assert.equal(visible('v3-edition-pauldron-1'),true);
       assert.equal(visible('v3-edition-pack'),false);
       rig.setEvolutionTier(4);
       assert.equal(visible('v3-edition-wings'),true);
