@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   DoorOpen,
   Flame,
   Gem,
+  HelpCircle,
   Lock,
   LogOut,
   Package,
@@ -22,9 +23,12 @@ import { PLANET_EQUIPMENT_META, type PlanetAdventureMetrics } from '../game/plan
 import { PartIcon } from './Icons';
 import type { SupplyAction } from '../game/spatialSupply';
 import { rescueTarget } from '../game/spatialRescue';
+import { getCompanionHint } from '../game/companionAssist';
 
 interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
+  companionEquipped?: boolean;
+  companionHintRequest?: number;
   campaignTitle?: string;
   directEntry?: boolean;
   onCurrentDeliver?: () => void;
@@ -49,6 +53,8 @@ function formatSec(sec: number): string {
 
 export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   metrics,
+  companionEquipped = false,
+  companionHintRequest = 0,
   campaignTitle,
   directEntry = false,
   onCurrentDeliver,
@@ -64,6 +70,15 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   onExit
 }) => {
   const heldDirsRef = useRef({ up: false, down: false, left: false, right: false });
+  const [hintOpen, setHintOpen] = useState(false);
+  const lastHintRequest = useRef(companionHintRequest);
+  useEffect(() => {
+    const tapped = lastHintRequest.current !== companionHintRequest;
+    lastHintRequest.current = companionHintRequest;
+    if (!companionEquipped || metrics.status !== 'playing') setHintOpen(false);
+    else if (tapped) setHintOpen(true);
+  }, [companionEquipped, companionHintRequest, metrics.status]);
+  const companionHint = getCompanionHint(metrics, companionEquipped);
 
   const syncDpad = () => {
     const d = heldDirsRef.current;
@@ -288,6 +303,18 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           </span>
         </div>
 
+        {companionHint && (
+          <button
+            type="button"
+            data-testid="companion-help-btn"
+            aria-label="Ask companion for a hint"
+            aria-expanded={hintOpen}
+            onClick={() => setHintOpen(open => !open)}
+            className="pointer-events-auto flex h-8 min-w-8 items-center justify-center rounded-xl border border-violet-400/80 bg-slate-900/94 px-2 text-xs font-black text-violet-200 shadow-md sm:h-9"
+          >
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
         {isArcadeCrater && (
           <div
             aria-label={`Scrap Bolts ${metrics.boltsCollected}`}
@@ -316,6 +343,13 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
         </button>
       </div>
 
+      {hintOpen && companionHint && (
+        <div className="pointer-events-none absolute inset-x-2 top-[max(7.5rem,calc(env(safe-area-inset-top)+7rem))] flex justify-center sm:top-24">
+          <div data-testid="companion-hint" role="status" className="max-w-[min(18rem,90vw)] rounded-xl border border-violet-400/70 bg-slate-950/95 px-3 py-2 text-center text-xs font-bold text-violet-100 shadow-md">
+            <span className="text-violet-300">Helper Drone · </span>{companionHint}
+          </div>
+        </div>
+      )}
       {/* Bottom Ergonomic Thumb Controls & Contextual Action Trigger */}
       <div className="flex flex-col gap-1.5 pb-1 sm:gap-2 sm:pb-1.5">
         {/* Compact Equipped Bot Gear Strip */}
