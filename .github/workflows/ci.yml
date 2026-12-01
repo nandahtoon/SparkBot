@@ -19,6 +19,10 @@ jobs:
           node-version: '24'
       - name: Verify SparkBot project context
         run: node scripts/check-project-context.mjs
+      - name: Regression protection and guard self-tests
+        run: |
+          node scripts/regression-guard.mjs tree
+          node --test scripts/regression-guard.test.mjs
       - name: Install pinned Bun
         run: npm install --global bun@1.4.4
       - name: Locked dependencies
@@ -27,7 +31,11 @@ jobs:
         run: bun run lint
       - name: Game regression tests
         if: ${{ !cancelled() }}
-        run: node --import tsx --test src/game/*.test.ts tests/*.test.ts
+        shell: bash
+        run: |
+          set -o pipefail
+          node --import tsx --test --test-reporter=tap src/game/*.test.ts tests/*.test.ts | tee "$RUNNER_TEMP/sparkbot-regression.tap"
+          node scripts/regression-guard.mjs tap "$RUNNER_TEMP/sparkbot-regression.tap"
       - name: Web build
         if: ${{ !cancelled() }}
         run: bun run build
