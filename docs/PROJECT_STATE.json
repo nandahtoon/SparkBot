@@ -28,7 +28,14 @@
     "commercial": "HOLD",
     "native": "HOLD",
     "rc1Pr": 23,
-    "integrationPr": 29
+    "integrationPr": 29,
+    "scopedOwnerAuthorization": {
+      "pr": 72,
+      "acceptedRuntimeSha": "6ee9c6b2f9652c811c239a032ab496715908190b",
+      "record": "https://github.com/nandahtoon/SparkBot/pull/72#issuecomment-7301912321",
+      "scope": "One production deployment of verified merged RC1 to existing sparkbot-sigma.vercel.app; preserve prior deployment rollback; all other production/commercial/native release activities remain HOLD.",
+      "state": "AUTHORIZED_PENDING_GATES"
+    }
   },
   "product": {
     "promise": "Explore · Help · Invent",
@@ -45,10 +52,10 @@
     ]
   },
   "work": {
-    "stage": "MAIN_GAME_OFFLINE_STATUS_FIX",
-    "status": "OWNER_TEST_CANDIDATE",
-    "next": "DISTINCT_LEVEL_18_MAP",
-    "nextGate": "Verify offline status does not cover gameplay and physical disconnect/reconnect, then distinct Level 18 map. Existing PWA cold start and offline persistence still need device acceptance. No production.",
+    "stage": "SB_M02F_INTEGRATED_ADVENTURE_RC1",
+    "status": "OWNER_PHYSICAL_ACCEPTED_RUNTIME_DOC_RECONCILIATION",
+    "next": "REVERIFY_DOCUMENTATION_RECONCILIATION_THEN_MERGE_APPROVED_RC1",
+    "nextGate": "Exact integrated head CI and independent review including resolved governance finding, unchanged accepted runtime tree, main merge then post-merge CI and explicitly authorized single production deployment. Preserve prior rollback and archive; no further expansion.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -93,12 +100,47 @@
           46122935735,
           46122931752
         ]
+      },
+      "integratedAdventure": {
+        "source": "owner-reported physical-device QA (not assistant-performed)",
+        "acceptedRuntimeSha": "6ee9c6b2f9652c811c239a032ab496715908190b",
+        "pr": 72,
+        "record": "https://github.com/nandahtoon/SparkBot/pull/72#issuecomment-7301912321",
+        "priorAcceptance": "https://github.com/nandahtoon/SparkBot/pull/65#issuecomment-7295973210",
+        "ciRuns": [
+          46572196506,
+          46572196460
+        ],
+        "gameTests": {
+          "passed": 303,
+          "failed": 0,
+          "skipped": 0
+        },
+        "pass": [
+          "Game launch & existing saved progress",
+          "Level 13 — Robot Rescue",
+          "Level 17 — Storm Guardian & exit portal",
+          "Level 18 — Both bridges & cargo delivery",
+          "Level 21 — Reef research",
+          "Level 22 — Aqua Fin Surge & cooldown",
+          "Level 23 — Tide Gate Challenge",
+          "Companion — Follow, Tap & Hints",
+          "Portrait / Landscape UI",
+          "Offline gameplay",
+          "30-minute stability — No lag/crash"
+        ],
+        "notSeparatelyReported": [
+          "per-world reset/replay and individual save/reload sequence",
+          "fresh PWA offline cold start",
+          "native APK install"
+        ],
+        "scope": "Owner accepted tested RC1 maps and mission gameplay, including existing map-distinction gate; do not infer unreported subchecks."
       }
     },
     "pending": [
-      "Distinct Level 18 village terrain, route and landmark identity; remove unrelated crater props",
-      "Physical acceptance of Levels 13/17/18 including entry, completion, exit/reset, save/reload",
-      "Remaining 21 mission redesign and robot transformation deferred until map acceptance",
+      "Exact-head CI and independent review of documentation reconciliation; no unresolved review threads",
+      "After verified merge, post-merge CI and exact production deployment authorized for RC1 only",
+      "Per-world reset/replay and individual save/reload sequence, fresh PWA offline cold start and native APK install not separately reported; retain for future targeted QA",
       "Historical A2 regression/physical acceptance in issue #31"
     ],
     "preparation": {
@@ -110,8 +152,10 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "MAIN_GAME_OFFLINE_STATUS_FIX",
-      "status": "EXACT_CI_REQUIRED"
+      "id": "SB_M02F",
+      "status": "EXACT_CI_AND_REVIEW_REQUIRED",
+      "pr": 72,
+      "acceptedRuntimeSha": "6ee9c6b2f9652c811c239a032ab496715908190b"
     },
     "previousStage": {
       "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
@@ -129,13 +173,13 @@
       "isolatedExperimentPrs": [],
       "miniGameExpansion": "HOLD",
       "experimentalIntegration": "HOLD",
-      "physical": "NOT_RUN",
+      "physical": "OWNER_REPORTED_PASS_RC1_SCOPE",
       "ci": "VERIFY_EXACT_PR_HEAD",
       "testingPolicy": {
         "main": "AI_STUDIO_TESTING",
         "stable": "archive/v0.3-family",
         "productionAutoDeploy": "DISABLED_IN_VERCEL_JSON",
-        "physicalAcceptance": "PENDING"
+        "physicalAcceptance": "OWNER_REPORTED_PASS_RC1_SCOPE"
       },
       "directImprovements": {
         "baseSha": "dfe6aa10823b4fcba9a8b8a824e95d2cb98cb255",
@@ -238,6 +282,17 @@
           "mainSha": "44d97cedff7b7df1267911642d95cb4108e5fa24",
           "pr": 53,
           "ciRun": 46195707158
+        },
+        "mapAcceptance": {
+          "status": "OWNER_REPORTED_PASS_RC1_SCOPE",
+          "record": "https://github.com/nandahtoon/SparkBot/pull/72#issuecomment-7301912321",
+          "acceptedRuntimeSha": "6ee9c6b2f9652c811c239a032ab496715908190b",
+          "scope": "Level 13 rescue, Level 17 energy/guardian/exit and Level 18 village both bridge routes and cargo, prior accepted terrain and rescue; prior map identity defect is no longer the active blocker.",
+          "unreported": [
+            "per-world reset/replay and individual save/reload sequence",
+            "fresh PWA offline cold start",
+            "native APK install"
+          ]
         }
       }
     },
@@ -283,6 +338,18 @@
       "physical": "NOT_RUN",
       "offlineColdStart": "NOT_RUN",
       "rollback": "Revert scoped PR"
+    },
+    "previousAuthoritativeState": {
+      "stage": "MAIN_GAME_OFFLINE_STATUS_FIX",
+      "status": "OWNER_TEST_CANDIDATE",
+      "next": "DISTINCT_LEVEL_18_MAP",
+      "nextGate": "Verify offline status does not cover gameplay and physical disconnect/reconnect, then distinct Level 18 map. Existing PWA cold start and offline persistence still need device acceptance. No production.",
+      "pending": [
+        "Distinct Level 18 village terrain, route and landmark identity; remove unrelated crater props",
+        "Physical acceptance of Levels 13/17/18 including entry, completion, exit/reset, save/reload",
+        "Remaining 21 mission redesign and robot transformation deferred until map acceptance",
+        "Historical A2 regression/physical acceptance in issue #31"
+      ]
     }
   },
   "requiredReads": [
