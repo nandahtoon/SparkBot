@@ -3590,7 +3590,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
         shZ = s * 0.28;
         elX = 0.24;
       } else if (p.isMoving) {
-        const swing = Math.sin(p.time * Math.max(8, p.speed * 0.95) + idx * Math.PI);
+        const swing = locomotionSwing(locomotionPhase,idx);
         shX = swing * 0.52;
         elX = 0.32 + swing * 0.16;
         shZ = s * 0.12;
