@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { ProceduralTextures } from './materials';
+import { STORM_STABILIZERS } from '../game/stormGuardian';
 import {
   PLANET_BOGS,
   PLANET_BOLTS,
@@ -58,6 +59,7 @@ export interface AlienPlanetWorldHandles {
   floraCaps: THREE.Mesh[];
   applyTextures: (tex: ProceduralTextures) => void;
   setGateUnlocked: (unlocked: boolean) => void;
+  setStormStage: (stage: number | null) => void;
   resetCollectibles: () => void;
   dispose: () => void;
 }
@@ -582,6 +584,28 @@ export function buildAlienPlanetWorld(
   gateGroup.add(archTop, gateRing, exitPortalMesh, exitBeaconMesh);
   planetGroup.add(gateGroup);
 
+  // Three static, low-cost guardian pads; active marker is taller and brighter.
+  const stormRingGeo=track(new THREE.TorusGeometry(0.92,0.09,8,24));
+  const stormBeaconGeo=track(new THREE.CylinderGeometry(0.13,0.34,1.4,12));
+  const stormActiveMat=track(new THREE.MeshBasicMaterial({color:0x67e8f9}));
+  const stormDoneMat=track(new THREE.MeshBasicMaterial({color:0x34d399}));
+  const stormIdleMat=track(new THREE.MeshBasicMaterial({color:0x64748b}));
+  const stormPads=STORM_STABILIZERS.map((site,i)=>{
+    const group=new THREE.Group();group.name='storm-stabilizer-'+i;
+    group.position.set(site.x,getPlanetGroundY(site.x,site.z)+0.08,site.z);
+    const ring=new THREE.Mesh(stormRingGeo,stormIdleMat);ring.rotation.x=-Math.PI/2;
+    const beacon=new THREE.Mesh(stormBeaconGeo,stormActiveMat);beacon.position.y=0.72;
+    group.add(ring,beacon);group.visible=false;planetGroup.add(group);
+    return {group,ring,beacon};
+  });
+  const setStormStage=(stage:number|null)=>{
+    stormPads.forEach(({group,ring,beacon},i)=>{
+      group.visible=stage!==null&&stage<stormPads.length;
+      ring.material=stage===null?stormIdleMat:i<stage?stormDoneMat:i===stage?stormActiveMat:stormIdleMat;
+      beacon.visible=stage===i;
+    });
+  };
+
   // 9. Robot Magnet Field Aura & Laser Beam Pulse VFX
   const magnetAuraMesh = new THREE.Mesh(
     track(new THREE.TorusGeometry(2.1, 0.05, 8, 36)),
@@ -650,6 +674,7 @@ export function buildAlienPlanetWorld(
       bar.group.visible = true;
     }
     laserBeamMesh.visible = false;
+    setStormStage(null);
     setGateUnlocked(false);
   };
 
@@ -701,6 +726,7 @@ export function buildAlienPlanetWorld(
       }
     },
     setGateUnlocked,
+    setStormStage,
     resetCollectibles,
     dispose: () => {
       for (const item of disposables) item.dispose();

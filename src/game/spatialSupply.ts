@@ -35,6 +35,32 @@ export const VILLAGE_BRIDGE = {
   dirZ: -1.8 / Math.hypot(8, -1.8)
 } as const;
 
+// South crossing: a second, gentler route from the depot to the workshop.
+// Both crossings share terrain and collision geometry; no equipment or save gate.
+export const VILLAGE_GARDEN_BRIDGE = {
+  centerX: VILLAGE_BRIDGE.centerX + Math.sin((-1 - VILLAGE_BRIDGE.centerZ) * 0.24) * 1.45,
+  centerZ: -1,
+  halfSpan: 2.55,
+  halfWidth: 1.55,
+  archHeight: 0.32,
+  dirX: 1,
+  dirZ: 0
+} as const;
+
+export type VillageBridgeDef = {
+  readonly centerX: number; readonly centerZ: number;
+  readonly halfSpan: number; readonly halfWidth: number;
+  readonly archHeight: number; readonly dirX: number; readonly dirZ: number;
+};
+export const VILLAGE_BRIDGES: readonly VillageBridgeDef[] = [VILLAGE_BRIDGE, VILLAGE_GARDEN_BRIDGE];
+export const VILLAGE_EXPLORATION_ROADS: readonly VillageRoadSegment[] = [
+  { id: 'garden_crossing_road', fromX: 0, fromZ: -1, toX: 9, toZ: -1, width: 2.9 },
+  { id: 'garden_workshop_road', fromX: 9, fromZ: -1, toX: 8, toZ: -8, width: 2.9 }
+];
+export function getVillageRoadBridge(id: string): VillageBridgeDef | undefined {
+  return id === 'east_workshop_road' ? VILLAGE_BRIDGE : id === 'garden_crossing_road' ? VILLAGE_GARDEN_BRIDGE : undefined;
+}
+
 export interface VillageObstacleBox {
   id: string;
   cx: number;
@@ -88,19 +114,19 @@ export function getVillageStreamCenterX(z: number): number {
   return VILLAGE_BRIDGE.centerX + Math.sin((z - VILLAGE_BRIDGE.centerZ) * 0.24) * 1.45;
 }
 
-export function getVillageBridgeCoords(x: number, z: number): { u: number; v: number } {
-  const dx = x - VILLAGE_BRIDGE.centerX;
-  const dz = z - VILLAGE_BRIDGE.centerZ;
+export function getVillageBridgeCoords(x: number, z: number, bridge: VillageBridgeDef = VILLAGE_BRIDGE): { u: number; v: number } {
+  const dx = x - bridge.centerX;
+  const dz = z - bridge.centerZ;
   return {
-    u: dx * VILLAGE_BRIDGE.dirX + dz * VILLAGE_BRIDGE.dirZ,
-    v: -dx * VILLAGE_BRIDGE.dirZ + dz * VILLAGE_BRIDGE.dirX
+    u: dx * bridge.dirX + dz * bridge.dirZ,
+    v: -dx * bridge.dirZ + dz * bridge.dirX
   };
 }
 
-export function getVillageBridgeArchY(u: number): number {
-  const norm = clamp01(Math.abs(u) / VILLAGE_BRIDGE.halfSpan);
+export function getVillageBridgeArchY(u: number, bridge: VillageBridgeDef = VILLAGE_BRIDGE): number {
+  const norm = clamp01(Math.abs(u) / bridge.halfSpan);
   if (norm >= 1) return 0;
-  return VILLAGE_BRIDGE.archHeight * Math.pow(Math.cos(norm * Math.PI * 0.5), 1.35);
+  return bridge.archHeight * Math.pow(Math.cos(norm * Math.PI * 0.5), 1.35);
 }
 
 /**
@@ -110,10 +136,11 @@ export function getVillageBridgeArchY(u: number): number {
  * the shallow winding valley stream (-0.58), and sculpting gentle meadow hills.
  */
 export function getVillageGroundY(x: number, z: number): number {
-  const { u, v } = getVillageBridgeCoords(x, z);
-  const onBridgeDeck = Math.abs(u) <= VILLAGE_BRIDGE.halfSpan && Math.abs(v) <= VILLAGE_BRIDGE.halfWidth;
-  if (onBridgeDeck) {
-    return getVillageBridgeArchY(u);
+  for (const bridge of VILLAGE_BRIDGES) {
+    const { u, v } = getVillageBridgeCoords(x, z, bridge);
+    if (Math.abs(u) <= bridge.halfSpan && Math.abs(v) <= bridge.halfWidth) {
+      return getVillageBridgeArchY(u, bridge);
+    }
   }
 
   let minRoadDist = Math.min(
@@ -122,7 +149,7 @@ export function getVillageGroundY(x: number, z: number): number {
     Math.hypot(x - SUPPLY_VILLAGES.medicine.x, z - SUPPLY_VILLAGES.medicine.z) - 1.4,
     Math.hypot(x - SUPPLY_VILLAGES.tools.x, z - SUPPLY_VILLAGES.tools.z) - 1.4
   );
-  for (const seg of VILLAGE_ROAD_SEGMENTS) {
+  for (const seg of [...VILLAGE_ROAD_SEGMENTS, ...VILLAGE_EXPLORATION_ROADS]) {
     const d = distToSegment(x, z, seg.fromX, seg.fromZ, seg.toX, seg.toZ) - seg.width * 0.45;
     if (d < minRoadDist) minRoadDist = d;
   }
@@ -131,7 +158,10 @@ export function getVillageGroundY(x: number, z: number): number {
   // Carve winding brook channel outside the bridge span
   const streamX = getVillageStreamCenterX(z);
   const streamDist = Math.abs(x - streamX);
-  const bridgeClear = smoothstep(VILLAGE_BRIDGE.halfSpan - 0.15, VILLAGE_BRIDGE.halfSpan + 0.55, Math.hypot(u, Math.max(0, Math.abs(v) - 0.5)));
+  const bridgeClear = Math.min(...VILLAGE_BRIDGES.map(bridge => {
+    const { u, v } = getVillageBridgeCoords(x, z, bridge);
+    return smoothstep(bridge.halfSpan - 0.15, bridge.halfSpan + 0.55, Math.hypot(u, Math.max(0, Math.abs(v) - 0.5)));
+  }));
   const streamCut = (1 - smoothstep(0.85, 2.35, streamDist)) * bridgeClear * 0.58;
 
   // Gently sculpt surrounding meadow knolls and valley rim
@@ -189,21 +219,16 @@ export function isPointBlockedInVillage(x: number, z: number, botRadius = 0.52):
   }
 
   // Stone bridge side parapets keep SparkBot safely on the bridge roadway
-  const { u, v } = getVillageBridgeCoords(x, z);
-  const inBridgeCorridor =
-    Math.abs(u) < VILLAGE_BRIDGE.halfSpan - 0.15 &&
-    Math.abs(v) < VILLAGE_BRIDGE.halfWidth + 0.75 + botRadius;
-  if (inBridgeCorridor) {
-    if (Math.abs(v) > VILLAGE_BRIDGE.halfWidth - 0.12) {
-      return true;
-    }
-  } else {
-    // Keep SparkBot dry out of the deep stream channel outside the stone bridge
-    const streamX = getVillageStreamCenterX(z);
-    if (Math.abs(x - streamX) < 1.0 + botRadius * 0.65) {
-      return true;
-    }
+  for (const bridge of VILLAGE_BRIDGES) {
+    const { u, v } = getVillageBridgeCoords(x, z, bridge);
+    const inBridgeCorridor =
+      Math.abs(u) < bridge.halfSpan - 0.15 &&
+      Math.abs(v) < bridge.halfWidth + 0.75 + botRadius;
+    if (inBridgeCorridor) return Math.abs(v) > bridge.halfWidth - 0.12;
   }
+  // Stream remains blocked except at the two traversable bridge corridors.
+  const streamX = getVillageStreamCenterX(z);
+  if (Math.abs(x - streamX) < 1.0 + botRadius * 0.65) return true;
 
   return false;
 }

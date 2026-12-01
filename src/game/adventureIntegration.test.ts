@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {createInitialPlanetMetrics} from './planetAdventure';
+import {getAdventureJourney} from './adventureJourney';
+import {getCompanionHint} from './companionAssist';
+import {startStorm,STORM_STABILIZERS} from './stormGuardian';
+import {startAqua,AQUA_DOCK,interactAqua} from './spatialAqua';
+import {PlanetAdventureHud} from '../components/PlanetAdventureHud';
+const fresh=()=>createInitialPlanetMetrics({hasWheels:true,hasTreads:false,hasThrusters:false,hasBooster:false,hasLaser:false,hasMagnet:false});
+test('integrated guardian journey includes cores, three pads and exit',()=>{
+ const m={...fresh(),storm:startStorm()};
+ assert.equal(getAdventureJourney(m).total,m.totalCores+4);
+ const cores={...m,coresCollected:m.totalCores};
+ assert.equal(getAdventureJourney(cores).action,'Hold on pad');
+ assert.match(getCompanionHint(cores,true)!,/stabilizer/);
+ for(let stage=0;stage<3;stage++)assert.equal(getAdventureJourney({...cores,storm:{stage,charge:0}}).completed,m.totalCores+stage);
+ const ready={...cores,storm:{stage:STORM_STABILIZERS.length,charge:0},gateUnlocked:true};
+ assert.equal(getAdventureJourney(ready).action,'Reach exit');
+ assert.equal(getAdventureJourney({...ready,status:'won'}).completed,m.totalCores+4);
+ assert.match(getCompanionHint(ready,true)!,/exit/);
+});
+test('integrated HUD exposes guardian and companion controls together, Aqua surge separately',()=>{
+ const noop=()=>{};const props={companionEquipped:true,onMoveInput:noop,onJump:noop,onBoost:noop,onLaser:noop,onExit:noop};
+ const m={...fresh(),storm:startStorm(),coresCollected:fresh().totalCores};
+ const guardian=renderToStaticMarkup(React.createElement(PlanetAdventureHud,{...props,metrics:m}));
+ for(const id of ['storm-guardian-status','companion-help-btn','planet-journey-action','planet-exit-btn'])assert.ok(guardian.includes('data-testid="'+id+'"'));
+ assert.doesNotMatch(guardian,/aqua-surge-btn/);
+ const aqua=renderToStaticMarkup(React.createElement(PlanetAdventureHud,{...props,metrics:{...fresh(),aqua:interactAqua(startAqua(),AQUA_DOCK)}}));
+ assert.match(aqua,/aqua-surge-btn/);assert.match(aqua,/companion-help-btn/);assert.doesNotMatch(aqua,/storm-guardian-status/);
+});

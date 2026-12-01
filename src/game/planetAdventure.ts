@@ -1,3 +1,4 @@
+import type { StormState } from './stormGuardian';
 import type { CurrentState } from './spatialCurrent';
 import type { AquaState } from './spatialAqua';
 import type { TideSurveyState } from './spatialTideSurvey';
@@ -436,6 +437,7 @@ export function computePlanetObjectiveGuide(
 }
 
 export interface PlanetAdventureMetrics {
+  storm?: StormState;
   current?: CurrentState;
   currentOpen?: boolean;
   currentSeconds?: number;

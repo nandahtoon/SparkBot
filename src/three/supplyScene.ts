@@ -4,7 +4,10 @@ import type { ProceduralTextures } from './materials';
 import {
   SUPPLY_DEPOT,
   SUPPLY_VILLAGES,
-  VILLAGE_BRIDGE,
+  VILLAGE_BRIDGES,
+  VILLAGE_EXPLORATION_ROADS,
+  getVillageBridgeCoords,
+  getVillageRoadBridge,
   VILLAGE_CROSSROADS,
   VILLAGE_ROAD_SEGMENTS,
   VILLAGE_TREE_LOCATIONS,
@@ -177,9 +180,10 @@ export function createSupplyScene(
     const streamX = getVillageStreamCenterX(vz);
     const streamDist = Math.abs(vx - streamX);
     let vy = getVillageGroundY(vx, vz);
-    const onBridge =
-      Math.abs(vx - VILLAGE_BRIDGE.centerX) <= 2.4 &&
-      Math.abs(vz - VILLAGE_BRIDGE.centerZ) <= 1.8;
+    const onBridge = VILLAGE_BRIDGES.some(bridge => {
+      const { u, v } = getVillageBridgeCoords(vx, vz, bridge);
+      return Math.abs(u) <= bridge.halfSpan && Math.abs(v) <= bridge.halfWidth;
+    });
     if (onBridge) {
       vy = -0.58 * Math.max(0, 1 - streamDist / 2.2);
     }
@@ -226,7 +230,7 @@ export function createSupplyScene(
   const bankStoneGeo = track(new THREE.DodecahedronGeometry(0.42, 0));
   const bankRocks: Array<[number, number, number]> = [];
   for (let z = -22; z <= 8; z += 2.3) {
-    if (Math.abs(z - VILLAGE_BRIDGE.centerZ) < 2.2) continue;
+    if (VILLAGE_BRIDGES.some(bridge => Math.abs(z - bridge.centerZ) < 2.2)) continue;
     const cx = getVillageStreamCenterX(z);
     for (const side of [-1, 1]) {
       const rx = cx + side * (1.28 + ((Math.abs(Math.round(z)) % 3) * 0.18));
@@ -358,8 +362,9 @@ export function createSupplyScene(
   group.add(fenceGroup);
 
   // 2. Textured Cobblestone Road Network + Arched Stone Bridge + Plazas
-  for (const seg of VILLAGE_ROAD_SEGMENTS) {
-    if (seg.id === 'east_workshop_road') {
+  for (const seg of [...VILLAGE_ROAD_SEGMENTS, ...VILLAGE_EXPLORATION_ROADS]) {
+    const bridge = getVillageRoadBridge(seg.id);
+    if (bridge) {
       // Split road into approach segments flanking the arched stone bridge
       const fullDx = seg.toX - seg.fromX;
       const fullDz = seg.toZ - seg.fromZ;
@@ -367,8 +372,9 @@ export function createSupplyScene(
       const ux = fullDx / fullLen;
       const uz = fullDz / fullLen;
       const yaw = Math.atan2(fullDx, fullDz);
-      const bridgeStart = fullLen * 0.5 - VILLAGE_BRIDGE.halfSpan;
-      const bridgeEnd = fullLen * 0.5 + VILLAGE_BRIDGE.halfSpan;
+      const center = (bridge.centerX - seg.fromX) * ux + (bridge.centerZ - seg.fromZ) * uz;
+      const bridgeStart = center - bridge.halfSpan;
+      const bridgeEnd = center + bridge.halfSpan;
       for (const [s0, s1] of [
         [0, bridgeStart + 0.15],
         [bridgeEnd - 0.15, fullLen]
@@ -412,56 +418,59 @@ export function createSupplyScene(
     group.add(roadContainer);
   }
 
-  // Arched Stone Bridge spanning the valley stream on East Workshop Road
-  const bridgeGroup = new THREE.Group();
-  bridgeGroup.position.set(VILLAGE_BRIDGE.centerX, 0, VILLAGE_BRIDGE.centerZ);
-  bridgeGroup.rotation.y = Math.atan2(VILLAGE_BRIDGE.dirX, VILLAGE_BRIDGE.dirZ);
-
-  const bridgeSlices = 14;
-  const sliceLen = (VILLAGE_BRIDGE.halfSpan * 2) / bridgeSlices;
-  for (let i = 0; i < bridgeSlices; i++) {
-    const u0 = -VILLAGE_BRIDGE.halfSpan + i * sliceLen;
-    const u1 = u0 + sliceLen;
-    const uMid = (u0 + u1) * 0.5;
-    const y0 = getVillageBridgeArchY(u0);
-    const y1 = getVillageBridgeArchY(u1);
-    const yMid = getVillageBridgeArchY(uMid);
-    const pitch = Math.atan2(y1 - y0, sliceLen);
-    const segSlopeLen = Math.hypot(sliceLen, y1 - y0) + 0.04;
-
-    const plank = new THREE.Mesh(
-      track(new THREE.BoxGeometry(VILLAGE_BRIDGE.halfWidth * 2 + 0.1, 0.24, segSlopeLen)),
-      bridgeStoneMat
-    );
-    plank.position.set(0, yMid - 0.1, uMid);
-    plank.rotation.x = -pitch;
-    plank.receiveShadow = !isSoftwareGl;
-    plank.castShadow = !isSoftwareGl;
-    bridgeGroup.add(plank);
-
-    // Side stone parapets flanking the bridge roadway
-    for (const side of [-1, 1]) {
-      const wall = new THREE.Mesh(
-        track(new THREE.BoxGeometry(0.28, 0.46, segSlopeLen)),
-        roadCurbMat
+  for (const bridge of VILLAGE_BRIDGES) {
+    // Render both crossings from the same geometry definitions used by collision.
+    const bridgeGroup = new THREE.Group();
+    bridgeGroup.name = bridge === VILLAGE_BRIDGES[0] ? 'Workshop Stone Bridge' : 'Garden Crossing';
+    bridgeGroup.position.set(bridge.centerX, 0, bridge.centerZ);
+    bridgeGroup.rotation.y = Math.atan2(bridge.dirX, bridge.dirZ);
+  
+    const bridgeSlices = 14;
+    const sliceLen = (bridge.halfSpan * 2) / bridgeSlices;
+    for (let i = 0; i < bridgeSlices; i++) {
+      const u0 = -bridge.halfSpan + i * sliceLen;
+      const u1 = u0 + sliceLen;
+      const uMid = (u0 + u1) * 0.5;
+      const y0 = getVillageBridgeArchY(u0, bridge);
+      const y1 = getVillageBridgeArchY(u1, bridge);
+      const yMid = getVillageBridgeArchY(uMid, bridge);
+      const pitch = Math.atan2(y1 - y0, sliceLen);
+      const segSlopeLen = Math.hypot(sliceLen, y1 - y0) + 0.04;
+  
+      const plank = new THREE.Mesh(
+        track(new THREE.BoxGeometry(bridge.halfWidth * 2 + 0.1, 0.24, segSlopeLen)),
+        bridgeStoneMat
       );
-      wall.position.set(side * (VILLAGE_BRIDGE.halfWidth + 0.04), yMid + 0.18, uMid);
-      wall.rotation.x = -pitch;
-      wall.castShadow = !isSoftwareGl;
-      bridgeGroup.add(wall);
+      plank.position.set(0, yMid - 0.1, uMid);
+      plank.rotation.x = -pitch;
+      plank.receiveShadow = !isSoftwareGl;
+      plank.castShadow = !isSoftwareGl;
+      bridgeGroup.add(plank);
+  
+      // Side stone parapets flanking the bridge roadway
+      for (const side of [-1, 1]) {
+        const wall = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.28, 0.46, segSlopeLen)),
+          roadCurbMat
+        );
+        wall.position.set(side * (bridge.halfWidth + 0.04), yMid + 0.18, uMid);
+        wall.rotation.x = -pitch;
+        wall.castShadow = !isSoftwareGl;
+        bridgeGroup.add(wall);
+      }
     }
-  }
-  // Stone Bridge Corner Bollards + Warm Bridge Lanterns
-  for (const endU of [-VILLAGE_BRIDGE.halfSpan + 0.15, VILLAGE_BRIDGE.halfSpan - 0.15]) {
-    for (const side of [-1, 1]) {
-      const bx = side * (VILLAGE_BRIDGE.halfWidth + 0.05);
-      addBox(bridgeGroup, 0.42, 0.72, 0.42, stonePlinthMat, bx, 0.36, endU, true);
-      const cap = new THREE.Mesh(track(new THREE.SphereGeometry(0.14, 10, 8)), lanternGlowMat);
-      cap.position.set(bx, 0.82, endU);
-      bridgeGroup.add(cap);
+    // Stone Bridge Corner Bollards + Warm Bridge Lanterns
+    for (const endU of [-bridge.halfSpan + 0.15, bridge.halfSpan - 0.15]) {
+      for (const side of [-1, 1]) {
+        const bx = side * (bridge.halfWidth + 0.05);
+        addBox(bridgeGroup, 0.42, 0.72, 0.42, stonePlinthMat, bx, 0.36, endU, true);
+        const cap = new THREE.Mesh(track(new THREE.SphereGeometry(0.14, 10, 8)), lanternGlowMat);
+        cap.position.set(bx, 0.82, endU);
+        bridgeGroup.add(cap);
+      }
     }
+    group.add(bridgeGroup);
   }
-  group.add(bridgeGroup);
 
   // Round Plazas at Depot, Crossroads, West Clinic, and East Workshop
   const addPlazaPad = (x: number, z: number, radius: number) => {

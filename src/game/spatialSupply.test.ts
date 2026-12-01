@@ -14,6 +14,10 @@ import {
   SUPPLY_DEPOT,
   SUPPLY_VILLAGES,
   VILLAGE_BRIDGE,
+  VILLAGE_GARDEN_BRIDGE,
+  VILLAGE_BRIDGES,
+  VILLAGE_EXPLORATION_ROADS,
+  getVillageRoadBridge,
   VILLAGE_CROSSROADS,
   VILLAGE_ROAD_SEGMENTS,
   VILLAGE_TREE_LOCATIONS,
@@ -146,4 +150,48 @@ test('Level 18 sculpted terrain, arched stone bridge, slope tilt, collision slid
  assert.match(worldSrc,/skyDomeCitadel/);
  assert.match(worldSrc,/getVillageTerrainTilt/);
  assert.match(worldSrc,/resolveVillageMove/);
+});
+
+test('both bridge centerlines support travel in both directions and retain stream barriers',()=>{
+ assert.equal(VILLAGE_BRIDGES.length,2);
+ for(const b of VILLAGE_BRIDGES){
+  for(const direction of [1,-1]){
+   const p=(u:number)=>({x:b.centerX+u*b.dirX,z:b.centerZ+u*b.dirZ});
+   let from=p(-direction*b.halfSpan);
+   for(let i=1;i<=40;i++){
+    const to=p(direction*(-b.halfSpan+2*b.halfSpan*i/40));
+    assert.equal(isPointBlockedInVillage(to.x,to.z),false,JSON.stringify(to));
+    assert.deepEqual(resolveVillageMove(from.x,from.z,to.x,to.z),to);
+    assert.ok(Number.isFinite(getVillageGroundY(to.x,to.z)));
+    from=to;
+   }
+  }
+  assert.equal(getVillageGroundY(b.centerX,b.centerZ),b.archHeight);
+  const side=b.halfWidth+0.08;
+  assert.equal(isPointBlockedInVillage(b.centerX-b.dirZ*side,b.centerZ+b.dirX*side),true);
+ }
+ for(const z of [-14,-20,3.5]) assert.equal(isPointBlockedInVillage(getVillageStreamCenterX(z),z),true);
+});
+test('garden route connects depot to workshop and supports delivery without shortcuts to victory',()=>{
+ assert.equal(getVillageRoadBridge('garden_crossing_road'),VILLAGE_GARDEN_BRIDGE);
+ const route=[SUPPLY_DEPOT,{x:0,z:-1},{x:9,z:-1},SUPPLY_VILLAGES.tools];
+ let from=route[0];
+ for(const end of route.slice(1)){
+  const start=from;
+  for(let i=1;i<=80;i++){
+   const to={x:start.x+(end.x-start.x)*i/80,z:start.z+(end.z-start.z)*i/80};
+   assert.equal(isPointBlockedInVillage(to.x,to.z),false,JSON.stringify(to));
+   assert.deepEqual(resolveVillageMove(from.x,from.z,to.x,to.z),to);
+   from=to;
+  }
+ }
+ assert.equal(VILLAGE_EXPLORATION_ROADS.length,2);
+ const loaded=interactSupply(startSupply(),depot,'tools');
+ const delivered=interactSupply(loaded,village('tools'),'deliver');
+ assert.deepEqual(delivered,{cargo:null,delivered:['tools']});
+ assert.deepEqual(interactSupply(delivered,depot,'medicine').cargo,'medicine');
+ const scene=fs.readFileSync('src/three/supplyScene.ts','utf8');
+ assert.match(scene,/for \(const bridge of VILLAGE_BRIDGES\)/);
+ assert.match(scene,/Garden Crossing/);
+ assert.match(scene,/getVillageBridgeArchY\(uMid, bridge\)/);
 });

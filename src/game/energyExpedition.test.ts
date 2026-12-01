@@ -21,7 +21,9 @@ test('Optional Level 17 coding route must be valid before its combined expeditio
 });
 test('no completion for partial collection, exit, locked gate or wrong mission',()=>{
  const session=beginEnergyExpedition(level,route)!;
- const complete={...metrics,status:'won' as const,gateUnlocked:true,coresCollected:PLANET_CORES.length};
+ const complete={...metrics,status:'won' as const,gateUnlocked:true,coresCollected:PLANET_CORES.length,storm:{stage:3,charge:0}};
+ assert.equal(canFinishEnergyExpedition(level,session,{...complete,storm:undefined}),false);
+ assert.equal(canFinishEnergyExpedition(level,session,{...complete,storm:{stage:2,charge:0}}),false);
  assert.equal(canFinishEnergyExpedition(level,session,metrics),false);
  assert.equal(canFinishEnergyExpedition(level,session,{...complete,status:'exited'}),false);
  assert.equal(canFinishEnergyExpedition(level,session,{...complete,coresCollected:4}),false);

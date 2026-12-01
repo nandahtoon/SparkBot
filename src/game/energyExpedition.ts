@@ -3,6 +3,7 @@ import type {LevelDef,SimResult,CodeBlock,ChassisGrid,SaveProfile} from './types
 import {isMissionComplete} from './missionObjectives';
 import {PLANET_CORES,type PlanetAdventureMetrics} from './planetAdventure';
 
+import { stormComplete } from './stormGuardian';
 import { currentComplete } from './spatialCurrent';
 import { aquaComplete } from './spatialAqua';
 import { allTideSamples } from './spatialTideSurvey';
@@ -45,5 +46,5 @@ export function canFinishEnergyExpedition(level:LevelDef,session:EnergyExpeditio
  if(metrics.tide)return false;
  if(requiresRescueExpedition(level))return metrics.rescuePhase==='complete'&&!metrics.supply;
  if(requiresSupplyExpedition(level))return !metrics.rescuePhase&&metrics.supply?.cargo===null&&metrics.supply.delivered.length===2&&metrics.supply.delivered.includes('medicine')&&metrics.supply.delivered.includes('tools');
- return metrics.supply===undefined&&metrics.rescuePhase===undefined&&metrics.gateUnlocked&&metrics.totalCores===PLANET_CORES.length&&metrics.coresCollected===PLANET_CORES.length;
+ return metrics.supply===undefined&&metrics.rescuePhase===undefined&&metrics.gateUnlocked&&metrics.totalCores===PLANET_CORES.length&&metrics.coresCollected===PLANET_CORES.length&&!!metrics.storm&&stormComplete(metrics.storm);
 }

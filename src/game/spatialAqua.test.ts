@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { AQUA_DOCK,AQUA_TARGETS,AQUA_HEIGHTS,AQUA_COLUMNS,startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaCurrentMultiplier,aquaComplete } from './spatialAqua';
+import { AQUA_DOCK,AQUA_TARGETS,AQUA_HEIGHTS,AQUA_COLUMNS,startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaCurrentMultiplier,aquaComplete,canAquaSurge,aquaPropulsionSpeed,AQUA_SURGE_SECONDS,AQUA_SURGE_COOLDOWN } from './spatialAqua';
 import { createAquaScene } from '../three/aquaScene';
 import { getLevelById } from './levels';
 import { createSpatialEntry,spatialStarterChassis,canFinishEnergyExpedition,awardSpatialClear } from './energyExpedition';
@@ -78,4 +78,34 @@ test('real world and HUD wire depth, collision, interaction and reset',()=>{
  assert.match(a,/changePlanetAquaHeight\(dir\)/);
  assert.match(h,/aria-label="Dive lower"/);
  assert.match(h,/aria-label="Swim higher"/);
+});
+
+test('fin surge is an unlocked Aqua-form ability only while active and ready',()=>{
+ const fresh=startAqua(),a=interactAqua(fresh,AQUA_DOCK);
+ assert.equal(canAquaSurge(fresh,0,0),false);
+ assert.equal(canAquaSurge(a,0,0),true);
+ for(const [cooldown,active] of [[5,1.5],[1,0],[0,1],[NaN,0]])assert.equal(canAquaSurge(a,cooldown,active),false);
+ assert.equal(canAquaSurge({...a,uploaded:true},0,0),false);
+ assert.equal(AQUA_SURGE_SECONDS,1.5);assert.equal(AQUA_SURGE_COOLDOWN,5);
+});
+test('fin surge improves propulsion and reduces current variation without changing normal speed',()=>{
+ for(const gentle of [true,false])for(const z of [-12,2])for(const moveX of [-1,0,1]){
+  const base=gentle?4.8:6.2;
+  assert.equal(aquaPropulsionSpeed(z,moveX,gentle,0),base*aquaCurrentMultiplier(z,moveX));
+  assert.ok(aquaPropulsionSpeed(z,moveX,gentle,1)>aquaPropulsionSpeed(z,moveX,gentle,0));
+  assert.ok(aquaPropulsionSpeed(z,moveX,gentle,1)<base*1.5);
+ }
+ const spread=(active:number)=>aquaPropulsionSpeed(-12,1,false,active)-aquaPropulsionSpeed(-12,-1,false,active);
+ assert.ok(spread(1)<spread(0));
+});
+test('controller wires Aqua surge with cooldown, collision unchanged, and clears at victory',()=>{
+ const w=fs.readFileSync('src/three/worldScene.ts','utf8'),h=fs.readFileSync('src/components/PlanetAdventureHud.tsx','utf8');
+ assert.match(w,/canAquaSurge\(m.aqua,m.boostCooldown,m.boostActiveTimer\)/);
+ assert.match(w,/m.boostActiveTimer=AQUA_SURGE_SECONDS/);
+ assert.match(w,/m.boostCooldown=AQUA_SURGE_COOLDOWN/);
+ assert.match(w,/aquaPropulsionSpeed\(this.planetBotZ,moveX,this.gentleSpeed,m.boostActiveTimer\)/);
+ assert.match(w,/if \(isAqua\) return !aquaBlocked\(tx,tz\)/);
+ assert.match(w,/if\(aquaComplete\(next\)\)\{m.status='won';m.boostActiveTimer=0;m.boostCooldown=0/);
+ assert.match(h,/data-testid="aqua-surge-btn" onClick=\{onBoost\}/);
+ assert.match(h,/disabled=\{!canAquaSurge/);
 });
