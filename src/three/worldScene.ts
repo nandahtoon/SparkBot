@@ -146,7 +146,7 @@ import { createTideSurveyScene } from './tideSurveyScene';
 import { createAquaScene } from './aquaScene';
 import { createCurrentChannelScene } from './currentChannelScene';
 import { startCurrent,currentMove,currentGuide,deliverCurrent,currentComplete,currentSpeed } from '../game/spatialCurrent';
-import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaCurrentMultiplier,aquaComplete } from '../game/spatialAqua';
+import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaPropulsionSpeed,canAquaSurge,AQUA_SURGE_SECONDS,AQUA_SURGE_COOLDOWN,aquaComplete } from '../game/spatialAqua';
 import { startTideSurvey, tideGuide, interactTide } from '../game/spatialTideSurvey';
 import { companionPresentation, createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
@@ -2184,7 +2184,7 @@ export class UnifiedWorldController {
     const next=interactAqua(m.aqua,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
     if(next===m.aqua)return;
     m.aqua=next;this.updateAquaGuide();this.aquaScene?.update(next,this.totalTime);SFX.crystal();this.setMood('happy',1.2);
-    if(aquaComplete(next)){m.status='won';this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
+    if(aquaComplete(next)){m.status='won';m.boostActiveTimer=0;m.boostCooldown=0;this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
     else this.cb.onPlanetMetrics?.({...m});
   }
   public changePlanetAquaHeight(dir:-1|1){
@@ -2305,7 +2305,16 @@ export class UnifiedWorldController {
     if (this.mode !== 'PLANET_ADVENTURE_3D' || !this.planetMetrics || this.planetMetrics.status !== 'playing') {
       return;
     }
-    if(this.planetMetrics.aqua||this.planetMetrics.current)return;
+    if(this.planetMetrics.current)return;
+    if(this.planetMetrics.aqua){
+      const m=this.planetMetrics;
+      if(!canAquaSurge(m.aqua,m.boostCooldown,m.boostActiveTimer))return;
+      m.boostActiveTimer=AQUA_SURGE_SECONDS;
+      m.boostCooldown=AQUA_SURGE_COOLDOWN;
+      SFX.boost();this.setMood('boost',1.0);
+      this.cb.onPlanetMetrics?.({...m});
+      return;
+    }
     if (!this.planetMetrics.capabilities.hasBooster || this.planetMetrics.boostCooldown > 0) return;
 
     this.planetMetrics.boostActiveTimer = 2.0;
@@ -4050,7 +4059,7 @@ export class UnifiedWorldController {
             (caps.hasWheels ? 1.08 : 1.0) +
             (m.boostActiveTimer > 0 ? 6.2 : 0);
           const bogMult = getPlanetBogSpeedMultiplier(caps, bogCheck.inBog, airborne);
-          speed = m.current ? (this.gentleSpeed?4.8:6.2)*currentSpeed(this.planetBotZ,moveZ,m.elapsedSeconds) : m.aqua ? (this.gentleSpeed?4.8:6.2)*aquaCurrentMultiplier(this.planetBotZ,moveX) : baseSpeed * bogMult;
+          speed = m.current ? (this.gentleSpeed?4.8:6.2)*currentSpeed(this.planetBotZ,moveZ,m.elapsedSeconds) : m.aqua ? aquaPropulsionSpeed(this.planetBotZ,moveX,this.gentleSpeed,m.boostActiveTimer) : baseSpeed * bogMult;
 
           const stepX = moveX * speed * dt;
           const stepZ = moveZ * speed * dt;

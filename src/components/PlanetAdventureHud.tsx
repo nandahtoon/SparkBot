@@ -22,6 +22,7 @@ import { PLANET_EQUIPMENT_META, type PlanetAdventureMetrics } from '../game/plan
 import { PartIcon } from './Icons';
 import type { SupplyAction } from '../game/spatialSupply';
 import { rescueTarget } from '../game/spatialRescue';
+import { canAquaSurge } from '../game/spatialAqua';
 
 interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
@@ -374,9 +375,20 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
 
         {metrics.aqua && (
           <div className="mx-auto flex max-w-sm flex-col gap-1 text-center">
-            <span className="rounded-lg bg-slate-950/92 px-2 py-0.5 text-[11px] font-bold text-cyan-100">
-              {(metrics.aquaHeight ?? 0).toFixed(1)}m / {metrics.aquaTargetHeight ?? 0}m
-            </span>
+            <div className="flex items-center justify-center gap-1">
+              <span className="rounded-lg bg-slate-950/92 px-2 py-0.5 text-[11px] font-bold text-cyan-100">
+                {(metrics.aquaHeight ?? 0).toFixed(1)}m / {metrics.aquaTargetHeight ?? 0}m
+              </span>
+              {metrics.aqua.active && metrics.status === 'playing' && !metrics.aqua.uploaded && (
+                <button type="button" data-testid="aqua-surge-btn" onClick={onBoost}
+                  disabled={!canAquaSurge(metrics.aqua,metrics.boostCooldown,metrics.boostActiveTimer)}
+                  aria-label="Aqua fin surge"
+                  className="pointer-events-auto flex min-h-12 items-center gap-1 rounded-xl border border-cyan-300/70 bg-cyan-700 px-2 text-xs font-bold text-white shadow-md active:scale-95 disabled:bg-slate-900/95 disabled:text-slate-400">
+                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                  {metrics.boostActiveTimer>0?'Surging':metrics.boostCooldown>0?`Recharge ${Math.ceil(metrics.boostCooldown)}s`:'Fin surge'}
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={onAquaInteract}
