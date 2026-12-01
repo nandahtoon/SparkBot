@@ -1,0 +1,10 @@
+# SB-QA-02 — Regression protection and AI Studio integration guard
+
+Accepted baseline: `ccb959be192766af60444922102527006d9b25fb` (PR #65), 277 passing tests, zero failures/skips/cancellations/todos. The guard adds no runtime code or dependencies.
+
+- On pull requests and pushes to main, validate the critical file inventory, minimum size (70% of accepted byte size), total protected test corpus (90%), Android scripts/dependencies and real browser workflow invocations.
+- Run self-tests for the guard and require a complete TAP summary with at least 277 tests, all passing and zero fail/skip/cancel/todo. Preserve test process failure through pipefail.
+- The thresholds are conservative tripwires, not proof of behavioral parity or security. Legitimate large refactors must be isolated, independently reviewed, and update the baseline only with explicit owner approval and replacement coverage. Keep the accepted reference in history; do not lower thresholds merely to turn CI green.
+- Historical check: the destructive Studio commit `5e099fc4ea74635dbbc3da2b0708be145e7e0cb4` violates 14 protected file size floors. This is a historical tree metadata comparison, not execution of the new workflow against that commit.
+- Main was unprotected when inspected. Push CI detects but cannot prevent a direct Studio push; PR CI is advisory until GitHub rules require it. Recommend configuring main to require PRs and the verify check (plus browser review when applicable), no force pushes/deletions, owner review for workflow/guard/baseline changes, and removing Studio direct-main write access where supported. No branch rules are changed by this PR. A contributor able to edit CI can also remove the guard, so enforce review externally.
+- Studio workflow: sync main first, work on a branch, open a scoped PR, review all deletions, run exact revision CI, require physical acceptance for gameplay changes, merge only after gates pass. Preserve release HOLD, stable archive, save compatibility, rollback deployment. No production deploy or Android physical validation is performed here.
