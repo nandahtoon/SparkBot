@@ -148,6 +148,7 @@ import { createCurrentChannelScene } from './currentChannelScene';
 import { startCurrent,currentMove,currentGuide,deliverCurrent,currentComplete,currentSpeed } from '../game/spatialCurrent';
 import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaCurrentMultiplier,aquaComplete } from '../game/spatialAqua';
 import { startTideSurvey, tideGuide, interactTide } from '../game/spatialTideSurvey';
+import { advanceStorm, startStorm, stormComplete, stormGuide } from '../game/stormGuardian';
 import { companionPresentation, createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
   createDefaultLoadout,
@@ -2111,6 +2112,7 @@ export class UnifiedWorldController {
     const info = computeChassisInfo(this.chassis);
     const caps = derivePlanetCapabilities(info);
     this.planetMetrics = createInitialPlanetMetrics(caps);
+    if(mission === 'energy') this.planetMetrics.storm=startStorm();
     if(current){
       this.planetMetrics.current=startCurrent();this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
       this.currentScene?.update(this.planetMetrics.current,0);
@@ -4291,7 +4293,7 @@ export class UnifiedWorldController {
               this.spawnConfetti(core.group.position.x, core.group.position.y + 0.4, core.group.position.z, 22);
               SFX.crystal();
               this.setMood('happy', 1.2);
-              if (m.coresCollected >= m.totalCores && !m.gateUnlocked) {
+              if (m.coresCollected >= m.totalCores && !m.gateUnlocked && !m.storm) {
                 m.gateUnlocked = true;
                 pw.setGateUnlocked(true);
                 SFX.laserSolved();
@@ -4327,8 +4329,19 @@ export class UnifiedWorldController {
           }
 
           {
+            // Campaign guardian: collect all cores, then stabilize three distinct pads.
+            if (m.storm && m.coresCollected >= m.totalCores) {
+              const old=m.storm;
+              m.storm=advanceStorm(old,this.planetBotX,this.planetBotY,this.planetBotZ,getPlanetGroundY(this.planetBotX,this.planetBotZ),dt,true);
+              if(m.storm.stage!==old.stage){SFX.crystal();this.setMood('happy',0.8);}
+              pw.setStormStage(m.storm.stage);
+              if(stormComplete(m.storm)&&!m.gateUnlocked){
+                m.gateUnlocked=true;pw.setGateUnlocked(true);SFX.laserSolved();
+                this.spawnSparks(PLANET_EXIT_GATE.x,3.0,PLANET_EXIT_GATE.z,0x34d399,28);
+              }
+            }
             // Waypoint compass update
-            const guide = computePlanetObjectiveGuide(
+            const guide = (m.storm && m.coresCollected >= m.totalCores ? stormGuide(m.storm,this.planetBotX,this.planetBotZ) : null) ?? computePlanetObjectiveGuide(
               this.planetBotX,
               this.planetBotZ,
               remainingCores,

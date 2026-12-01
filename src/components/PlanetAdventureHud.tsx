@@ -22,6 +22,7 @@ import { PLANET_EQUIPMENT_META, type PlanetAdventureMetrics } from '../game/plan
 import { PartIcon } from './Icons';
 import type { SupplyAction } from '../game/spatialSupply';
 import { rescueTarget } from '../game/spatialRescue';
+import { STORM_STABILIZERS, STORM_HOLD_SECONDS } from '../game/stormGuardian';
 
 interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
@@ -182,6 +183,13 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           </div>
         )}
 
+        {metrics.storm && metrics.coresCollected >= metrics.totalCores && !metrics.gateUnlocked && (
+          <div data-testid="storm-guardian-status" className="flex h-8 items-center gap-1 rounded-xl border border-violet-400 bg-slate-950/95 px-2 text-[11px] font-bold text-violet-100 sm:h-9">
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Hold on pad · {metrics.storm.stage}/{STORM_STABILIZERS.length}</span>
+            <span className="tabular-nums">{Math.floor(100*metrics.storm.charge/STORM_HOLD_SECONDS)}%</span>
+          </div>
+        )}
         {metrics.current && (
           <div className="flex h-8 items-center gap-1.5 rounded-xl border border-cyan-400 bg-slate-900/94 px-2.5 text-xs font-black text-cyan-100 shadow-md sm:h-9">
             <span>{metrics.current.crossed.length}/3</span>
