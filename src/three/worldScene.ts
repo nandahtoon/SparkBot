@@ -2308,7 +2308,7 @@ export class UnifiedWorldController {
     if(this.planetMetrics.current)return;
     if(this.planetMetrics.aqua){
       const m=this.planetMetrics;
-      if(!canAquaSurge(m.aqua,m.boostCooldown,m.boostActiveTimer))return;
+      if(!m.aqua||!canAquaSurge(m.aqua,m.boostCooldown,m.boostActiveTimer))return;
       m.boostActiveTimer=AQUA_SURGE_SECONDS;
       m.boostCooldown=AQUA_SURGE_COOLDOWN;
       SFX.boost();this.setMood('boost',1.0);
