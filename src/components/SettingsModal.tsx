@@ -1,72 +1,171 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Bot,
+  ChevronDown,
+  ChevronUp,
+  Compass,
   Gauge,
   Lightbulb,
   Lock,
   MousePointerClick,
+  Play,
   Rabbit,
   SlidersHorizontal,
-  Sparkles,
+  Square,
   Timer,
   Turtle,
+  Vibrate,
   Volume2,
   VolumeX,
+  Waves,
   Wrench,
   X
 } from 'lucide-react';
 import type { AudioSettings } from '../game/audioConfig';
+import type { BiomeId } from '../game/biomes';
+import type { GraphicsQualityMode } from '../game/graphicsConfig';
+import {
+  BIOME_AMBIENCE_META,
+  normalizeBiomeAmbience,
+  type BiomeAmbienceMap
+} from '../game/soundscape';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsModalProps {
   visible: boolean;
   muted: boolean;
   audio: AudioSettings;
+  biomeAmbience?: BiomeAmbienceMap;
   gentleSpeed: boolean;
   lowGraphics: boolean;
+  graphicsQuality?: GraphicsQualityMode;
   challengeTimerEnabled: boolean;
   adaptiveHintsEnabled?: boolean;
   readAloudEnabled?: boolean;
+  idleChatterEnabled?: boolean;
+  hapticsEnabled?: boolean;
   onToggleMute: () => void;
   onChangeAudio: (next: Partial<AudioSettings>) => void;
+  onToggleBiomeAmbience?: (biomeId: BiomeId) => void;
+  onPreviewBiomeAmbience?: (biomeId: BiomeId, onEnded?: () => void) => boolean;
+  onStopBiomeAmbiencePreview?: () => void;
   onTestSfx: () => void;
   onTestUi: () => void;
   onTestVoice: () => void;
   onToggleSpeed: () => void;
   onToggleLowGraphics: () => void;
+  onChangeGraphicsQuality?: (mode: GraphicsQualityMode) => void;
   onToggleChallengeTimer: () => void;
   onToggleAdaptiveHints?: () => void;
   onToggleReadAloud?: () => void;
+  onToggleIdleChatter?: () => void;
+  onToggleHaptics?: () => void;
+  onReplayTutorial?: () => void;
   onOpenParentView?: () => void;
   onClose: () => void;
 }
+
+const QUALITY_OPTIONS: ReadonlyArray<{
+  mode: GraphicsQualityMode;
+  label: string;
+}> = [
+  { mode: 'auto', label: 'Auto' },
+  { mode: 'ultra', label: 'Ultra' },
+  { mode: 'balanced', label: 'Mid' },
+  { mode: 'eco', label: 'Eco' }
+];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   visible,
   muted,
   audio,
+  biomeAmbience,
   gentleSpeed,
   lowGraphics,
+  graphicsQuality,
   challengeTimerEnabled,
   adaptiveHintsEnabled = true,
   readAloudEnabled = false,
+  idleChatterEnabled = true,
+  hapticsEnabled = true,
   onToggleMute,
   onChangeAudio,
+  onToggleBiomeAmbience,
+  onPreviewBiomeAmbience,
+  onStopBiomeAmbiencePreview,
   onTestSfx,
   onTestUi,
   onTestVoice,
   onToggleSpeed,
   onToggleLowGraphics,
+  onChangeGraphicsQuality,
   onToggleChallengeTimer,
   onToggleAdaptiveHints,
   onToggleReadAloud,
+  onToggleIdleChatter,
+  onToggleHaptics,
+  onReplayTutorial,
   onOpenParentView,
   onClose
 }) => {
+  const [showBiomeAmbience, setShowBiomeAmbience] = useState(false);
+  const [previewingBiome, setPreviewingBiome] = useState<BiomeId | null>(null);
+
+  const stopPreview = useCallback(() => {
+    setPreviewingBiome(null);
+    onStopBiomeAmbiencePreview?.();
+  }, [onStopBiomeAmbiencePreview]);
+
+  useEffect(() => {
+    if (!visible) {
+      setShowBiomeAmbience(false);
+      stopPreview();
+    }
+  }, [visible, stopPreview]);
+
+  useEffect(() => {
+    if (muted && previewingBiome) {
+      stopPreview();
+    }
+  }, [muted, previewingBiome, stopPreview]);
+
+  useEffect(() => () => {
+    onStopBiomeAmbiencePreview?.();
+  }, [onStopBiomeAmbiencePreview]);
+
   if (!visible) return null;
+
+  const resolvedBiomeAmbience = normalizeBiomeAmbience(biomeAmbience);
+  const enabledBiomesCount = BIOME_AMBIENCE_META.filter(
+    (b) => resolvedBiomeAmbience[b.biomeId]
+  ).length;
+
+  const handleTogglePreview = (biomeId: BiomeId) => {
+    if (previewingBiome === biomeId) {
+      stopPreview();
+      return;
+    }
+    if (muted || !onPreviewBiomeAmbience) return;
+    setPreviewingBiome(biomeId);
+    const started = onPreviewBiomeAmbience(biomeId, () => {
+      setPreviewingBiome((cur) => (cur === biomeId ? null : cur));
+    });
+    if (!started) {
+      setPreviewingBiome(null);
+    }
+  };
 
   const sfxPct = Math.round(audio.sfxVolume * 100);
   const uiPct = Math.round(audio.uiVolume * 100);
   const voicePct = Math.round(audio.voiceVolume * 100);
+  const activeMode: GraphicsQualityMode = graphicsQuality ?? (lowGraphics ? 'eco' : 'auto');
+  const selectMode = (mode: GraphicsQualityMode) => {
+    if (onChangeGraphicsQuality) {
+      onChangeGraphicsQuality(mode);
+    } else if ((mode === 'eco') !== lowGraphics) {
+      onToggleLowGraphics();
+    }
+  };
 
   return (
     <div
@@ -80,18 +179,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     >
       <div
         id="settingsModalCard"
-        className="anim-pop touch-pan-y flex max-h-[92dvh] w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-3xl border-2 border-sky-400/70 bg-slate-900 p-4 text-slate-100 shadow-2xl sm:gap-4 sm:p-5"
+        className="anim-pop touch-pan-y flex max-h-[92dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-3xl border-2 border-sky-400/70 bg-slate-900 p-4 text-slate-100 shadow-2xl sm:p-5"
       >
-        {/* Header */}
+        {/* Clean Commercial Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-sky-400/60 bg-sky-500/20 text-sky-300">
               <SlidersHorizontal className="h-5 w-5" />
             </div>
-            <div>
-              <h2 className="text-lg font-black tracking-tight text-white">Audio & Workshop</h2>
-              <p className="text-xs font-medium text-slate-400">Mixer & learning controls</p>
-            </div>
+            <h2 className="text-lg font-black tracking-tight text-white">Settings</h2>
           </div>
 
           <button
@@ -104,257 +200,243 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        {/* Master Mute Toggle — Clearly Separate from Granular Sliders */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-slate-700 bg-slate-950/85 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
+        {/* Master Audio Switch + Icon-First Sliders */}
+        <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-slate-800 bg-slate-950/75 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
+                  muted
+                    ? 'border-rose-400/70 bg-rose-500/20 text-rose-300'
+                    : 'border-emerald-400/70 bg-emerald-500/20 text-emerald-300'
+                }`}
+              >
+                {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+              </div>
+              <span className="text-sm font-black text-white">Sound</span>
+            </div>
+
+            <button
+              id="masterMuteToggle"
+              type="button"
+              role="switch"
+              aria-checked={!muted}
+              aria-label="Master Mute Toggle"
+              onClick={onToggleMute}
+              className={`flex h-10 min-w-[78px] items-center justify-center rounded-xl border-2 px-3 text-xs font-black uppercase transition-transform active:scale-95 ${
                 muted
-                  ? 'border-rose-400/70 bg-rose-500/20 text-rose-300'
-                  : 'border-emerald-400/70 bg-emerald-500/20 text-emerald-300'
+                  ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                  : 'border-emerald-300 bg-emerald-500/25 text-emerald-200'
               }`}
             >
-              {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-            </div>
-            <div>
-              <div className="text-sm font-extrabold text-white">Master Audio</div>
-              <div className="text-xs font-medium text-slate-400">
-                {muted ? 'Muted (slider levels saved)' : 'All audio channels active'}
-              </div>
-            </div>
+              {muted ? 'OFF' : 'ON'}
+            </button>
           </div>
 
-          <button
-            id="masterMuteToggle"
-            type="button"
-            role="switch"
-            aria-checked={!muted}
-            aria-label="Master Mute Toggle"
-            onClick={onToggleMute}
-            className={`relative flex h-10 min-w-[82px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 text-xs font-black uppercase tracking-wide transition-transform active:scale-95 ${
-              muted
-                ? 'border-rose-400 bg-rose-500/25 text-rose-200'
-                : 'border-emerald-300 bg-emerald-500/25 text-emerald-200'
-            }`}
-          >
-            {muted ? 'Muted' : 'On'}
-          </button>
-        </div>
-
-        {/* Granular Channel Volume Sliders */}
-        <div
-          className={`flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-950/65 p-3.5 transition-opacity ${
-            muted ? 'opacity-70' : 'opacity-100'
-          }`}
-        >
-          {/* SFX Slider */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="sfxVolumeSlider"
-                className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300"
+          {/* 3 Compact Visual Channel Sliders */}
+          <div className={`flex flex-col gap-2 pt-1 transition-opacity ${muted ? 'opacity-55' : 'opacity-100'}`}>
+            <div className="flex items-center gap-2">
+              <Wrench className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <input
+                id="sfxVolumeSlider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={sfxPct}
+                aria-label="SFX Volume"
+                onChange={(e) => onChangeAudio({ sfxVolume: Number(e.target.value) / 100 })}
+                className="h-2.5 flex-1 cursor-pointer appearance-none rounded-lg bg-slate-800 accent-amber-400"
+              />
+              <span className="tabular w-9 text-right text-xs font-black text-slate-300">{sfxPct}%</span>
+              <button
+                type="button"
+                onClick={onTestSfx}
+                aria-label="Test SFX Volume"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/30 active:scale-95"
               >
-                <Wrench className="h-4 w-4" />
-                <span>SFX Volume</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <span className="tabular min-w-[40px] text-right text-xs font-black text-slate-200">
-                  {sfxPct}%
-                </span>
-                <button
-                  type="button"
-                  onClick={onTestSfx}
-                  aria-label="Test SFX Volume"
-                  className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200 hover:bg-amber-500/30 active:scale-95"
-                >
-                  Test
-                </button>
-              </div>
+                <Play className="h-3.5 w-3.5 fill-amber-300" />
+              </button>
             </div>
-            <input
-              id="sfxVolumeSlider"
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={sfxPct}
-              aria-label="SFX Volume"
-              onChange={(e) => onChangeAudio({ sfxVolume: Number(e.target.value) / 100 })}
-              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-amber-400"
-            />
-          </div>
 
-          {/* UI Interactions Slider */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="uiVolumeSlider"
-                className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-sky-300"
+            <div className="flex items-center gap-2">
+              <MousePointerClick className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+              <input
+                id="uiVolumeSlider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={uiPct}
+                aria-label="UI Volume"
+                onChange={(e) => onChangeAudio({ uiVolume: Number(e.target.value) / 100 })}
+                className="h-2.5 flex-1 cursor-pointer appearance-none rounded-lg bg-slate-800 accent-sky-400"
+              />
+              <span className="tabular w-9 text-right text-xs font-black text-slate-300">{uiPct}%</span>
+              <button
+                type="button"
+                onClick={onTestUi}
+                aria-label="Test UI Volume"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/60 bg-sky-500/15 text-sky-300 hover:bg-sky-500/30 active:scale-95"
               >
-                <MousePointerClick className="h-4 w-4" />
-                <span>UI Volume</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <span className="tabular min-w-[40px] text-right text-xs font-black text-slate-200">
-                  {uiPct}%
-                </span>
-                <button
-                  type="button"
-                  onClick={onTestUi}
-                  aria-label="Test UI Volume"
-                  className="rounded-lg border border-sky-400/50 bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/30 active:scale-95"
-                >
-                  Test
-                </button>
-              </div>
+                <Play className="h-3.5 w-3.5 fill-sky-300" />
+              </button>
             </div>
-            <input
-              id="uiVolumeSlider"
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={uiPct}
-              aria-label="UI Volume"
-              onChange={(e) => onChangeAudio({ uiVolume: Number(e.target.value) / 100 })}
-              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-sky-400"
-            />
-          </div>
 
-          {/* Robot Voice Slider */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="voiceVolumeSlider"
-                className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-emerald-300"
+            <div className="flex items-center gap-2">
+              <Bot className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+              <input
+                id="voiceVolumeSlider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={voicePct}
+                aria-label="Robot Voice Volume"
+                onChange={(e) => onChangeAudio({ voiceVolume: Number(e.target.value) / 100 })}
+                className="h-2.5 flex-1 cursor-pointer appearance-none rounded-lg bg-slate-800 accent-emerald-400"
+              />
+              <span className="tabular w-9 text-right text-xs font-black text-slate-300">{voicePct}%</span>
+              <button
+                type="button"
+                onClick={onTestVoice}
+                aria-label="Test Robot Voice"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-400/60 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30 active:scale-95"
               >
-                <Bot className="h-4 w-4" />
-                <span>Robot Voice</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <span className="tabular min-w-[40px] text-right text-xs font-black text-slate-200">
-                  {voicePct}%
-                </span>
-                <button
-                  type="button"
-                  onClick={onTestVoice}
-                  aria-label="Test Robot Voice"
-                  className="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/30 active:scale-95"
-                >
-                  Chirp
-                </button>
-              </div>
+                <Play className="h-3.5 w-3.5 fill-emerald-300" />
+              </button>
             </div>
-            <input
-              id="voiceVolumeSlider"
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={voicePct}
-              aria-label="Robot Voice Volume"
-              onChange={(e) => onChangeAudio({ voiceVolume: Number(e.target.value) / 100 })}
-              className="h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-emerald-400"
-            />
           </div>
         </div>
 
-        {/* Simulation Pace Row */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/65 px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="h-4 w-4 text-violet-300" />
-            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-200">
-              Robot Pace
-            </span>
+        <div className="rounded-2xl border border-slate-700 bg-slate-900 p-3 space-y-3">
+          {(['musicVolume','ambienceVolume'] as const).map(key=><label key={key} className="flex items-center gap-2 text-xs font-bold text-sky-100"><span className="w-24">{key==='musicVolume'?'Music':'Environment'}</span><input type="range" min={0} max={100} value={Math.round((audio[key]??0)*100)} aria-label={key==='musicVolume'?'Background Music Volume':'Environment Volume'} onChange={e=>onChangeAudio({[key]:Number(e.target.value)/100})} className="h-8 min-w-0 flex-1 accent-sky-400"/><span className="tabular-nums">{Math.round((audio[key]??0)*100)}%</span></label>)}
+        </div>
+
+        {/* Collapsible Biome Ambient Soundscape Layer Controls */}
+        {onToggleBiomeAmbience && (
+          <div className="flex flex-col rounded-2xl border-2 border-slate-800 bg-slate-950/75">
+            <button
+              id="biomeAmbienceToggle"
+              type="button"
+              aria-expanded={showBiomeAmbience}
+              onClick={() => setShowBiomeAmbience((prev) => !prev)}
+              className="flex min-h-12 w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-slate-900/70 active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-cyan-400/50 bg-cyan-500/15 text-cyan-300">
+                  <Waves className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <span className="text-xs font-black text-white">Biome Ambience</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="tabular text-[11px] font-black text-cyan-300">
+                  {enabledBiomesCount}/{BIOME_AMBIENCE_META.length}
+                </span>
+                {showBiomeAmbience ? (
+                  <ChevronUp className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                )}
+              </div>
+            </button>
+
+            {showBiomeAmbience && (
+              <div
+                data-testid="biome-ambience-drawer"
+                className="anim-pop flex flex-col gap-2 border-t border-slate-800 p-3"
+              >
+                {BIOME_AMBIENCE_META.map((biome) => {
+                  const enabled = resolvedBiomeAmbience[biome.biomeId];
+                  const isPreviewing = previewingBiome === biome.biomeId;
+                  return (
+                    <div
+                      key={biome.biomeId}
+                      data-testid={`biome-ambience-row-${biome.biomeId}`}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/90 px-2.5 py-2"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="h-3 w-3 shrink-0 rounded-full shadow-sm"
+                          style={{ backgroundColor: biome.accentCss }}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-black text-white">{biome.name}</div>
+                          <div className="truncate text-[11px] font-medium text-slate-400">
+                            {biome.chapterLabel} · {biome.cueLabel}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {onPreviewBiomeAmbience && (
+                          <button
+                            type="button"
+                            data-testid={`biome-preview-${biome.biomeId}`}
+                            disabled={muted}
+                            onClick={() => handleTogglePreview(biome.biomeId)}
+                            aria-label={
+                              isPreviewing
+                                ? `Stop ${biome.name} preview`
+                                : `Preview ${biome.name} ambience`
+                            }
+                            aria-pressed={isPreviewing}
+                            className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-transform active:scale-95 disabled:opacity-40 ${
+                              isPreviewing
+                                ? 'border-cyan-300 bg-cyan-500/25 text-cyan-200'
+                                : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-cyan-400'
+                            }`}
+                          >
+                            {isPreviewing ? (
+                              <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+                            ) : (
+                              <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
+
+                        <button
+                          id={`biomeAmbience-${biome.biomeId}`}
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={`${biome.name} Ambience`}
+                          onClick={() => onToggleBiomeAmbience(biome.biomeId)}
+                          className={`flex h-11 min-w-[60px] items-center justify-center rounded-xl border-2 px-2.5 text-[11px] font-black uppercase transition-colors active:scale-95 ${
+                            enabled
+                              ? 'border-emerald-300 bg-emerald-500/25 text-emerald-200'
+                              : 'border-slate-700 bg-slate-950 text-slate-400'
+                          }`}
+                        >
+                          {enabled ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
+        )}
+
+        {/* 2-Column Tactile Icon Toggle Grid (Zero Reading Needed) */}
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={onToggleSpeed}
             aria-label="Simulation Speed"
-            className={`flex h-9 items-center gap-2 rounded-xl border-2 px-3 text-xs font-black transition-transform active:scale-95 ${
+            className={`flex h-14 items-center justify-between gap-2 rounded-2xl border-2 px-3 transition-transform active:scale-95 ${
               gentleSpeed
-                ? 'border-emerald-400/80 bg-emerald-500/20 text-emerald-200'
-                : 'border-amber-400/80 bg-amber-500/20 text-amber-200'
+                ? 'border-emerald-400/75 bg-emerald-500/15 text-emerald-200'
+                : 'border-amber-400/75 bg-amber-500/15 text-amber-200'
             }`}
           >
-            {gentleSpeed ? (
-              <>
-                <Turtle className="h-4 w-4" />
-                <span>Gentle</span>
-              </>
-            ) : (
-              <>
-                <Rabbit className="h-4 w-4" />
-                <span>Fast</span>
-              </>
-            )}
+            <div className="flex items-center gap-2">
+              {gentleSpeed ? <Turtle className="h-5 w-5" /> : <Rabbit className="h-5 w-5" />}
+              <span className="text-xs font-black text-white">{gentleSpeed ? 'Slow' : 'Fast'}</span>
+            </div>
           </button>
-        </div>
-
-        {/* Low-Graphics Performance Mode Row */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/65 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                lowGraphics
-                  ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
-                  : 'border-slate-700 bg-slate-900 text-slate-300'
-              }`}
-            >
-              <Gauge className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-100">
-                Low-Graphics Mode
-              </div>
-              <div className="text-[11px] font-medium leading-tight text-slate-400">
-                {lowGraphics
-                  ? 'Reduced sparks, puffs & 3D effects'
-                  : 'Full sparks, puffs & 3D effects'}
-              </div>
-            </div>
-          </div>
-
-          <button
-            id="lowGraphicsToggle"
-            type="button"
-            role="switch"
-            aria-checked={lowGraphics}
-            aria-label="Low-Graphics Mode"
-            onClick={onToggleLowGraphics}
-            className={`flex h-9 min-w-[74px] shrink-0 items-center justify-center rounded-xl border-2 px-3 text-xs font-black uppercase tracking-wide transition-transform active:scale-95 ${
-              lowGraphics
-                ? 'border-cyan-300 bg-cyan-500/25 text-cyan-100'
-                : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-sky-400'
-            }`}
-          >
-            {lowGraphics ? 'On' : 'Off'}
-          </button>
-        </div>
-
-        {/* Optional Speed-Run Challenge Timer Row */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/65 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                challengeTimerEnabled
-                  ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                  : 'border-slate-700 bg-slate-900 text-slate-300'
-              }`}
-            >
-              <Timer className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-100">
-                Challenge Timer
-              </div>
-              <div className="text-[11px] font-medium leading-tight text-slate-400">
-                {challengeTimerEnabled
-                  ? 'Tracking level time for speed-run bonus bolts'
-                  : 'Optional HUD timer & speed-run bolt bonuses'}
-              </div>
-            </div>
-          </div>
 
           <button
             id="challengeTimerSettingsToggle"
@@ -363,41 +445,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             aria-checked={challengeTimerEnabled}
             aria-label="Challenge Timer"
             onClick={onToggleChallengeTimer}
-            className={`flex h-9 min-w-[74px] shrink-0 items-center justify-center rounded-xl border-2 px-3 text-xs font-black uppercase tracking-wide transition-transform active:scale-95 ${
+            className={`flex h-14 items-center justify-between gap-2 rounded-2xl border-2 px-3 transition-transform active:scale-95 ${
               challengeTimerEnabled
-                ? 'border-amber-300 bg-amber-500/25 text-amber-100'
-                : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-amber-300'
+                ? 'border-amber-300 bg-amber-500/20 text-amber-200'
+                : 'border-slate-700 bg-slate-950/70 text-slate-400'
             }`}
           >
-            {challengeTimerEnabled ? 'On' : 'Off'}
-          </button>
-        </div>
-
-        {/* Adaptive Hints Row */}
-        {onToggleAdaptiveHints && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/65 px-4 py-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                  adaptiveHintsEnabled
-                    ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
-                    : 'border-slate-700 bg-slate-900 text-slate-300'
-                }`}
-              >
-                <Lightbulb className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-100">
-                  Adaptive Hints
-                </div>
-                <div className="text-[11px] font-medium leading-tight text-slate-400">
-                  {adaptiveHintsEnabled
-                    ? '3-tier learning clues activate on retries'
-                    : 'Manual hints only'}
-                </div>
-              </div>
+            <div className="flex items-center gap-2">
+              <Timer className="h-5 w-5" aria-hidden="true" />
+              <span className="text-xs font-black text-white">Timer</span>
             </div>
+            <span className="text-[11px] font-black">{challengeTimerEnabled ? 'ON' : 'OFF'}</span>
+          </button>
 
+          {onToggleAdaptiveHints && (
             <button
               id="adaptiveHintsToggle"
               type="button"
@@ -405,42 +466,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               aria-checked={adaptiveHintsEnabled}
               aria-label="Adaptive Hints"
               onClick={onToggleAdaptiveHints}
-              className={`flex h-9 min-w-[74px] shrink-0 items-center justify-center rounded-xl border-2 px-3 text-xs font-black uppercase tracking-wide transition-transform active:scale-95 ${
+              className={`flex h-14 items-center justify-between gap-2 rounded-2xl border-2 px-3 transition-transform active:scale-95 ${
                 adaptiveHintsEnabled
-                  ? 'border-emerald-300 bg-emerald-500/25 text-emerald-100'
-                  : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-300'
+                  ? 'border-emerald-300 bg-emerald-500/20 text-emerald-200'
+                  : 'border-slate-700 bg-slate-950/70 text-slate-400'
               }`}
             >
-              {adaptiveHintsEnabled ? 'On' : 'Off'}
+              <div className="flex items-center gap-2">
+                <Lightbulb className="h-5 w-5" aria-hidden="true" />
+                <span className="text-xs font-black text-white">Hints</span>
+              </div>
+              <span className="text-[11px] font-black">{adaptiveHintsEnabled ? 'ON' : 'OFF'}</span>
             </button>
-          </div>
-        )}
+          )}
 
-        {/* Voice Read-Aloud Row */}
-        {onToggleReadAloud && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/65 px-4 py-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                  readAloudEnabled
-                    ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
-                    : 'border-slate-700 bg-slate-900 text-slate-300'
-                }`}
-              >
-                <Volume2 className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-slate-100">
-                  Auto Read-Aloud
-                </div>
-                <div className="text-[11px] font-medium leading-tight text-slate-400">
-                  {readAloudEnabled
-                    ? 'Automatically speaks new hints aloud'
-                    : 'Tap Listen anytime on hints & STEM cards'}
-                </div>
-              </div>
-            </div>
-
+          {onToggleReadAloud && (
             <button
               id="readAloudToggle"
               type="button"
@@ -448,40 +488,139 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               aria-checked={readAloudEnabled}
               aria-label="Auto Read-Aloud"
               onClick={onToggleReadAloud}
-              className={`flex h-9 min-w-[74px] shrink-0 items-center justify-center rounded-xl border-2 px-3 text-xs font-black uppercase tracking-wide transition-transform active:scale-95 ${
+              className={`flex h-14 items-center justify-between gap-2 rounded-2xl border-2 px-3 transition-transform active:scale-95 ${
                 readAloudEnabled
-                  ? 'border-sky-300 bg-sky-500/25 text-sky-100'
-                  : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-sky-300'
+                  ? 'border-sky-300 bg-sky-500/20 text-sky-200'
+                  : 'border-slate-700 bg-slate-950/70 text-slate-400'
               }`}
             >
-              {readAloudEnabled ? 'On' : 'Off'}
-            </button>
-          </div>
-        )}
-
-        {/* Grown-Ups Progress View Entry */}
-        {onOpenParentView && (
-          <button
-            id="settingsOpenParentBtn"
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenParentView();
-            }}
-            className="flex h-12 w-full items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-800/85 px-4 text-left transition-colors hover:border-sky-400 active:scale-[0.99]"
-          >
-            <div className="flex items-center gap-2.5">
-              <Lock className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
-              <div>
-                <div className="text-xs font-black text-white">Grown-Ups · Progress View</div>
-                <div className="text-[11px] text-slate-400">
-                  8-pillar STEM mastery, resilience & JSON report
-                </div>
+              <div className="flex items-center gap-2">
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
+                <span className="text-xs font-black text-white">Voice</span>
               </div>
-            </div>
-            <span className="shrink-0 text-xs font-black text-sky-300">Open</span>
-          </button>
-        )}
+              <span className="text-[11px] font-black">{readAloudEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+
+          {onToggleHaptics && (
+            <button
+              id="hapticsToggle"
+              type="button"
+              role="switch"
+              aria-checked={hapticsEnabled}
+              aria-label="Haptic Vibration"
+              onClick={onToggleHaptics}
+              className={`flex h-14 items-center justify-between gap-2 rounded-2xl border-2 px-3 transition-transform active:scale-95 ${
+                hapticsEnabled
+                  ? 'border-fuchsia-300 bg-fuchsia-500/20 text-fuchsia-200'
+                  : 'border-slate-700 bg-slate-950/70 text-slate-400'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Vibrate className="h-5 w-5" aria-hidden="true" />
+                <span className="text-xs font-black text-white">Vibe</span>
+              </div>
+              <span className="text-[11px] font-black">{hapticsEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+
+          {onToggleIdleChatter && (
+            <button
+              id="idleChatterToggle"
+              type="button"
+              role="switch"
+              aria-checked={idleChatterEnabled}
+              aria-label="Robot Idle Chatter"
+              onClick={onToggleIdleChatter}
+              className={`flex h-14 items-center justify-between gap-2 rounded-2xl border-2 px-3 transition-transform active:scale-95 ${
+                idleChatterEnabled
+                  ? 'border-emerald-300 bg-emerald-500/20 text-emerald-200'
+                  : 'border-slate-700 bg-slate-950/70 text-slate-400'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <Bot className="h-5 w-5" aria-hidden="true" />
+                <span className="text-xs font-black text-white">Bot Hum</span>
+              </div>
+              <span className="text-[11px] font-black">{idleChatterEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Graphics Quality Segmented Bar */}
+        <div className="flex flex-col gap-2 rounded-2xl border border-slate-800 bg-slate-950/65 p-3">
+          <div className="flex items-center gap-2 text-xs font-black text-slate-200">
+            <Gauge className="h-4 w-4 text-sky-300" aria-hidden="true" />
+            <span>Graphics</span>
+          </div>
+          <div
+            id="graphicsQualityGroup"
+            role="radiogroup"
+            aria-label="Graphics Quality"
+            className="grid grid-cols-4 gap-1.5 rounded-xl bg-slate-900 p-1"
+          >
+            {QUALITY_OPTIONS.map((opt) => {
+              const selected = activeMode === opt.mode;
+              return (
+                <button
+                  key={opt.mode}
+                  id={opt.mode === 'eco' ? 'lowGraphicsToggle' : `graphicsQuality-${opt.mode}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => selectMode(opt.mode)}
+                  className={`h-10 whitespace-nowrap rounded-lg px-2 text-xs font-black transition-all active:scale-95 ${
+                    selected
+                      ? opt.mode === 'eco'
+                        ? 'border border-cyan-300/80 bg-cyan-500/25 text-cyan-100'
+                        : opt.mode === 'ultra'
+                          ? 'border border-amber-300/80 bg-amber-500/25 text-amber-100'
+                          : 'border border-sky-300/80 bg-sky-500/25 text-sky-100'
+                      : 'border border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Install Android / Mobile App Row */}
+        <PWAInstallButton variant="settings" />
+
+        {/* Compact Footer Action Pair: Tutorial & Grown-Ups */}
+        <div className="grid grid-cols-2 gap-2">
+          {onReplayTutorial && (
+            <button
+              id="settingsReplayTutorialBtn"
+              type="button"
+              onClick={() => {
+                onClose();
+                onReplayTutorial();
+              }}
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-amber-400/55 bg-amber-500/15 px-3 text-xs font-black text-amber-200 transition-colors hover:border-amber-300 active:scale-95"
+            >
+              <Compass className="h-4.5 w-4.5 shrink-0 text-amber-300" aria-hidden="true" />
+              <span>Tutorial</span>
+            </button>
+          )}
+
+          {onOpenParentView && (
+            <button
+              id="settingsOpenParentBtn"
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenParentView();
+              }}
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-slate-700 bg-slate-800 px-3 text-xs font-black text-sky-200 transition-colors hover:border-sky-400 active:scale-95"
+            >
+              <Lock className="h-4.5 w-4.5 shrink-0 text-sky-300" aria-hidden="true" />
+              <span>Grown-Ups</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

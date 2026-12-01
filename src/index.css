@@ -23,6 +23,7 @@ html, body, #root {
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .webgl-canvas-mount {
@@ -44,6 +45,18 @@ html, body, #root {
 
 .safe-bottom {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.safe-left {
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+}
+
+.safe-right {
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+}
+
+button {
+  touch-action: manipulation;
 }
 
 button:focus-visible,
@@ -108,8 +121,14 @@ input:focus-visible {
 }
 
 @keyframes flameFlicker {
-  0%, 100% { transform: scale(1) rotate(-4deg); }
-  50% { transform: scale(1.12) rotate(4deg); }
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 2px rgba(251, 146, 60, 0.35));
+  }
+  50% {
+    transform: scale(1.12);
+    filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8));
+  }
 }
 
 @keyframes rewardHop {
@@ -234,7 +253,8 @@ input:focus-visible {
 }
 
 .anim-flame-flicker {
-  animation: flameFlicker 1.5s ease-in-out infinite;
+  animation: flameFlicker 2.2s ease-in-out infinite;
+  will-change: transform, filter;
 }
 
 .anim-reward-hop {
@@ -362,6 +382,333 @@ input:focus-visible {
   animation: milestoneBannerSlide 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes dropZoneShiftOptimal {
+  0%, 100% {
+    border-color: rgba(52, 211, 153, 0.68);
+    background-color: rgba(6, 78, 59, 0.22);
+    box-shadow: inset 0 0 14px rgba(52, 211, 153, 0.14), 0 0 10px rgba(16, 185, 129, 0.12);
+  }
+  50% {
+    border-color: rgba(34, 211, 238, 0.72);
+    background-color: rgba(8, 51, 68, 0.28);
+    box-shadow: inset 0 0 18px rgba(34, 211, 238, 0.18), 0 0 12px rgba(34, 211, 238, 0.16);
+  }
+}
+
+@keyframes dropZoneShiftBalanced {
+  0%, 100% {
+    border-color: rgba(56, 189, 248, 0.56);
+    background-color: rgba(12, 74, 110, 0.18);
+    box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.1);
+  }
+  50% {
+    border-color: rgba(129, 140, 248, 0.62);
+    background-color: rgba(49, 46, 129, 0.2);
+    box-shadow: inset 0 0 14px rgba(129, 140, 248, 0.14);
+  }
+}
+
+@keyframes dropZoneShiftSuboptimal {
+  0%, 100% {
+    border-color: rgba(251, 191, 36, 0.72);
+    background-color: rgba(120, 53, 15, 0.22);
+    box-shadow: inset 0 0 14px rgba(251, 191, 36, 0.15), 0 0 10px rgba(245, 158, 11, 0.12);
+  }
+  50% {
+    border-color: rgba(251, 113, 133, 0.76);
+    background-color: rgba(136, 19, 55, 0.24);
+    box-shadow: inset 0 0 18px rgba(251, 113, 133, 0.18), 0 0 12px rgba(244, 63, 94, 0.16);
+  }
+}
+
+@keyframes dropZonePreviewPulse {
+  0%, 100% {
+    transform: scale(1);
+    filter: brightness(1.04);
+  }
+  50% {
+    transform: scale(1.008);
+    filter: brightness(1.14);
+  }
+}
+
+.anim-dropzone-optimal {
+  transition: border-color 320ms ease, background-color 320ms ease, box-shadow 320ms ease;
+  animation: dropZoneShiftOptimal 4.6s ease-in-out infinite;
+}
+
+.anim-dropzone-balanced {
+  transition: border-color 320ms ease, background-color 320ms ease, box-shadow 320ms ease;
+  animation: dropZoneShiftBalanced 5.2s ease-in-out infinite;
+}
+
+.anim-dropzone-suboptimal {
+  transition: border-color 320ms ease, background-color 320ms ease, box-shadow 320ms ease;
+  animation: dropZoneShiftSuboptimal 3.6s ease-in-out infinite;
+}
+
+.anim-dropzone-preview-optimal {
+  animation: dropZoneShiftOptimal 1.8s ease-in-out infinite, dropZonePreviewPulse 1.4s ease-in-out infinite;
+}
+
+.anim-dropzone-preview-balanced {
+  animation: dropZoneShiftBalanced 2s ease-in-out infinite, dropZonePreviewPulse 1.5s ease-in-out infinite;
+}
+
+.anim-dropzone-preview-suboptimal {
+  animation: dropZoneShiftSuboptimal 1.6s ease-in-out infinite, dropZonePreviewPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes codeBlockMagneticSnap {
+  0% {
+    transform: translateY(-4px) scale(0.9);
+    filter: brightness(1.06);
+  }
+  44% {
+    transform: translateY(0) scale(1.095);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.58), 0 0 0 2px rgba(125, 211, 252, 0.72);
+    filter: brightness(1.14);
+  }
+  74% {
+    transform: translateY(0) scale(0.985);
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.25);
+    filter: brightness(1.03);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes slotMagneticCatch {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.016);
+    filter: brightness(1.16);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes magneticGhostSlotIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  60% {
+    opacity: 0.95;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+.anim-block-magnetic-snap {
+  animation: codeBlockMagneticSnap 320ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
+  will-change: transform;
+}
+
+.anim-slot-magnetic-catch {
+  animation: slotMagneticCatch 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-magnetic-ghost-slot {
+  animation: magneticGhostSlotIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tutorialSpotlightPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.96;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 1;
+  }
+}
+
+@keyframes tutorialDashFlow {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+
+@keyframes tutorialCardIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.anim-tutorial-spotlight {
+  animation: tutorialSpotlightPulse 1.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-tutorial-dash {
+  animation: tutorialDashFlow 1.1s linear infinite;
+}
+
+.anim-tutorial-card {
+  animation: tutorialCardIn 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes hudRobotBounceIn {
+  0% {
+    opacity: 0.55;
+    transform: translateY(5px) scale(0.82);
+  }
+  52% {
+    opacity: 1;
+    transform: translateY(-2.5px) scale(1.09);
+  }
+  78% {
+    transform: translateY(1px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.anim-hud-robot-bounce {
+  animation: hudRobotBounceIn 420ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes travelBannerIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes travelJetFlame {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scaleX(0.88) scaleY(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.22) scaleY(1.08);
+  }
+}
+
+@keyframes travelSparkTrail {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-24px, var(--spark-y, -4px), 0) scale(0.25);
+  }
+}
+
+@keyframes travelBeaconPulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+}
+
+.anim-travel-banner {
+  animation: travelBannerIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.anim-jet-flame {
+  animation: travelJetFlame 180ms ease-in-out infinite;
+  transform-origin: right center;
+}
+
+.anim-travel-spark {
+  animation: travelSparkTrail 420ms ease-out infinite;
+}
+
+.anim-biome-beacon {
+  animation: travelBeaconPulse 650ms ease-in-out infinite;
+}
+
+@keyframes portraitSyncGlow {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 var(--sync-glow-color, rgba(56, 189, 248, 0));
+  }
+  28% {
+    transform: scale(1.045);
+    box-shadow: 0 0 22px 4px var(--sync-glow-color, rgba(56, 189, 248, 0.55));
+  }
+  68% {
+    transform: scale(0.992);
+    box-shadow: 0 0 12px 1px var(--sync-glow-color, rgba(56, 189, 248, 0.25));
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 var(--sync-glow-color, rgba(56, 189, 248, 0));
+  }
+}
+
+@keyframes portraitSyncPingRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.78;
+  }
+  65% {
+    transform: scale(1.28);
+    opacity: 0.28;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes portraitSyncSheen {
+  0% {
+    transform: translateX(-135%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translateX(145%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.anim-portrait-sync-glow {
+  animation: portraitSyncGlow 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, box-shadow;
+}
+
+.anim-portrait-sync-ping {
+  animation: portraitSyncPingRing 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.anim-portrait-sync-sheen {
+  animation: portraitSyncSheen 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-bob,
   .anim-pop,
@@ -384,7 +731,27 @@ input:focus-visible {
   .anim-tooltip-pop,
   .anim-milestone-particle,
   .anim-milestone-halo,
-  .anim-milestone-banner {
+  .anim-milestone-banner,
+  .anim-dropzone-optimal,
+  .anim-dropzone-balanced,
+  .anim-dropzone-suboptimal,
+  .anim-dropzone-preview-optimal,
+  .anim-dropzone-preview-balanced,
+  .anim-dropzone-preview-suboptimal,
+  .anim-block-magnetic-snap,
+  .anim-slot-magnetic-catch,
+  .anim-magnetic-ghost-slot,
+  .anim-tutorial-spotlight,
+  .anim-tutorial-dash,
+  .anim-tutorial-card,
+  .anim-hud-robot-bounce,
+  .anim-travel-banner,
+  .anim-jet-flame,
+  .anim-travel-spark,
+  .anim-biome-beacon,
+  .anim-portrait-sync-glow,
+  .anim-portrait-sync-ping,
+  .anim-portrait-sync-sheen {
     animation: none !important;
     transition: none !important;
   }

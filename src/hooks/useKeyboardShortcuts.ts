@@ -27,6 +27,8 @@ interface UseKeyboardShortcutsOptions {
   setWorkshopAutoSpin: (v: boolean) => void;
   setMode: (m: WorldMode) => void;
   setPaused: (updater: (prev: boolean) => boolean) => void;
+  onUndoCode?: () => void;
+  onRedoCode?: () => void;
 }
 
 export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
@@ -53,7 +55,9 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
     setShowMap,
     setWorkshopAutoSpin,
     setMode,
-    setPaused
+    setPaused,
+    onUndoCode,
+    onRedoCode
   } = opts;
 
   useEffect(() => {
@@ -112,6 +116,20 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
         return;
       }
 
+      if (mode === 'CODE_3D' && !paused && !showMap && (e.ctrlKey || e.metaKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          onUndoCode?.();
+          return;
+        }
+        if ((k === 'z' && e.shiftKey) || k === 'y') {
+          e.preventDefault();
+          onRedoCode?.();
+          return;
+        }
+      }
+
       if (mode === 'ACTION_RUN_3D' && !paused) {
         if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') {
           e.preventDefault();
@@ -153,6 +171,11 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
         } else if (e.key === 'Shift') {
           e.preventDefault();
           worldRef.current?.triggerPlanetBoost();
+        } else if (k === 'q') {
+          if(!e.repeat)worldRef.current?.changePlanetAquaHeight(-1);
+        } else if (k === 'r') {
+          e.preventDefault();
+          if(!e.repeat){worldRef.current?.interactPlanetRescue();worldRef.current?.interactPlanetTide();worldRef.current?.interactPlanetAqua();worldRef.current?.deliverPlanetCurrent();}
         } else if (k === 'e' || k === 'f') {
           e.preventDefault();
           worldRef.current?.firePlanetLaser();
@@ -210,6 +233,8 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
     showProfile,
     showSandbox,
     showSettings,
-    worldRef
+    worldRef,
+    onUndoCode,
+    onRedoCode
   ]);
 }

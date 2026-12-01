@@ -8,6 +8,7 @@ import {
   canPlacePartInSlot,
   cloneChassis,
   cloneCircuitGrid,
+  computeBotEvolutionInfo,
   computeChassisInfo,
   computeGhostPreviewPlan,
   countBlocks,
@@ -15,6 +16,7 @@ import {
   createEmptyChassis,
   DECAL_LABELS,
   deleteSavedPaintTheme,
+  detectEvolutionTierUpgrade,
   evaluateBonusStar,
   generateDailyChallenge,
   getActiveDailyStreak,
@@ -22,7 +24,9 @@ import {
   getLevelById,
   getTutorialStep,
   LEVELS,
+  levelHasDynamicHazards,
   normalizeAudioSettings,
+  normalizeBiomeAmbience,
   normalizeBotCharacter,
   normalizeBotTheme,
   normalizePaintConfig,
@@ -38,7 +42,10 @@ import {
   type ActionDashMetrics,
   type AudioSettings,
   type BotCharacterId,
+  type BotEvolutionInfo,
+  type BotEvolutionTier,
   type BotThemeId,
+  type CharacterRigSyncEvent,
   type ChassisGrid,
   type CircuitGrid,
   type CodeBlock,
@@ -60,6 +67,7 @@ import {
   renameSaveProfile,
   validateProfileName
 } from './game/profileStorage';
+import { dismissSplashScreen, updateSplashProgress } from './game/splashScreen';
 import {
   createRosterSlot,
   deleteRosterSlot,
@@ -70,22 +78,54 @@ import {
 } from './game/profileRoster';
 import { SFX } from './game/audio';
 import { SPEECH } from './game/readAloud';
+import { chapterIntroVoice, missionVoice } from './game/characterGuidance';
+import { intensityForWorldMode, soundscapeFor } from './game/soundscape';
+import { getJourneyPreview } from './game/journey';
+import { canEnterCampaign,createMissionTravel,type MissionTravel } from './game/adventureMap';
+import { MissionTravelOverlay } from './components/MissionTravelOverlay';
+import { getBiomeForLevel, type BiomeId } from './game/biomes';
 import { getPartPlacementSoundProfile } from './game/partAudio';
 import {
+  normalizeGraphicsQualityMode,
+  type GraphicsQualityMode
+} from './game/graphicsConfig';
+import {
+  BOT_QUICK_EMOTES,
   pickCharacterSwitchResponse,
+  pickCountdownResponse,
   pickCustomPaintResponse,
+  pickDeterminedResponse,
+  pickGentleRetryResponse,
+  pickIdleWorkshopResponse,
   pickInstallResponse,
   pickPaintResponse,
+  pickQuickEmoteResponse,
+  pickSurprisedResponse,
   pickThemeEquipResponse,
   pickThemeSaveResponse,
   pickTouchResponse,
+  type BotQuickEmoteId,
   type RobotSpeechEvent,
-  type RobotTouchZone
+  type RobotTouchZone,
+  type WallEPhraseId
 } from './game/robotVoice';
 import {
   classifyCodeBlockFeedback,
   type CodeComplexityTier
 } from './game/codeFeedback';
+import { buildLivePathPreview } from './game/pathPreview';
+import {
+  buildPredictBeforeRunQuestion,
+  shouldPromptPredictQuiz,
+  type PredictQuizQuestion
+} from './game/predictQuiz';
+import {
+  createEmptyProgramHistory,
+  pushProgramHistory,
+  redoProgramHistory,
+  undoProgramHistory,
+  type ProgramHistoryState
+} from './game/programHistory';
 import {
   evaluateSpeedRunBonus,
   getLevelTimeTargets,
@@ -98,15 +138,23 @@ import {
   SANDBOX_MAX_SAVED,
   sandboxDraftToLevelDef
 } from './game/sandboxCodec';
-import type { SandboxMissionDraft } from './game/engine';
+import type { BotTransformMode, SandboxMissionDraft } from './game/engine';
 import type { UnifiedWorldController, WorldMode } from './three/worldScene';
+import { getNextCodeCameraPreset, type CodeCameraPreset } from './three/codeCamera';
 import type { HeadScreenPoint, SlotScreenPoint } from './three/robotRig';
 import { TitleOverlay } from './components/TitleOverlay';
+import { getMissionLearningGoal, getRecommendedCampaignLevel } from './game/missionCurriculum';
+import { getCollectionRequirement, getMissionObjectiveLabel, getSurveyStations, isMissionComplete, requiresMissionCircuit } from './game/missionObjectives';
+import { getMissionPrototype } from './game/missionPrototypes';
+import { getOceanPresentation } from './game/oceanPresentation';
 import { TopHud, type MoodCue } from './components/TopHud';
 import { BuildDock } from './components/BuildDock';
 import { PaintBoothDock } from './components/PaintBoothDock';
 import { BotProfileModal } from './components/BotProfileModal';
 import { CodeDock } from './components/CodeDock';
+import { DirectDriveDock } from './components/DirectDriveDock';
+import { supportsDirectDrive, startDirectDrive, appendDriveAction, type DriveSession, type DriveAction } from './game/directDrive';
+import { PredictBeforeRunCard } from './components/PredictBeforeRunCard';
 import { ActionRunHud, CircuitOverlay } from './components/CircuitAndActionHud';
 import {
   LevelMapModal,
@@ -115,11 +163,19 @@ import {
   type VictorySpeedRunSummary
 } from './components/Modals';
 import { GhostHand } from './components/GhostHand';
+import { GuidedTutorialOverlay } from './components/GuidedTutorialOverlay';
 import { ConceptDemoPopover, type DemoRequest } from './components/ConceptDemoPopover';
 import { SettingsModal } from './components/SettingsModal';
 import { RobotSpeechBubble } from './components/RobotSpeechBubble';
+import {
+  resolveMissionTutorialStep,
+  shouldShowMissionTutorial,
+  type MissionTutorialStepId
+} from './game/missionTutorial';
 import type { GameRoomRoundSummary } from './components/GameRoomModal';
 import { PlanetAdventureHud } from './components/PlanetAdventureHud';
+import { getSpatialMission, getSpatialMissionKind } from './game/spatialMissionPolicy';
+import {requiresSpatialExpedition,beginEnergyExpedition,canFinishEnergyExpedition,createSpatialEntry,spatialStarterChassis,awardSpatialClear,type EnergyExpeditionSession} from './game/energyExpedition';
 import { AdaptiveHintBanner } from './components/AdaptiveHintBanner';
 import type { ArcadeGameId } from './game/arcadeGames';
 import {
@@ -130,6 +186,7 @@ import {
   getUnlockedFactCardsForLevel,
   normalizeLearningTelemetry,
   recordLevelAttemptResult,
+  STORY_CHAPTERS,
   syncStreakWithShieldsOnCompletion,
   syncStreakWithShieldsOnLogin,
   type AcademyBadgeProgress,
@@ -150,6 +207,33 @@ import {
 import type { WorkshopCameraControls } from './components/WorkshopOrbitStrip';
 import { useChallengeTimer } from './hooks/useChallengeTimer';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useAndroidBackButton } from './hooks/useAndroidBackButton';
+import { HAPTICS, type AndroidBackAction } from './game/androidApp';
+import { BoltShopModal, QuestBoardModal } from './components/ShopAndQuestsModal';
+import {
+  claimMasteryQuest,
+  countClaimableQuests,
+  incrementQuestCounters,
+  normalizePlayerLoadout,
+  normalizeQuestCounters,
+  purchaseShopItem,
+  toggleEquipShopItem,
+  type PlayerLoadout
+} from './game/shopAndQuests';
+import {
+  DEBUG_MISSIONS,
+  debugMissionToLevelDef,
+  getDebugMissionById
+} from './game/debugMissions';
+
+function programHasBlockType(blocks: CodeBlock[], targetType: CodeBlock['type']): boolean {
+  for (const blk of blocks) {
+    if (blk.type === targetType) return true;
+    if (blk.children && programHasBlockType(blk.children, targetType)) return true;
+    if (blk.elseChildren && programHasBlockType(blk.elseChildren, targetType)) return true;
+  }
+  return false;
+}
 
 const TrophyShelfModal = React.lazy(() =>
   import('./components/TrophyShelfModal').then((m) => ({ default: m.TrophyShelfModal }))
@@ -192,8 +276,11 @@ export default function App() {
   const [roster, setRoster] = useState<ProfileRosterState>(() => initialSessionRef.current!.roster);
 
   const [mode, setMode] = useState<WorldMode>('TITLE');
+  const [juniorSession, setJuniorSession] = useState(false);
   const [paused, setPaused] = useState(false);
   const [showMap, setShowMap] = useState(false);
+  const [missionTravel,setMissionTravel]=useState<MissionTravel|null>(null);
+  const finishMissionTravel=useCallback(()=>setMissionTravel(null),[]);
   const [showTrophies, setShowTrophies] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -201,6 +288,11 @@ export default function App() {
   const [showParentDashboard, setShowParentDashboard] = useState(false);
   const [showSandbox, setShowSandbox] = useState(false);
   const [showClassCode, setShowClassCode] = useState(false);
+  const [showShop, setShowShop] = useState(false);
+  const [showQuests, setShowQuests] = useState(false);
+  const [mapInitialTab, setMapInitialTab] = useState<'story' | 'debug'>('story');
+  const [shopPreviewLoadout, setShopPreviewLoadout] = useState<PlayerLoadout | null>(null);
+  const [lastDebugBoltReward, setLastDebugBoltReward] = useState(0);
   const [trophyInitialTab, setTrophyInitialTab] = useState<'badges' | 'facts'>('badges');
   const [adaptiveHintTier, setAdaptiveHintTier] = useState<0 | AdaptiveHintTier>(0);
   const [, setMaxHintTierUsed] = useState<0 | AdaptiveHintTier>(0);
@@ -216,12 +308,14 @@ export default function App() {
   const [selectedPaintPart, setSelectedPaintPart] = useState<PaintPartKey>('chassis');
   const [activeDemo, setActiveDemo] = useState<DemoRequest | null>(null);
   const [upgradedPillars, setUpgradedPillars] = useState<AcademyPillarId[]>([]);
+  const [upgradedEvolution, setUpgradedEvolution] = useState<BotEvolutionInfo | null>(null);
   const [milestoneCelebration, setMilestoneCelebration] =
     useState<MilestoneCelebrationEvent | null>(null);
   const [webglLost, setWebglLost] = useState(false);
   const [workshopAutoSpin, setWorkshopAutoSpin] = useState(false);
   const [inspect3D, setInspect3D] = useState(false);
   const [installPhase, setInstallPhase] = useState<'idle' | 'working' | 'celebrating'>('idle');
+  const [characterRigSync, setCharacterRigSync] = useState<CharacterRigSyncEvent | null>(null);
   const [robotSpeech, setRobotSpeech] = useState<(RobotSpeechEvent & { id: number }) | null>(null);
   const [headPoint, setHeadPoint] = useState<HeadScreenPoint | null>(null);
 
@@ -236,7 +330,13 @@ export default function App() {
   const codeFeedbackTimerRef = useRef<number | null>(null);
   const codeFeedbackCountRef = useRef(0);
   const lastHeadRef = useRef<HeadScreenPoint | null>(null);
+  const lastInteractionAtRef = useRef<number>(Date.now());
+  const idlePhaseSentRef = useRef<'none' | 'hum' | 'sleepy'>('none');
+  const voiceSampleIdxRef = useRef(0);
+  const robotSpeechRef = useRef<(RobotSpeechEvent & { id: number }) | null>(null);
+  robotSpeechRef.current = robotSpeech;
   const [lastCodeFeedbackTier, setLastCodeFeedbackTier] = useState<CodeComplexityTier | null>(null);
+  const [codeCameraPreset, setCodeCameraPreset] = useState<CodeCameraPreset>('overview');
   const [lastPlacement, setLastPlacement] = useState<{
     id: number;
     part: PartId;
@@ -251,15 +351,38 @@ export default function App() {
 
   const [chassis, setChassis] = useState<ChassisGrid>(() => createEmptyChassis());
   const [program, setProgram] = useState<CodeBlock[]>([]);
+  const [drive, setDrive] = useState<DriveSession|null>(null);
+  const driveRef = useRef<DriveSession|null>(null);
+  const syncDrive = useCallback((next:DriveSession|null)=>{driveRef.current=next;setDrive(next);},[]);
+  const cancelDrive = useCallback(()=>{if(driveRef.current){syncDrive(null);worldRef.current?.stopSimulation();}},[syncDrive]);
+  useEffect(()=>{if(mode!=='SIMULATING'&&driveRef.current)syncDrive(null);},[mode,syncDrive]);
+  const [functionBody, setFunctionBody] = useState<CodeBlock[]>([]);
+  const [programHistory, setProgramHistory] = useState<ProgramHistoryState>(() =>
+    createEmptyProgramHistory()
+  );
+  const [showPathPreview, setShowPathPreview] = useState<boolean>(true);
+  const [hoveredCodeBlockId, setHoveredCodeBlockId] = useState<string | null>(null);
   const [circuitGrid, setCircuitGrid] = useState<CircuitGrid>(() => cloneCircuitGrid(LEVELS[0].circuit));
   const [slotPoints, setSlotPoints] = useState<SlotScreenPoint[]>([]);
   const [selectedPart, setSelectedPart] = useState<PartId | null>(null);
   const [ghostHelp, setGhostHelp] = useState<boolean>(false);
+  const [tutorialDismissed, setTutorialDismissed] = useState<boolean>(false);
+  const [tutorialForceActive, setTutorialForceActive] = useState<boolean>(false);
+  const [tutorialAckSteps, setTutorialAckSteps] = useState<Set<MissionTutorialStepId>>(
+    () => new Set()
+  );
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
+  const [activeCallerBlockId, setActiveCallerBlockId] = useState<string | null>(null);
   const [activeSimResult, setActiveSimResult] = useState<SimResult | null>(null);
   const [activeSimStepIdx, setActiveSimStepIdx] = useState<number>(-1);
   const [simPaused, setSimPaused] = useState(false);
   const [simAwaitingStep, setSimAwaitingStep] = useState(false);
+  const [pendingPredictQuiz, setPendingPredictQuiz] = useState<{
+    question: PredictQuizQuestion;
+    sim: SimResult;
+    levelKey: string;
+  } | null>(null);
+  const [predictPromptedLevelKey, setPredictPromptedLevelKey] = useState<string | null>(null);
   const [moodCue, setMoodCue] = useState<MoodCue | null>(null);
   const [lastSimCrystals, setLastSimCrystals] = useState<{ collected: number; total: number }>({
     collected: 0,
@@ -267,10 +390,21 @@ export default function App() {
   });
   const [actionMetrics, setActionMetrics] = useState<ActionDashMetrics | null>(null);
   const [planetMetrics, setPlanetMetrics] = useState<PlanetAdventureMetrics | null>(null);
+  const [spatialVictory,setSpatialVictory]=useState(false);
   const [planetSummary, setPlanetSummary] = useState<GameRoomRoundSummary | null>(null);
   const planetKeysRef = useRef<Set<string>>(new Set());
+  const energyExpeditionRef=useRef<EnergyExpeditionSession|null>(null);
+  const planetCompletionConsumedRef=useRef(false);
+  useEffect(()=>{
+    if(mode!=='PLANET_ADVENTURE_3D'){energyExpeditionRef.current=null;planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);}
+    else if(paused){planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);}
+  },[mode,paused]);
 
   const normalizedAudio = useMemo(() => normalizeAudioSettings(save.audio), [save.audio]);
+  const normalizedBiomeAmbience = useMemo(
+    () => normalizeBiomeAmbience(save.biomeAmbience),
+    [save.biomeAmbience]
+  );
   const activeCharacter = useMemo(
     () => normalizeBotCharacter(save.botCharacter),
     [save.botCharacter]
@@ -287,11 +421,18 @@ export default function App() {
     () => normalizeProfileName(save.profileName),
     [save.profileName]
   );
-  const lowGraphics = Boolean(save.lowGraphics);
-  const challengeTimerEnabled = Boolean(save.challengeTimerEnabled);
+  const graphicsQuality = useMemo(
+    () => normalizeGraphicsQualityMode(save.graphicsQuality, save.lowGraphics),
+    [save.graphicsQuality, save.lowGraphics]
+  );
+  const lowGraphics = graphicsQuality === 'eco';
+  const challengeTimerEnabled = !juniorSession && !currentLevel.isPrototype && Boolean(save.challengeTimerEnabled);
+  useEffect(() => { if (mode === 'TITLE') setJuniorSession(false); }, [mode]);
   const [circuitSolvedFreeze, setCircuitSolvedFreeze] = useState(false);
   const [lastVictorySpeedRun, setLastVictorySpeedRun] =
     useState<VictorySpeedRunSummary | null>(null);
+  const [evolutionPreviewTier, setEvolutionPreviewTier] = useState<BotEvolutionTier | null>(null);
+  const [transformModePreview, setTransformModePreview] = useState<BotTransformMode | null>(null);
 
   const currentSandboxDraft = useMemo(
     () => normalizeSandboxDraft(save.sandbox || createDefaultSandboxDraft()),
@@ -314,6 +455,16 @@ export default function App() {
     return save.bestTimes?.[key] ?? null;
   }, [currentLevel, save.bestTimes]);
 
+  const activeLoadout = useMemo(() => normalizePlayerLoadout(save.loadout), [save.loadout]);
+  const activeQuestCounters = useMemo(
+    () => normalizeQuestCounters(save.questCounters),
+    [save.questCounters]
+  );
+  const claimableQuestsCount = useMemo(
+    () => countClaimableQuests(activeQuestCounters, save.claimedQuestIds || []),
+    [activeQuestCounters, save.claimedQuestIds]
+  );
+
   const isChallengeTimerRunning =
     challengeTimerEnabled &&
     !circuitSolvedFreeze &&
@@ -326,6 +477,8 @@ export default function App() {
     !showParentDashboard &&
     !showSandbox &&
     !showClassCode &&
+    !showShop &&
+    !showQuests &&
     (mode === 'BUILD_3D' ||
       mode === 'CODE_3D' ||
       mode === 'SIMULATING' ||
@@ -346,18 +499,42 @@ export default function App() {
   // Sync master mute + granular channel volume sliders (+ Web Speech Read-Aloud)
   useEffect(() => {
     SFX.applySettings(save.muted, normalizedAudio);
+    SFX.setBiomeAmbience(normalizedBiomeAmbience);
     SPEECH.applySettings(save.muted, normalizedAudio.voiceVolume);
-  }, [save.muted, normalizedAudio]);
+  }, [save.muted, normalizedAudio, normalizedBiomeAmbience]);
+
+  useEffect(()=>{
+    const sync=()=>{
+      SFX.setSoundscape(document.hidden||paused?null:soundscapeFor(getBiomeForLevel(currentLevel).id,mode,showGameRoom));
+      SFX.setSoundscapeIntensity(intensityForWorldMode(mode,paused));
+    };
+    sync();document.addEventListener('visibilitychange',sync);
+    return ()=>document.removeEventListener('visibilitychange',sync);
+  },[currentLevel,mode,showGameRoom,paused]);
+  useEffect(()=>()=>SFX.setSoundscape(null),[]);
+  useEffect(()=>{
+    SFX.setActiveCharacter(activeCharacter);
+    SPEECH.setCharacter(activeCharacter);
+  },[activeCharacter]);
+  useEffect(()=>{
+    const sync=()=>SFX.setNarrationActive(SPEECH.getSnapshot().speaking);
+    sync();return SPEECH.subscribe(sync);
+  },[]);
 
   useEffect(() => {
     SPEECH.setEnabled(Boolean(save.readAloudEnabled));
   }, [save.readAloudEnabled]);
 
-  // Sync low-graphics mode with 3D world & document attribute
   useEffect(() => {
-    worldRef.current?.setLowGraphics(lowGraphics);
+    HAPTICS.setEnabled(save.hapticsEnabled !== false);
+  }, [save.hapticsEnabled]);
+
+  // Sync adaptive graphics quality mode with 3D world & document attribute
+  useEffect(() => {
+    worldRef.current?.setGraphicsQualityMode(graphicsQuality);
     document.body.dataset.lowGraphics = lowGraphics ? 'true' : 'false';
-  }, [lowGraphics]);
+    document.body.dataset.graphicsQuality = graphicsQuality;
+  }, [graphicsQuality, lowGraphics]);
 
   // Keep 3D bot character & Paint Booth materials declaratively synced with React state
   useEffect(() => {
@@ -367,6 +544,10 @@ export default function App() {
   useEffect(() => {
     worldRef.current?.setPaintConfig(activePaintConfig, null);
   }, [activePaintConfig]);
+
+  useEffect(() => {
+    worldRef.current?.setPlayerLoadout(shopPreviewLoadout || activeLoadout, false);
+  }, [activeLoadout, shopPreviewLoadout]);
 
   useEffect(() => {
     return () => {
@@ -420,8 +601,107 @@ export default function App() {
     }, 2600);
   }, []);
 
+  const handleQuickRobotEmote = useCallback(
+    (emoteId: BotQuickEmoteId) => {
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+      const def = BOT_CHARACTERS[activeCharacter];
+      const emoteDef = BOT_QUICK_EMOTES.find((e) => e.id === emoteId) ?? BOT_QUICK_EMOTES[0];
+      HAPTICS.trigger('tap');
+      worldRef.current?.setMood(emoteDef.threeMood, emoteDef.threeDuration, emoteDef.spawnBurst);
+      triggerRobotSpeech(
+        pickQuickEmoteResponse(emoteId, def.voicePitch, touchCounterRef.current++, def.accentCss)
+      );
+    },
+    [activeCharacter, triggerRobotSpeech]
+  );
+
+  // Track user activity & emit cozy idle workshop chatter when SparkBot waits calmly
+  useEffect(() => {
+    const bump = () => {
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+    };
+    window.addEventListener('pointerdown', bump, { passive: true });
+    window.addEventListener('keydown', bump, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', bump);
+      window.removeEventListener('keydown', bump);
+    };
+  }, []);
+
+  useEffect(() => {
+    const calmMode =
+      mode === 'TITLE' || mode === 'BUILD_3D' || mode === 'CODE_3D' || mode === 'PAINT_BOOTH';
+    const modalOpen =
+      paused ||
+      showMap ||
+      showTrophies ||
+      showSettings ||
+      showProfile ||
+      showGameRoom ||
+      showParentDashboard ||
+      showSandbox ||
+      showClassCode ||
+      showShop ||
+      showQuests ||
+      Boolean(pendingPredictQuiz);
+    if (!calmMode || modalOpen || save.muted || save.idleChatterEnabled === false) return;
+
+    const timer = window.setInterval(() => {
+      if (document.hidden || SPEECH.getSnapshot().speaking) return;
+      const idleMs = Date.now() - lastInteractionAtRef.current;
+      const def = BOT_CHARACTERS[activeCharacter];
+      if (idleMs >= 32000 && idlePhaseSentRef.current !== 'sleepy') {
+        idlePhaseSentRef.current = 'sleepy';
+        triggerRobotSpeech(
+          pickIdleWorkshopResponse('sleepy', def.voicePitch, touchCounterRef.current++, def.accentCss)
+        );
+        worldRef.current?.setMood('sleepy', 2.8, false);
+      } else if (idleMs >= 15000 && idlePhaseSentRef.current === 'none') {
+        idlePhaseSentRef.current = 'hum';
+        triggerRobotSpeech(
+          pickIdleWorkshopResponse('hum', def.voicePitch, touchCounterRef.current++, def.accentCss)
+        );
+      }
+    }, 2000);
+
+    return () => window.clearInterval(timer);
+  }, [
+    activeCharacter,
+    mode,
+    paused,
+    pendingPredictQuiz,
+    save.idleChatterEnabled,
+    save.muted,
+    showClassCode,
+    showGameRoom,
+    showMap,
+    showParentDashboard,
+    showProfile,
+    showQuests,
+    showSandbox,
+    showSettings,
+    showShop,
+    showTrophies,
+    triggerRobotSpeech
+  ]);
+
   const handleCodeBlockPlaced = useCallback(
     ({ block, nestingDepth }: { block: CodeBlock; nestingDepth: number }) => {
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+      const placeKind =
+        block.type === 'WAIT'
+          ? 'wait'
+          : block.type === 'LOOP' || block.type === 'IF' || block.type === 'CALL_FUNC'
+            ? 'control'
+            : block.type === 'JUMP' || block.type === 'BOOST'
+              ? 'dynamic'
+              : 'move';
+      const stackSize = countBlocks(stateRef.current.program, stateRef.current.functionBody);
+      SFX.blockPlace(placeKind, Math.max(1, stackSize));
+
       const fb = classifyCodeBlockFeedback(block.type, nestingDepth, block.condition);
       worldRef.current?.triggerCodeBlockFeedback(fb);
       setLastCodeFeedbackTier(fb.tier);
@@ -463,24 +743,51 @@ export default function App() {
   }, [mode, paused]);
 
   const beginLevel = useCallback(
-    (lvl: LevelDef, preserveChassis = false) => {
-      setCurrentLevel(lvl);
-      const nextChassis = preserveChassis ? chassis : createEmptyChassis();
+    (lvl: LevelDef, preserveChassis = false, junior = false, codingChallenge = false) => {
+      cancelDrive();
+      energyExpeditionRef.current=null;
+      planetCompletionConsumedRef.current=false;
+      setSpatialVictory(false);
+      planetKeysRef.current.clear();
+      SPEECH.stop();
+      setMissionTravel(null);
+      setJuniorSession(junior);
+      const hasStarterChassis = Boolean(lvl.starterChassis);
+      const startInCode = Boolean((lvl.isDebug || lvl.isPrototype || lvl.objective) && hasStarterChassis);
+      const spatialEntry=!codingChallenge&&!junior&&worldRef.current?createSpatialEntry(lvl):null;
+      const nextChassis = spatialEntry?spatialStarterChassis(lvl):hasStarterChassis
+        ? lvl.starterChassis!.map((row) => [...row])
+        : preserveChassis
+          ? chassis
+          : createEmptyChassis();
+      const nextProgram = lvl.starterProgram ? lvl.starterProgram.map((b) => ({ ...b })) : [];
+      const nextFunctionBody = lvl.starterFunctionBody
+        ? lvl.starterFunctionBody.map((b) => ({ ...b }))
+        : [];
       const nextCircuit = cloneCircuitGrid(lvl.circuit);
+
+      setCurrentLevel(lvl);
       setChassis(nextChassis);
-      setProgram([]);
+      setProgram(nextProgram);
+      setFunctionBody(nextFunctionBody);
+      setProgramHistory(createEmptyProgramHistory());
+      setHoveredCodeBlockId(null);
       setCircuitGrid(nextCircuit);
       setSelectedPart(null);
       setLastPlacement(null);
       setLastCodeFeedbackTier(null);
       setActiveBlockId(null);
+      setActiveCallerBlockId(null);
       setActiveSimResult(null);
       setActiveSimStepIdx(-1);
       setSimPaused(false);
       setSimAwaitingStep(false);
+      setPendingPredictQuiz(null);
+      setPredictPromptedLevelKey(null);
       setMoodCue(null);
       setActiveDemo(null);
       setUpgradedPillars([]);
+      setLastDebugBoltReward(0);
       setPaused(false);
       setShowMap(false);
       setShowTrophies(false);
@@ -490,6 +797,9 @@ export default function App() {
       setShowParentDashboard(false);
       setShowSandbox(false);
       setShowClassCode(false);
+      setShowShop(false);
+      setShowQuests(false);
+      setShopPreviewLoadout(null);
       setTrophyInitialTab('badges');
       setAdaptiveHintTier(0);
       setMaxHintTierUsed(0);
@@ -502,6 +812,7 @@ export default function App() {
       setLastFailedSim(null);
       setBugFixerEarned(false);
       setNewlyUnlockedFacts([]);
+      setUpgradedEvolution(null);
       setMilestoneCelebration(null);
       if (milestoneTimerRef.current !== null) {
         window.clearTimeout(milestoneTimerRef.current);
@@ -515,42 +826,161 @@ export default function App() {
       setLastVictorySpeedRun(null);
       setPlanetMetrics(null);
       setPlanetSummary(null);
-      setMode('BUILD_3D');
-      setGhostHelp(lvl.id === 1 && !save.tutorialDone);
+      const initialMode: WorldMode = spatialEntry?'PLANET_ADVENTURE_3D':startInCode ? 'CODE_3D' : 'BUILD_3D';
+      setMode(initialMode);
+      setTutorialDismissed(false);
+      setTutorialAckSteps(new Set());
+      if (
+        lvl.id !== 1 ||
+        lvl.isDaily ||
+        lvl.isBonus ||
+        lvl.isSandbox ||
+        lvl.isClassCode ||
+        lvl.isDebug
+      ) {
+        setTutorialForceActive(false);
+      }
+      setGhostHelp(false);
       worldRef.current?.setLevel(lvl);
       worldRef.current?.setWorkshopAutoSpin(false);
       worldRef.current?.resetWorkshopView();
       worldRef.current?.updateChassis(nextChassis, null);
-      worldRef.current?.setMode('BUILD_3D');
+      if(spatialEntry&&worldRef.current){
+        energyExpeditionRef.current=spatialEntry;
+        worldRef.current.startPlanetAdventure(save.gentleSpeed,getSpatialMissionKind(lvl));
+      }else worldRef.current?.setMode(initialMode);
+      SFX.unlock();
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+      const def = BOT_CHARACTERS[activeCharacter];
+      if (lvl.id > 1 || lvl.isDebug || lvl.isBoss || lvl.isDaily) {
+        worldRef.current?.setMood('determined', 1.4, false);
+        triggerRobotSpeech(
+          pickDeterminedResponse(def.voicePitch, touchCounterRef.current++, def.accentCss)
+        );
+      } else {
+        SFX.speakWallE('greeting', def.voicePitch, touchCounterRef.current++);
+      }
     },
-    [chassis, resetTimer, save.tutorialDone]
+    [activeCharacter, chassis, resetTimer, triggerRobotSpeech, cancelDrive, save.gentleSpeed]
+  );
+
+  const livePathPreview = useMemo(
+    () => buildLivePathPreview(currentLevel, chassis, program, functionBody),
+    [chassis, currentLevel, functionBody, program]
   );
 
   // Refs for WebGL callbacks so canvas never unmounts
-  const stateRef = useRef({ mode, circuitGrid, currentLevel, chassis, program, save });
-  stateRef.current = { mode, circuitGrid, currentLevel, chassis, program, save };
+  const stateRef = useRef({
+    mode,
+    circuitGrid,
+    currentLevel,
+    chassis,
+    program,
+    functionBody,
+    save,
+    juniorSession,
+    livePathPreview,
+    showPathPreview
+  });
+  stateRef.current = {
+    mode,
+    circuitGrid,
+    currentLevel,
+    chassis,
+    program,
+    functionBody,
+    save,
+    juniorSession,
+    livePathPreview,
+    showPathPreview
+  };
 
-  const handleCircuitCellTap = useCallback((r: number, c: number) => {
-    const cur = stateRef.current;
-    if (cur.mode !== 'CIRCUIT_3D') return;
-    const cell = cur.circuitGrid[r]?.[c];
-    if (!cell || (cell.type !== 'mirror' && cell.type !== 'splitter')) return;
+  const applyProgramChange = useCallback(
+    (nextProgram: CodeBlock[]) => {
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+      setProgramHistory((prevHist) => pushProgramHistory(prevHist, program, nextProgram));
+      setProgram(nextProgram);
+      setMoodCue(null);
+      setFailingBlockId(null);
+    },
+    [program]
+  );
 
-    const nextGrid = cloneCircuitGrid(cur.circuitGrid);
-    nextGrid[r][c].rot = nextGrid[r][c].rot === 0 ? 1 : 0;
-    setCircuitGrid(nextGrid);
-    worldRef.current?.setCircuitGrid(nextGrid);
-    SFX.mirror();
+  const handleUndoProgram = useCallback(() => {
+    const res = undoProgramHistory(programHistory, program);
+    if (!res.changed) return;
+    SFX.uiTick();
+    HAPTICS.trigger('tap');
+    setProgramHistory(res.history);
+    setProgram(res.program);
+    setHoveredCodeBlockId(null);
+    setMoodCue(null);
+    setFailingBlockId(null);
+  }, [program, programHistory]);
 
-    const trace = traceCircuit(nextGrid);
-    if (trace.solved) {
-      SFX.laserSolved();
-      worldRef.current?.setMood('happy', 2.4);
+  const handleRedoProgram = useCallback(() => {
+    const res = redoProgramHistory(programHistory, program);
+    if (!res.changed) return;
+    SFX.uiTick();
+    HAPTICS.trigger('tap');
+    setProgramHistory(res.history);
+    setProgram(res.program);
+    setHoveredCodeBlockId(null);
+    setMoodCue(null);
+    setFailingBlockId(null);
+  }, [program, programHistory]);
+
+  useEffect(() => {
+    worldRef.current?.setLivePathPreview(livePathPreview, showPathPreview && !pendingPredictQuiz && !drive);
+  }, [livePathPreview, showPathPreview, pendingPredictQuiz, drive]);
+
+  useEffect(() => {
+    worldRef.current?.setHoveredCodeBlock(mode === 'CODE_3D' ? hoveredCodeBlockId : null);
+  }, [hoveredCodeBlockId, mode]);
+
+  const finalizeMissionVictory = useCallback(
+    (sim: SimResult, completedCircuit?: ReturnType<typeof traceCircuit>, drivenCommands?: CodeBlock[], expedition?:{session:EnergyExpeditionSession;metrics:PlanetAdventureMetrics}) => {
+      const current = stateRef.current;
+      const cur = drivenCommands ? {...current,program:drivenCommands,functionBody:[]} : current;
+      const isDebug = Boolean(cur.currentLevel.isDebug);
+      if (cur.currentLevel.objective && !isMissionComplete(cur.currentLevel, sim, completedCircuit)) return;
+      if(requiresSpatialExpedition(cur.currentLevel)){
+        if(!expedition){
+          const session=beginEnergyExpedition(cur.currentLevel,sim,drivenCommands);
+          const world=worldRef.current;
+          if(!session||!world||energyExpeditionRef.current)return;
+          energyExpeditionRef.current=session;
+          planetCompletionConsumedRef.current=false;
+          setPlanetSummary(null);setShowGameRoom(false);setMoodCue(null);planetKeysRef.current.clear();SPEECH.stop();
+          world.updateChassis(cur.chassis,null);
+          world.startPlanetAdventure(cur.save.gentleSpeed,getSpatialMissionKind(cur.currentLevel));
+          setMode('PLANET_ADVENTURE_3D');
+          return; // No campaign reward until all five expedition cores and exit are verified.
+        }
+        if(!canFinishEnergyExpedition(cur.currentLevel,expedition.session,expedition.metrics))return;
+      }
+      if (isDebug || cur.currentLevel.objective?.kind === 'repair') {
+        SFX.bugSquashed();
+      } else {
+        SFX.laserSolved();
+      }
+      HAPTICS.trigger('victory');
+      worldRef.current?.triggerCompanionCelebrate();
       setCircuitSolvedFreeze(true);
+      if (cur.currentLevel.isPrototype) {
+        setLastSimCrystals({collected:sim.collectedCrystals,total:sim.totalCrystals});
+        setMode('VICTORY');
+        worldRef.current?.setMode('VICTORY');
+        return; // Practice only: no campaign stars, currency, telemetry or mastery writes.
+      }
 
       const info = computeChassisInfo(cur.chassis);
-      const blkCount = countBlocks(cur.program);
-      const sim = simulateProgram(cur.currentLevel, cur.chassis, cur.program);
+      const blkCount = countBlocks(
+        cur.program,
+        cur.currentLevel.functionUnlocked ? cur.functionBody : undefined
+      );
       const starRes = calculateStars(
         cur.currentLevel,
         info.cost,
@@ -560,7 +990,7 @@ export default function App() {
       );
       const isBonusStar = evaluateBonusStar(cur.currentLevel, starRes);
 
-      const timerEnabled = Boolean(cur.save.challengeTimerEnabled);
+      const timerEnabled = !cur.juniorSession && Boolean(cur.save.challengeTimerEnabled);
       const speedRunEval = evaluateSpeedRunBonus(
         levelElapsedRef.current,
         cur.currentLevel,
@@ -584,8 +1014,18 @@ export default function App() {
       }
 
       setLastSimCrystals({ collected: sim.collectedCrystals, total: sim.totalCrystals });
-      const fixedBug = hadPriorFailRef.current;
-      setBugFixerEarned(fixedBug);
+      const fixedBug = hadPriorFailRef.current || isDebug;
+      setBugFixerEarned(!isDebug && hadPriorFailRef.current);
+
+      const debugId = cur.currentLevel.debugMissionId;
+      const alreadySolvedDebug = Boolean(debugId && cur.save.debugCompleted?.[debugId]);
+      const debugBolts = isDebug
+        ? alreadySolvedDebug
+          ? 20
+          : cur.currentLevel.debugBoltReward || 45
+        : 0;
+      setLastDebugBoltReward(debugBolts);
+
       const levelFacts = getUnlockedFactCardsForLevel(cur.currentLevel.id);
       const debugFact = fixedBug ? getFactCardById('debugging_mindset') : null;
       const candidateFacts = debugFact ? [...levelFacts, debugFact] : levelFacts;
@@ -595,7 +1035,8 @@ export default function App() {
         cur.currentLevel,
         cur.chassis,
         cur.program,
-        sim
+        sim,
+        cur.functionBody
       );
       if (fixedBug) {
         mastery.next.bugsDebugged = (mastery.next.bugsDebugged || 0) + 1;
@@ -611,16 +1052,78 @@ export default function App() {
       setNewlyUnlockedFacts(unlocks.newlyUnlockedFacts);
       setUpgradedPillars(unlocks.newlyUpgradedBadges.map((b) => b.id));
 
+      let upgradedEvo: BotEvolutionInfo | null = null;
+      if (
+        !cur.currentLevel.isDaily &&
+        !cur.currentLevel.isSandbox &&
+        !cur.currentLevel.isClassCode &&
+        !cur.currentLevel.isDebug
+      ) {
+        const prevTotalStars = computeTotalStarsEarned(cur.save);
+        if (cur.currentLevel.isBonus) {
+          const oldRec = cur.save.bonusStars[cur.currentLevel.id];
+          const oldStars = typeof oldRec === 'object' ? oldRec.stars : typeof oldRec === 'number' ? oldRec : 0;
+          const oldBonus = typeof oldRec === 'object' ? oldRec.bonusStar : false;
+          const simulatedSave: SaveProfile = {
+            ...cur.save,
+            bonusStars: {
+              ...cur.save.bonusStars,
+              [cur.currentLevel.id]: {
+                stars: Math.max(oldStars, starRes.stars),
+                bonusStar: oldBonus || isBonusStar
+              }
+            }
+          };
+          upgradedEvo = detectEvolutionTierUpgrade(prevTotalStars, computeTotalStarsEarned(simulatedSave));
+        } else {
+          const simulatedSave: SaveProfile = {
+            ...cur.save,
+            stars: {
+              ...cur.save.stars,
+              [cur.currentLevel.id]: Math.max(cur.save.stars[cur.currentLevel.id] || 0, starRes.stars)
+            }
+          };
+          upgradedEvo = detectEvolutionTierUpgrade(prevTotalStars, computeTotalStarsEarned(simulatedSave));
+        }
+      }
+      setUpgradedEvolution(upgradedEvo);
+
+      const usedLoop =
+        programHasBlockType(cur.program, 'LOOP') || programHasBlockType(cur.functionBody, 'LOOP');
+      const usedIf =
+        programHasBlockType(cur.program, 'IF') || programHasBlockType(cur.functionBody, 'IF');
+      const usedFunc = programHasBlockType(cur.program, 'CALL_FUNC');
+
       setSave((prev) => {
         const mergedFacts = Array.from(
           new Set([...(prev.unlockedFactIds || []), ...newFactIds])
         );
+        const baseBolts = isDebug ? debugBolts : 50 + (hadPriorFailRef.current ? 15 : 0);
+        const nextDebugCompleted = { ...(prev.debugCompleted || {}) };
+        if (debugId) {
+          nextDebugCompleted[debugId] = true;
+        }
+        const nextQuestCounters = incrementQuestCounters(
+          normalizeQuestCounters(prev.questCounters),
+          {
+            missionsCleared: 1,
+            bugsSquashed: isDebug ? 1 : 0,
+            loopsUsed: usedLoop ? 1 : 0,
+            conditionalsUsed: usedIf ? 1 : 0,
+            functionsUsed: usedFunc ? 1 : 0,
+            crystalsCollected: sim.collectedCrystals,
+            dailyCleared: cur.currentLevel.isDaily ? 1 : 0
+          }
+        );
+
         const next: SaveProfile = {
           ...prev,
           stars: { ...prev.stars },
           bonusStars: { ...prev.bonusStars },
+          debugCompleted: nextDebugCompleted,
+          questCounters: nextQuestCounters,
           tutorialDone: true,
-          totalBolts: prev.totalBolts + 50 + speedRunEval.bonusBolts + (fixedBug ? 15 : 0),
+          totalBolts: prev.totalBolts + baseBolts + speedRunEval.bonusBolts,
           passes: prev.passes + 1,
           skillStats: mastery.next,
           unlockedFactIds: mergedFacts,
@@ -651,8 +1154,12 @@ export default function App() {
             stars: Math.max(oldStars, starRes.stars),
             bonusStar: oldBonus || isBonusStar
           };
-        } else if (cur.currentLevel.isSandbox || cur.currentLevel.isClassCode) {
-          // Custom Sandbox & Classroom Code runs award bolts/telemetry without altering campaign stars
+        } else if (
+          cur.currentLevel.isSandbox ||
+          cur.currentLevel.isClassCode ||
+          cur.currentLevel.isDebug
+        ) {
+          // Debug, Sandbox & Classroom Code runs award bolts/quests/telemetry without altering story stars
         } else {
           next.stars[cur.currentLevel.id] = Math.max(
             prev.stars[cur.currentLevel.id] || 0,
@@ -666,19 +1173,51 @@ export default function App() {
         return next;
       });
 
-      window.setTimeout(() => {
+      const showVictory=()=>{
         setMode('VICTORY');
         worldRef.current?.setMode('VICTORY');
+        SFX.victoryStars(starRes.stars);
+        if (upgradedEvo) {
+          worldRef.current?.triggerEvolutionUpgradeEffect(upgradedEvo.tier);
+          SFX.milestoneUnlock('both');
+        }
         if (unlocks.shouldCelebrate) {
           triggerMilestoneCelebration(unlocks.newlyUnlockedFacts, unlocks.newlyUpgradedBadges);
         }
-      }, 650);
-    }
-  }, [triggerMilestoneCelebration]);
+      };
+      if(drivenCommands) showVictory(); else if(expedition) showVictory(); else window.setTimeout(showVictory,650);
+    },
+    [levelElapsedRef, setLevelElapsedMs, triggerMilestoneCelebration]
+  );
+
+  const handleCircuitCellTap = useCallback(
+    (r: number, c: number) => {
+      const cur = stateRef.current;
+      if (cur.mode !== 'CIRCUIT_3D') return;
+      const cell = cur.circuitGrid[r]?.[c];
+      if (!cell || (cell.type !== 'mirror' && cell.type !== 'splitter')) return;
+
+      const nextGrid = cloneCircuitGrid(cur.circuitGrid);
+      nextGrid[r][c].rot = nextGrid[r][c].rot === 0 ? 1 : 0;
+      setCircuitGrid(nextGrid);
+      worldRef.current?.setCircuitGrid(nextGrid);
+      SFX.mirror();
+      HAPTICS.trigger('tap');
+
+      const trace = traceCircuit(nextGrid);
+      if (trace.solved) {
+        const sim = simulateProgram(cur.currentLevel, cur.chassis, cur.program, cur.functionBody);
+        finalizeMissionVictory(sim, trace);
+      }
+    },
+    [finalizeMissionVictory]
+  );
 
   const handleSimProgress = useCallback((idx: number, ev: SimEvent) => {
     setActiveBlockId(ev.blockId);
+    setActiveCallerBlockId(ev.callerBlockId || null);
     setActiveSimStepIdx(idx);
+    SFX.stepTick(idx);
   }, []);
 
   const handleSimPauseChange = useCallback((isPaused: boolean, awaitingStep: boolean) => {
@@ -686,25 +1225,42 @@ export default function App() {
     setSimAwaitingStep(awaitingStep);
   }, []);
 
-  const handleSimComplete = useCallback((res: SimResult) => {
-    setActiveBlockId(null);
-    setActiveSimResult(null);
-    setActiveSimStepIdx(-1);
-    setSimPaused(false);
-    setSimAwaitingStep(false);
-    setLastSimCrystals({ collected: res.collectedCrystals, total: res.totalCrystals });
-    if (res.status === 'win') {
-      setFailingBlockId(null);
-      setLastFailedSim(null);
-      setAdaptiveHintTier(0);
-      setMoodCue({ mood: 'happy' });
-      window.setTimeout(() => {
-        setMoodCue(null);
-        setMode('CIRCUIT_3D');
-        worldRef.current?.setMode('CIRCUIT_3D');
-      }, 850);
-      return;
-    }
+  const handleSimComplete = useCallback(
+    (res: SimResult) => {
+      const direct=driveRef.current;
+      if(direct){
+        if(!direct.busy||direct.result!==res)return;
+        setActiveBlockId(null);setActiveCallerBlockId(null);setActiveSimResult(null);setActiveSimStepIdx(-1);
+        setSimPaused(false);setSimAwaitingStep(false);
+        if(res.status==='win'){
+          syncDrive(null);
+          finalizeMissionVictory(res,undefined,direct.commands);
+        }else syncDrive({...direct,busy:false});
+        return;
+      }
+      setActiveBlockId(null);
+      setActiveCallerBlockId(null);
+      setActiveSimResult(null);
+      setActiveSimStepIdx(-1);
+      setSimPaused(false);
+      setSimAwaitingStep(false);
+      setLastSimCrystals({ collected: res.collectedCrystals, total: res.totalCrystals });
+      if (res.status === 'win') {
+        setFailingBlockId(null);
+        setLastFailedSim(null);
+        setAdaptiveHintTier(0);
+        setMoodCue({ mood: 'happy' });
+        if (!requiresMissionCircuit(stateRef.current.currentLevel)) {
+          finalizeMissionVictory(res);
+          return;
+        }
+        window.setTimeout(() => {
+          setMoodCue(null);
+          setMode('CIRCUIT_3D');
+          worldRef.current?.setMode('CIRCUIT_3D');
+        }, 850);
+        return;
+      }
 
     const lastEv = res.events[res.events.length - 1];
     setFailingBlockId(lastEv?.blockId || null);
@@ -726,7 +1282,7 @@ export default function App() {
       });
     }
 
-    setSave((prev) => {
+    if (!cur.currentLevel.isPrototype) setSave((prev) => {
       const next: SaveProfile = {
         ...prev,
         learningTelemetry: recordLevelAttemptResult(prev.learningTelemetry, {
@@ -741,7 +1297,13 @@ export default function App() {
       return next;
     });
 
-    if (res.failCode === 'empty' || res.failCode === 'empty_container' || res.failCode === 'short') {
+    if (
+      res.failCode === 'empty' ||
+      res.failCode === 'empty_container' ||
+      res.failCode === 'empty_function' ||
+      res.failCode === 'objective_unmet' ||
+      res.failCode === 'short'
+    ) {
       setMoodCue({ mood: 'confused' });
       setMode('CODE_3D');
     } else {
@@ -752,7 +1314,9 @@ export default function App() {
             ? 'MUD'
             : res.failCode === 'ramp'
               ? 'RAMP'
-              : undefined;
+              : res.failCode === 'laser_gate' || res.failCode === 'patrol_drone'
+                ? 'HAZARD'
+                : undefined;
       setMoodCue({
         mood: 'sad',
         hazard: haz,
@@ -760,7 +1324,13 @@ export default function App() {
       });
       setMode('CODE_3D');
     }
-  }, []);
+    if (cur.save.adaptiveHintsEnabled === false) {
+      const charDef = BOT_CHARACTERS[normalizeBotCharacter(cur.save.botCharacter)];
+      triggerRobotSpeech(
+        pickGentleRetryResponse(charDef.voicePitch, nextFails - 1, charDef.accentCss)
+      );
+    }
+  }, [finalizeMissionVictory, triggerRobotSpeech, syncDrive]);
 
   const handleActionFinish = useCallback((metrics: ActionDashMetrics) => {
     setActionMetrics(metrics);
@@ -780,6 +1350,67 @@ export default function App() {
   const handlePlanetFinish = useCallback((metrics: PlanetAdventureMetrics) => {
     setPlanetMetrics(metrics);
     planetKeysRef.current.clear();
+    if(planetCompletionConsumedRef.current)return;
+    const campaign=energyExpeditionRef.current;
+    if(campaign){
+      if(stateRef.current.mode!=='PLANET_ADVENTURE_3D')return;
+      if(metrics.status==='exited'){
+        planetCompletionConsumedRef.current=true;
+        energyExpeditionRef.current=null;
+        worldRef.current?.setPlanetMoveInput(0,0);worldRef.current?.setMode('CODE_3D');setMode('CODE_3D');
+      }else if(canFinishEnergyExpedition(stateRef.current.currentLevel,campaign,metrics)){
+        planetCompletionConsumedRef.current=true;
+        energyExpeditionRef.current=null;
+        if(campaign.route!==null){
+          finalizeMissionVictory(campaign.route,undefined,campaign.drivenCommands,{session:campaign,metrics});
+        }else{
+          const level=stateRef.current.currentLevel;
+          const levelFacts=getUnlockedFactCardsForLevel(level.id);
+          const curSave=stateRef.current.save;
+          const unlocks=detectLearningMilestoneUnlocks({
+            prevSkillStats:curSave.skillStats,
+            nextSkillStats:curSave.skillStats,
+            prevUnlockedFactIds:curSave.unlockedFactIds,
+            candidateFacts:levelFacts
+          });
+          const newFactIds=unlocks.newlyUnlockedFacts.map((f)=>f.id);
+          setNewlyUnlockedFacts(unlocks.newlyUnlockedFacts);
+          setUpgradedPillars(unlocks.newlyUpgradedBadges.map((b)=>b.id));
+          const previewClear=awardSpatialClear(curSave,level,campaign,metrics);
+          const spatialEvo=detectEvolutionTierUpgrade(
+            computeTotalStarsEarned(curSave),
+            computeTotalStarsEarned(previewClear)
+          );
+          setUpgradedEvolution(spatialEvo);
+          setSave(prev=>{
+            const clearNext=awardSpatialClear(prev,level,campaign,metrics);
+            if(clearNext===prev)return prev;
+            const mergedFacts=Array.from(new Set([...(clearNext.unlockedFactIds||[]),...newFactIds]));
+            const next:SaveProfile={
+              ...clearNext,
+              unlockedFactIds:mergedFacts,
+              learningTelemetry:recordLevelAttemptResult(clearNext.learningTelemetry,{
+                levelId:level.id,
+                won:true,
+                hintTierUsed:maxHintTierRef.current,
+                fixedPriorFail:hadPriorFailRef.current
+              })
+            };
+            saveActiveRosterProfile(next);
+            return next;
+          });
+          setSpatialVictory(true);setLastVictorySpeedRun(null);setMode('VICTORY');worldRef.current?.setMode('VICTORY');
+          SFX.victoryStars(3);HAPTICS.trigger('victory');
+          if(spatialEvo){
+            worldRef.current?.triggerEvolutionUpgradeEffect(spatialEvo.tier);
+            SFX.milestoneUnlock('both');
+          }
+        }
+      }
+      return; // Never grant arcade rewards for the campaign phase.
+    }
+    if(stateRef.current.mode!=='PLANET_ADVENTURE_3D')return;
+    planetCompletionConsumedRef.current=true;
     const reward = computePlanetAdventureReward(metrics);
     if (reward.boltsEarned > 0) {
       setSave((prev) => {
@@ -805,20 +1436,61 @@ export default function App() {
     setMode('VICTORY');
     worldRef.current?.setMode('VICTORY');
     setShowGameRoom(true);
-  }, []);
+  }, [finalizeMissionVictory]);
 
   // Lazy-load and mount Three.js World ONCE so Title 2D overlay renders immediately
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return;
     let disposed = false;
+    updateSplashProgress(68);
 
     import('./three/worldScene')
       .then(({ UnifiedWorldController }) => {
         if (disposed || !mountRef.current) return;
+        updateSplashProgress(88);
         const ctrl = new UnifiedWorldController(mountRef.current, {
           onBotTap: (zone: RobotTouchZone) => {
+            lastInteractionAtRef.current = Date.now();
+            const wasSleepy =
+              robotSpeechRef.current?.phrase === 'sleepy' || idlePhaseSentRef.current === 'sleepy';
+            idlePhaseSentRef.current = 'none';
+            if (wasSleepy) {
+              const charDef = BOT_CHARACTERS[normalizeBotCharacter(stateRef.current.save.botCharacter)];
+              worldRef.current?.setMood('surprised', 1.25, false);
+              triggerRobotSpeech(
+                pickSurprisedResponse(
+                  charDef.voicePitch,
+                  touchCounterRef.current++,
+                  charDef.accentCss
+                )
+              );
+              return;
+            }
             triggerRobotSpeech(pickTouchResponse(zone, touchCounterRef.current++));
+          },
+          onDroneTap: () => {
+            const v = touchCounterRef.current++;
+            SFX.droneChirp(v, 'tap');
+            HAPTICS.trigger('tap');
+            const id = ++speechIdRef.current;
+            setRobotSpeech({
+              id,
+              phrase: 'excited',
+              variant: v,
+              emote: 'stars',
+              mood: 'happy',
+              accentColor: '#38bdf8',
+              pitchScale: 1.25,
+              syllables: 2,
+              ariaLabel: 'Helper Drone chirps happily'
+            });
+            if (speechTimerRef.current !== null) {
+              window.clearTimeout(speechTimerRef.current);
+            }
+            speechTimerRef.current = window.setTimeout(() => {
+              setRobotSpeech((cur) => (cur && cur.id === id ? null : cur));
+            }, 2200);
           },
           onPaintPartPick: (part: PaintPartKey) => {
             SFX.uiTick();
@@ -851,6 +1523,8 @@ export default function App() {
               setHeadPoint(pt);
             }
           },
+          onCodeCameraPresetChange: (preset) => setCodeCameraPreset(preset),
+          onCharacterSyncComplete: (sync) => setCharacterRigSync(sync),
           onWebglLost: (lost) => setWebglLost(lost)
         });
         worldRef.current = ctrl;
@@ -861,14 +1535,23 @@ export default function App() {
         const initPaint = normalizePaintConfig(latest.save.paintBooth, initTheme, initChar);
         ctrl.setLevel(latest.currentLevel);
         ctrl.setGentleSpeed(latest.save.gentleSpeed);
-        ctrl.setLowGraphics(Boolean(latest.save.lowGraphics));
+        ctrl.setGraphicsQualityMode(
+          normalizeGraphicsQualityMode(latest.save.graphicsQuality, latest.save.lowGraphics)
+        );
         ctrl.setBotTheme(initTheme);
         ctrl.setBotCharacter(initChar, false);
+        ctrl.setBotEvolutionTier(computeBotEvolutionInfo(computeTotalStarsEarned(latest.save)).tier);
         ctrl.setPaintConfig(initPaint, null);
+        ctrl.setPlayerLoadout(normalizePlayerLoadout(latest.save.loadout), false);
         ctrl.updateChassis(latest.chassis, null);
+        ctrl.setLivePathPreview(latest.livePathPreview, latest.showPathPreview);
 
         const params = new URLSearchParams(window.location.search);
-        if (latest.mode === 'TITLE' && params.get('autostart') === '1') {
+        if (latest.mode === 'TITLE' && params.get('launch') === 'planet') {
+          ctrl.updateChassis(latest.chassis, null);
+          ctrl.startPlanetAdventure(latest.save.gentleSpeed);
+          setMode('PLANET_ADVENTURE_3D');
+        } else if (latest.mode === 'TITLE' && params.get('autostart') === '1') {
           setMode('BUILD_3D');
           setGhostHelp(latest.currentLevel.id === 1 && !latest.save.tutorialDone);
           ctrl.setMode('BUILD_3D');
@@ -878,9 +1561,19 @@ export default function App() {
             ctrl.setCircuitGrid(latest.circuitGrid);
           }
         }
+
+        // Wait two animation frames so the 3D scene has painted before revealing
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            if (!disposed) dismissSplashScreen();
+          });
+        });
       })
       .catch(() => {
-        if (!disposed) setWebglLost(true);
+        if (!disposed) {
+          setWebglLost(true);
+          dismissSplashScreen({ minVisibleMs: 0 });
+        }
       });
 
     return () => {
@@ -914,13 +1607,99 @@ export default function App() {
     setShowMap,
     setWorkshopAutoSpin,
     setMode,
-    setPaused
+    setPaused,
+    onUndoCode: handleUndoProgram,
+    onRedoCode: handleRedoProgram
   });
 
+  const handleAndroidBackAction = useCallback(
+    (action: AndroidBackAction) => {
+      HAPTICS.trigger('tap');
+      SFX.click();
+      switch (action) {
+        case 'close_class_code':
+          setShowClassCode(false);
+          break;
+        case 'close_sandbox':
+          setShowSandbox(false);
+          break;
+        case 'close_parent_dashboard':
+          setShowParentDashboard(false);
+          break;
+        case 'close_game_room':
+          setPlanetSummary(null);
+          setShowGameRoom(false);
+          break;
+        case 'close_trophies':
+          setShowTrophies(false);
+          break;
+        case 'close_profile':
+          setShowProfile(false);
+          break;
+        case 'close_settings':
+          setShowSettings(false);
+          break;
+        case 'close_map':
+          setShowMap(false);
+          break;
+        case 'close_demo':
+          setActiveDemo(null);
+          break;
+        case 'resume_pause':
+          setPaused(false);
+          break;
+        case 'exit_paint_booth':
+          setWorkshopAutoSpin(false);
+          worldRef.current?.setWorkshopAutoSpin(false);
+          setMode('BUILD_3D');
+          worldRef.current?.setMode('BUILD_3D');
+          break;
+        case 'exit_planet_adventure': {
+          const target=energyExpeditionRef.current?'CODE_3D':'TITLE';
+          planetCompletionConsumedRef.current=true;
+          energyExpeditionRef.current=null;
+          planetKeysRef.current.clear();worldRef.current?.setPlanetMoveInput(0,0);
+          setMode(target);worldRef.current?.setMode(target);
+          break;
+        }
+        case 'return_title_from_victory':
+          setMode('TITLE');
+          worldRef.current?.setMode('TITLE');
+          break;
+        case 'open_pause':
+          setPaused(true);
+          break;
+        default:
+          break;
+      }
+    },
+    []
+  );
+
+  useAndroidBackButton(
+    {
+      mode,
+      paused,
+      hasActiveDemo: Boolean(activeDemo),
+      showClassCode,
+      showSandbox,
+      showParentDashboard,
+      showGameRoom,
+      showTrophies,
+      showProfile,
+      showSettings,
+      showMap
+    },
+    handleAndroidBackAction
+  );
+
   const handlePlacePart = (part: PartId, r: number, c: number) => {
+    lastInteractionAtRef.current = Date.now();
+    idlePhaseSentRef.current = 'none';
     const check = canPlacePartInSlot(chassis, currentLevel.budget, part, r, c);
     if (!check.ok) {
       SFX.chirpConfused();
+      HAPTICS.trigger('error');
       worldRef.current?.setMood('confused', 1.4);
       setMoodCue({ mood: 'confused', part });
       return;
@@ -941,7 +1720,9 @@ export default function App() {
     setLastPlacement({ id: ++placementIdRef.current, part, r, c });
     setMoodCue(null);
     const soundProfile = getPartPlacementSoundProfile(part);
+    SFX.unlock();
     SFX.placePart(part);
+    HAPTICS.trigger('snapPart');
     window.setTimeout(() => SFX.placePartFollowUp(part), soundProfile.followUpDelayMs);
     worldRef.current?.updateChassis(next, null, [r, c], part);
   };
@@ -951,26 +1732,230 @@ export default function App() {
     const next = cloneChassis(chassis);
     next[r][c] = null;
     setChassis(next);
+    SFX.unlock();
     SFX.click();
+    SFX.chirpConfused();
     worldRef.current?.updateChassis(next, null);
+  };
+
+  const completeMissionTutorial = useCallback(() => {
+    setTutorialForceActive(false);
+    setTutorialDismissed(true);
+    setSave((prev) => {
+      if (prev.tutorialDone) return prev;
+      const next: SaveProfile = { ...prev, tutorialDone: true };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  }, []);
+
+  const handleAcknowledgeTutorialStep = useCallback((stepId: MissionTutorialStepId) => {
+    SFX.uiTick();
+    setTutorialAckSteps((prev) => {
+      if (prev.has(stepId)) return prev;
+      const next = new Set(prev);
+      next.add(stepId);
+      return next;
+    });
+  }, []);
+
+  const handleSkipTutorial = useCallback(() => {
+    SFX.click();
+    setGhostHelp(false);
+    completeMissionTutorial();
+  }, [completeMissionTutorial]);
+
+  const handleReplayTutorial = useCallback(() => {
+    SFX.click();
+    beginLevel(LEVELS[0], false);
+    setTutorialDismissed(false);
+    setTutorialAckSteps(new Set());
+    setTutorialForceActive(true);
+  }, [beginLevel]);
+
+  const handleStartJunior = useCallback(() => {
+    SFX.click();
+    beginLevel(LEVELS[0], false, true);
+    setTutorialDismissed(false);
+    setTutorialAckSteps(new Set());
+    setTutorialForceActive(true);
+  }, [beginLevel]);
+
+  const launchSimulation = useCallback(
+    (sim: SimResult, stepMode: boolean) => {
+      SPEECH.stop();
+      SFX.unlock();
+      lastInteractionAtRef.current = Date.now();
+      idlePhaseSentRef.current = 'none';
+      if (!stepMode) {
+        const def = BOT_CHARACTERS[activeCharacter];
+        triggerRobotSpeech(
+          pickCountdownResponse(def.voicePitch, touchCounterRef.current++, def.accentCss)
+        );
+      }
+      setActiveSimResult(sim);
+      setActiveSimStepIdx(sim.events.length > 0 ? 0 : -1);
+      setSimPaused(false);
+      setSimAwaitingStep(false);
+      setMode('SIMULATING');
+      worldRef.current?.playSimulation(sim, { stepMode });
+    },
+    [activeCharacter, triggerRobotSpeech]
+  );
+
+  const handleStartDrive=()=>{
+    if(mode!=='CODE_3D'||juniorSession||!supportsDirectDrive(currentLevel)||!worldRef.current||driveRef.current)return;
+    SPEECH.stop();SFX.unlock();setMoodCue(null);setPendingPredictQuiz(null);setLastFailedSim(null);
+    worldRef.current.stopSimulation();
+    worldRef.current.setMode('SIMULATING');
+    syncDrive(startDirectDrive());setMode('SIMULATING');
+  };
+  const handleDriveAction=(action:DriveAction)=>{
+    const session=driveRef.current,world=worldRef.current;
+    if(!session||!world||mode!=='SIMULATING'||paused||showMap||showProfile||showSettings)return;
+    const next=appendDriveAction(currentLevel,chassis,session,action);
+    if(!next||!next.result)return;
+    syncDrive(next);SFX.unlock();
+    world.playSimulation(next.result,{directFrom:session.result?.events.length??0});
+  };
+  useEffect(()=>{
+    if(!drive||mode!=='SIMULATING'||paused||showMap||showProfile||showSettings)return;
+    const onKey=(e:KeyboardEvent)=>{
+      if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(e.target instanceof HTMLElement&&(e.target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))))return;
+      const keys:Record<string,DriveAction>={ArrowUp:'MOVE',ArrowDown:'BACK',j:'JUMP',k:'BACK_JUMP',b:'BOOST',w:'WAIT'};
+      const action=keys[e.key]??keys[e.key.toLowerCase()];
+      if(action){e.preventDefault();handleDriveAction(action);}
+    };
+    window.addEventListener('keydown',onKey);
+    return ()=>window.removeEventListener('keydown',onKey);
+  },[drive,mode,paused,showMap,showProfile,showSettings,currentLevel,chassis]);
+  const handleRestartDrive=()=>{
+    if(!driveRef.current||driveRef.current.busy||!worldRef.current)return;
+    worldRef.current.stopSimulation();worldRef.current.setMode('SIMULATING');syncDrive(startDirectDrive());
+  };
+  const handleExitDrive=(useCode=false)=>{
+    const session=driveRef.current;
+    if(!session||session.busy)return;
+    if(useCode){
+      applyProgramChange(session.commands);
+      const curLvl=stateRef.current.currentLevel;
+      if(session.commands.length>curLvl.parBlocks&&curLvl.loopUnlocked){
+        const charDef=BOT_CHARACTERS[normalizeBotCharacter(stateRef.current.save.botCharacter)];
+        triggerRobotSpeech({
+          phrase:'proud',
+          variant:codeFeedbackCountRef.current++,
+          emote:'stars',
+          mood:'playful',
+          accentColor:charDef.accentCss,
+          pitchScale:charDef.voicePitch,
+          syllables:3,
+          ariaLabel:`Great route! Try wrapping repeating blocks in a LOOP to hit Par ${curLvl.parBlocks}.`
+        });
+        if(stateRef.current.save.readAloudEnabled&&!stateRef.current.save.muted){
+          SPEECH.speak(`Nice driving! Try wrapping repeating blocks in a LOOP to reach Par ${curLvl.parBlocks}.`);
+        }
+      }
+    }
+    cancelDrive();setMode('CODE_3D');
   };
 
   const handleRunProgram = () => {
     setMoodCue(null);
     setLastCodeFeedbackTier(null);
-    const sim = simulateProgram(currentLevel, chassis, program);
-    setActiveSimResult(sim);
-    setActiveSimStepIdx(sim.events.length > 0 ? 0 : -1);
-    setSimPaused(false);
-    setSimAwaitingStep(false);
-    setMode('SIMULATING');
-    worldRef.current?.playSimulation(sim, { stepMode: false });
+    setHoveredCodeBlockId(null);
+    if (
+      currentLevel.id === 1 &&
+      !currentLevel.isDaily &&
+      !currentLevel.isBonus &&
+      !currentLevel.isSandbox &&
+      !currentLevel.isClassCode &&
+      (!save.tutorialDone || tutorialForceActive)
+    ) {
+      completeMissionTutorial();
+    }
+    const sim = simulateProgram(currentLevel, chassis, program, functionBody);
+    const levelKey = currentLevel.isDaily
+      ? `daily_${currentLevel.dailyDateKey || getDailyDateKey()}`
+      : `lvl_${currentLevel.id}`;
+    const shouldAsk = shouldPromptPredictQuiz({
+      enabled: !currentLevel.isPrototype && Boolean(save.predictQuizEnabled),
+      level: currentLevel,
+      alreadyPromptedLevelKey: predictPromptedLevelKey,
+      levelKey
+    });
+
+    if (shouldAsk) {
+      const question = buildPredictBeforeRunQuestion({
+        level: currentLevel,
+        chassis,
+        program,
+        functionBody,
+        simResult: sim
+      });
+      if (question) {
+        SFX.uiTick();
+        setPendingPredictQuiz({ question, sim, levelKey });
+        return;
+      }
+    }
+
+    launchSimulation(sim, false);
   };
+
+  const handlePredictQuizComplete = useCallback(
+    ({ correct, skipped }: { correct: boolean; skipped: boolean }) => {
+      const curQuiz = pendingPredictQuiz;
+      setPendingPredictQuiz(null);
+      if (!curQuiz) return;
+      setPredictPromptedLevelKey(curQuiz.levelKey);
+
+      if (!skipped && correct) {
+        // The quiz already supplies spoken and musical feedback; do not replay it over the run.
+        setSave((prev) => {
+          const nextSkills = {
+            chassisBuilds: 0,
+            jumpsCleared: 0,
+            mudCleared: 0,
+            loopsCompressed: 0,
+            sensorsUsed: 0,
+            circuitsSolved: 0,
+            ...(prev.skillStats || {}),
+            predictionsCorrect: (prev.skillStats?.predictionsCorrect || 0) + 1
+          };
+          const next: SaveProfile = {
+            ...prev,
+            totalBolts: prev.totalBolts + 20,
+            skillStats: nextSkills,
+            questCounters: incrementQuestCounters(normalizeQuestCounters(prev.questCounters), {
+              predictionsCorrect: 1
+            })
+          };
+          saveActiveRosterProfile(next);
+          return next;
+        });
+      }
+
+      launchSimulation(curQuiz.sim, false);
+    },
+    [launchSimulation, pendingPredictQuiz]
+  );
 
   const handleStepProgram = () => {
     SFX.uiTick();
     setMoodCue(null);
     setLastCodeFeedbackTier(null);
+    setHoveredCodeBlockId(null);
+    setPendingPredictQuiz(null);
+    if (
+      currentLevel.id === 1 &&
+      !currentLevel.isDaily &&
+      !currentLevel.isBonus &&
+      !currentLevel.isSandbox &&
+      !currentLevel.isClassCode &&
+      (!save.tutorialDone || tutorialForceActive)
+    ) {
+      completeMissionTutorial();
+    }
     setSave((prev) => {
       const tel = normalizeLearningTelemetry(prev.learningTelemetry);
       const next: SaveProfile = {
@@ -983,13 +1968,8 @@ export default function App() {
       saveActiveRosterProfile(next);
       return next;
     });
-    const sim = simulateProgram(currentLevel, chassis, program);
-    setActiveSimResult(sim);
-    setActiveSimStepIdx(sim.events.length > 0 ? 0 : -1);
-    setSimPaused(false);
-    setSimAwaitingStep(false);
-    setMode('SIMULATING');
-    worldRef.current?.playSimulation(sim, { stepMode: true });
+    const sim = simulateProgram(currentLevel, chassis, program, functionBody);
+    launchSimulation(sim, true);
   };
 
   const handleToggleSimPause = () => {
@@ -1010,20 +1990,12 @@ export default function App() {
     SFX.click();
     worldRef.current?.stopSimulation();
     setActiveBlockId(null);
+    setActiveCallerBlockId(null);
     setActiveSimResult(null);
     setActiveSimStepIdx(-1);
     setSimPaused(false);
     setSimAwaitingStep(false);
     setMode('CODE_3D');
-  };
-
-  const handleStartEndlessDash = () => {
-    SFX.boost();
-    const dashChassis = ensureActionDashChassis(chassis);
-    setChassis(dashChassis);
-    worldRef.current?.updateChassis(dashChassis, null);
-    worldRef.current?.startActionDash(true, save.gentleSpeed);
-    setMode('ACTION_RUN_3D');
   };
 
   const handlePlayGateDash = () => {
@@ -1037,6 +2009,8 @@ export default function App() {
   };
 
   const handlePlayPlanetAdventure = () => {
+    energyExpeditionRef.current=null;
+    planetCompletionConsumedRef.current=false;
     SFX.boost();
     setPlanetSummary(null);
     setShowGameRoom(false);
@@ -1085,6 +2059,18 @@ export default function App() {
     });
   };
 
+  const handleToggleBiomeAmbience = (biomeId: BiomeId) => {
+    SFX.uiTick();
+    setSave((prev) => {
+      const current = normalizeBiomeAmbience(prev.biomeAmbience);
+      const updated = { ...current, [biomeId]: !current[biomeId] };
+      SFX.setBiomeAmbience(updated);
+      const next: SaveProfile = { ...prev, biomeAmbience: updated };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  };
+
   const handleToggleSpeed = () => {
     setSave((prev) => {
       const next = { ...prev, gentleSpeed: !prev.gentleSpeed };
@@ -1094,15 +2080,24 @@ export default function App() {
     });
   };
 
-  const handleToggleLowGraphics = () => {
+  const handleChangeGraphicsQuality = (mode: GraphicsQualityMode) => {
     SFX.uiTick();
     setSave((prev) => {
-      const nextLow = !Boolean(prev.lowGraphics);
-      const next: SaveProfile = { ...prev, lowGraphics: nextLow };
-      worldRef.current?.setLowGraphics(nextLow);
+      const normalized = normalizeGraphicsQualityMode(mode);
+      const nextLow = normalized === 'eco';
+      const next: SaveProfile = {
+        ...prev,
+        graphicsQuality: normalized,
+        lowGraphics: nextLow
+      };
+      worldRef.current?.setGraphicsQualityMode(normalized);
       saveActiveRosterProfile(next);
       return next;
     });
+  };
+
+  const handleToggleLowGraphics = () => {
+    handleChangeGraphicsQuality(lowGraphics ? 'auto' : 'eco');
   };
 
   const handleToggleAdaptiveHints = () => {
@@ -1110,6 +2105,17 @@ export default function App() {
     setSave((prev) => {
       const nextEnabled = prev.adaptiveHintsEnabled === false;
       const next: SaveProfile = { ...prev, adaptiveHintsEnabled: nextEnabled };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  };
+
+  const handleTogglePredictQuiz = () => {
+    SFX.uiTick();
+    setPendingPredictQuiz(null);
+    setSave((prev) => {
+      const nextEnabled = !Boolean(prev.predictQuizEnabled);
+      const next: SaveProfile = { ...prev, predictQuizEnabled: nextEnabled, predictQuizUserSet: true };
       saveActiveRosterProfile(next);
       return next;
     });
@@ -1126,9 +2132,31 @@ export default function App() {
     });
   };
 
+  const handleToggleIdleChatter = () => {
+    SFX.uiTick();
+    setSave((prev) => {
+      const nextEnabled = prev.idleChatterEnabled === false;
+      const next: SaveProfile = { ...prev, idleChatterEnabled: nextEnabled };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  };
+
+  const handleToggleHaptics = () => {
+    SFX.uiTick();
+    setSave((prev) => {
+      const nextEnabled = prev.hapticsEnabled === false;
+      HAPTICS.setEnabled(nextEnabled);
+      if (nextEnabled) HAPTICS.trigger('tap');
+      const next: SaveProfile = { ...prev, hapticsEnabled: nextEnabled };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  };
+
   const handleToggleChallengeTimer = () => {
     SFX.uiTick();
-    const nextEnabled = !challengeTimerEnabled;
+    const nextEnabled = !Boolean(save.challengeTimerEnabled);
     if (nextEnabled && mode !== 'VICTORY') {
       resetTimer();
     }
@@ -1167,6 +2195,12 @@ export default function App() {
     setSave((prev) => {
       const nextTheme = normalizeBotTheme(prev.botTheme);
       const curPaint = normalizePaintConfig(prev.paintBooth, nextTheme, normChar);
+      const armDefaultHex =
+        normChar === 'sparkpure' || normChar === 'sparkhero'
+          ? '#ffffff'
+          : normChar === 'sparkbot'
+            ? '#dbeafe'
+            : def.defaultAccentHex;
       const nextPaint = setPartPaint(
         setPartPaint(
           setPartPaint(curPaint, 'chassis', { color: def.defaultBodyHex }),
@@ -1174,7 +2208,7 @@ export default function App() {
           { color: def.defaultHeadHex }
         ),
         'arms',
-        { color: def.defaultAccentHex }
+        { color: armDefaultHex }
       );
       const next: SaveProfile = { ...prev, botCharacter: normChar, paintBooth: nextPaint };
       saveActiveRosterProfile(next);
@@ -1385,6 +2419,9 @@ export default function App() {
             ifUnlocked: normDraft.ifUnlocked,
             track: normDraft.track,
             circuit: normDraft.circuit,
+            isDebugPuzzle: Boolean(normDraft.isDebugPuzzle),
+            bugClue: normDraft.bugClue,
+            starterProgram: normDraft.starterProgram,
             savedLevels: nextSaved
           }
         };
@@ -1413,6 +2450,9 @@ export default function App() {
           ifUnlocked: curSandbox.ifUnlocked,
           track: curSandbox.track,
           circuit: curSandbox.circuit,
+          isDebugPuzzle: Boolean(curSandbox.isDebugPuzzle),
+          bugClue: curSandbox.bugClue,
+          starterProgram: curSandbox.starterProgram,
           savedLevels: prevSaved.filter((item) => item.id !== id)
         }
       };
@@ -1448,6 +2488,83 @@ export default function App() {
     [handleSaveSandboxDraft]
   );
 
+  const handleBuyShopItem = useCallback((itemId: string) => {
+    setSave((prev) => {
+      const curLoadout = normalizePlayerLoadout(prev.loadout);
+      const res = purchaseShopItem(curLoadout, prev.totalBolts, itemId);
+      if (!res.ok) {
+        SFX.chirpConfused();
+        return prev;
+      }
+      SFX.shopBuy();
+      HAPTICS.trigger('victory');
+      worldRef.current?.setPlayerLoadout(res.loadout, true);
+      const next: SaveProfile = {
+        ...prev,
+        totalBolts: res.totalBolts,
+        loadout: res.loadout,
+        questCounters: incrementQuestCounters(normalizeQuestCounters(prev.questCounters), {
+          shopBought: 1
+        })
+      };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleEquipShopItem = useCallback((itemId: string) => {
+    setSave((prev) => {
+      const curLoadout = normalizePlayerLoadout(prev.loadout);
+      const nextLoadout = toggleEquipShopItem(curLoadout, itemId);
+      SFX.uiTick();
+      HAPTICS.trigger('tap');
+      worldRef.current?.setPlayerLoadout(nextLoadout, true);
+      const next: SaveProfile = {
+        ...prev,
+        loadout: nextLoadout
+      };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  }, []);
+
+  const handleClaimQuest = useCallback((questId: string) => {
+    setSave((prev) => {
+      const counters = normalizeQuestCounters(prev.questCounters);
+      const res = claimMasteryQuest(counters, prev.claimedQuestIds || [], prev.totalBolts, questId);
+      if (!res.ok) return prev;
+      SFX.questClaim();
+      HAPTICS.trigger('victory');
+      worldRef.current?.triggerCompanionCelebrate();
+      const next: SaveProfile = {
+        ...prev,
+        totalBolts: res.totalBolts,
+        claimedQuestIds: res.claimedQuestIds
+      };
+      saveActiveRosterProfile(next);
+      return next;
+    });
+  }, []);
+
+  const handleSelectDebugMission = useCallback(
+    (missionId: string) => {
+      const mission = getDebugMissionById(missionId);
+      if (!mission) return;
+      SFX.click();
+      beginLevel(debugMissionToLevelDef(mission));
+    },
+    [beginLevel]
+  );
+
+  const handleResetDebugStarterCode = useCallback(() => {
+    if (!currentLevel.starterProgram) return;
+    SFX.click();
+    applyProgramChange(currentLevel.starterProgram.map((b) => ({ ...b })));
+    if (currentLevel.starterFunctionBody) {
+      setFunctionBody(currentLevel.starterFunctionBody.map((b) => ({ ...b })));
+    }
+  }, [applyProgramChange, currentLevel.starterFunctionBody, currentLevel.starterProgram]);
+
   const handleEnterPaintBooth = () => {
     SFX.click();
     setShowProfile(false);
@@ -1462,6 +2579,9 @@ export default function App() {
 
   const handleExitPaintBooth = () => {
     SFX.click();
+    setEvolutionPreviewTier(null);
+    setTransformModePreview(null);
+    worldRef.current?.setBotTransformModeOverride(null);
     setWorkshopAutoSpin(false);
     worldRef.current?.setWorkshopAutoSpin(false);
     setMode('BUILD_3D');
@@ -1469,6 +2589,18 @@ export default function App() {
   };
 
   const handleTalkToBot = () => {
+    lastInteractionAtRef.current = Date.now();
+    const wasSleepy =
+      robotSpeechRef.current?.phrase === 'sleepy' || idlePhaseSentRef.current === 'sleepy';
+    idlePhaseSentRef.current = 'none';
+    if (wasSleepy) {
+      const def = BOT_CHARACTERS[activeCharacter];
+      worldRef.current?.setMood('surprised', 1.25, false);
+      triggerRobotSpeech(
+        pickSurprisedResponse(def.voicePitch, touchCounterRef.current++, def.accentCss)
+      );
+      return;
+    }
     const zones: RobotTouchZone[] = ['head', 'body'];
     const zone = zones[touchCounterRef.current % zones.length];
     worldRef.current?.triggerTouchReaction(zone);
@@ -1491,12 +2623,12 @@ export default function App() {
             ? 'circuit'
             : null;
     if (!phase) return;
-    const plan = computeGhostPreviewPlan(currentLevel, phase, chassis, program, circuitGrid);
+    const plan = computeGhostPreviewPlan(currentLevel, phase, chassis, program, circuitGrid, functionBody);
     if (plan) {
       setGhostHelp(true);
       worldRef.current?.playGhostPreview(plan);
     }
-  }, [chassis, circuitGrid, currentLevel, mode, program]);
+  }, [chassis, circuitGrid, currentLevel, functionBody, mode, program]);
 
   const handleRequestHint = useCallback(() => {
     SFX.uiTick();
@@ -1514,12 +2646,13 @@ export default function App() {
     }
   }, [adaptiveHintTier, mode, triggerGhostPreview]);
 
-  const handleApplyParsons = useCallback((template: ParsonsStarterTemplate) => {
-    SFX.installComplete();
-    setProgram(template.blocks);
-    setFailingBlockId(null);
-    setMoodCue(null);
-  }, []);
+  const handleApplyParsons = useCallback(
+    (template: ParsonsStarterTemplate) => {
+      SFX.installComplete();
+      applyProgramChange(template.blocks);
+    },
+    [applyProgramChange]
+  );
 
   const handleEducationalMiniGameProgress = useCallback(
     (info: {
@@ -1601,6 +2734,18 @@ export default function App() {
   );
 
   const totalStarsEarned = useMemo(() => computeTotalStarsEarned(save), [save]);
+  const activeEvolutionInfo = useMemo(
+    () => computeBotEvolutionInfo(totalStarsEarned, evolutionPreviewTier),
+    [totalStarsEarned, evolutionPreviewTier]
+  );
+
+  useEffect(() => {
+    worldRef.current?.setBotEvolutionTier(activeEvolutionInfo.tier);
+  }, [activeCharacter, activeEvolutionInfo.tier]);
+
+  useEffect(() => {
+    worldRef.current?.setBotTransformModeOverride(transformModePreview);
+  }, [activeCharacter, transformModePreview]);
 
   const workshopCameraControls = useMemo<WorkshopCameraControls>(
     () => ({
@@ -1653,10 +2798,49 @@ export default function App() {
           : mode === 'CIRCUIT_3D'
             ? 'circuit'
             : 'build';
-    return getTutorialStep(currentLevel, phase, chassis, program, circuitGrid, selectedPart);
-  }, [chassis, circuitGrid, currentLevel, mode, program, selectedPart]);
+    return getTutorialStep(currentLevel, phase, chassis, program, circuitGrid, selectedPart, functionBody);
+  }, [chassis, circuitGrid, currentLevel, functionBody, mode, program, selectedPart]);
 
-  const blockCount = useMemo(() => countBlocks(program), [program]);
+  const hasBlockingTutorialOverlay =
+    paused ||
+    showMap ||
+    showTrophies ||
+    showSettings ||
+    showProfile ||
+    showGameRoom ||
+    showParentDashboard ||
+    showSandbox ||
+    showClassCode ||
+    showShop ||
+    showQuests ||
+    Boolean(activeDemo) ||
+    inspect3D;
+
+  const missionTutorialVisible = shouldShowMissionTutorial({
+    level: currentLevel,
+    mode,
+    tutorialDone: Boolean(save.tutorialDone),
+    tutorialForceActive,
+    tutorialDismissed,
+    hasBlockingOverlay: hasBlockingTutorialOverlay
+  });
+
+  const activeMissionTutorialStep = useMemo(() => {
+    if (!missionTutorialVisible) return null;
+    return resolveMissionTutorialStep({
+      level: currentLevel,
+      mode,
+      chassis,
+      program,
+      selectedPart,
+      acknowledgedSteps: tutorialAckSteps
+    });
+  }, [chassis, currentLevel, missionTutorialVisible, mode, program, selectedPart, tutorialAckSteps]);
+
+  const blockCount = useMemo(
+    () => countBlocks(program, currentLevel.functionUnlocked ? functionBody : undefined),
+    [currentLevel.functionUnlocked, functionBody, program]
+  );
   const victoryBonusInfo = useMemo(
     () =>
       validateBonusStarConditions(
@@ -1681,13 +2865,27 @@ export default function App() {
   );
 
   const nextLevelDef = useMemo(() => {
-    if (currentLevel.isDaily) return null;
-    return getLevelById(currentLevel.id + 1);
-  }, [currentLevel]);
+    if (currentLevel.isPrototype || currentLevel.isDaily || currentLevel.isSandbox || currentLevel.isClassCode) return null;
+    if (currentLevel.isDebug && currentLevel.debugMissionId) {
+      const curIdx = DEBUG_MISSIONS.findIndex((m) => m.id === currentLevel.debugMissionId);
+      if (curIdx >= 0 && curIdx < DEBUG_MISSIONS.length - 1) {
+        return debugMissionToLevelDef(DEBUG_MISSIONS[curIdx + 1]);
+      }
+      return null;
+    }
+    const target=getLevelById(currentLevel.id + 1);
+    return target&&canEnterCampaign(target,save)?target:null;
+  }, [currentLevel,save.unlockedLevel]);
+  const travelToMission=(target:LevelDef)=>{
+    if(!target.isDebug&&!canEnterCampaign(target,save))return;
+    const travel=createMissionTravel(currentLevel,target);
+    beginLevel(target);
+    if(travel){setMissionTravel(travel);SFX.uiTick();}
+  };
 
   const currentLevelSavedStars = getLevelSavedStars(save, currentLevel);
   const currentAdaptiveHint = useMemo(() => {
-    if (adaptiveHintTier === 0) return null;
+    if (currentLevel.isPrototype || adaptiveHintTier === 0) return null;
     if (mode !== 'BUILD_3D' && mode !== 'CODE_3D' && mode !== 'CIRCUIT_3D') return null;
     const phase = mode === 'BUILD_3D' ? 'build' : mode === 'CIRCUIT_3D' ? 'circuit' : 'code';
     return computeAdaptiveHint({
@@ -1695,6 +2893,7 @@ export default function App() {
       phase,
       chassis,
       program,
+      functionBody,
       circuitGrid,
       tier: adaptiveHintTier,
       lastSimResult: lastFailedSim,
@@ -1706,6 +2905,7 @@ export default function App() {
     circuitGrid,
     currentLevel,
     failingBlockId,
+    functionBody,
     lastFailedSim,
     mode,
     program
@@ -1714,7 +2914,10 @@ export default function App() {
   const adaptiveHintElement = currentAdaptiveHint ? (
     <AdaptiveHintBanner
       hint={currentAdaptiveHint}
+      activeCharacter={activeCharacter}
+      consecutiveFails={consecutiveFails}
       isGentleRetry={consecutiveFails > 0}
+      muted={save.muted}
       autoReadAloud={Boolean(save.readAloudEnabled)}
       onEscalateTier={handleRequestHint}
       onOpenDemo={(topic, condition) => {
@@ -1742,7 +2945,7 @@ export default function App() {
       {/* Title Screen Overlay */}
       {mode === 'TITLE' && (
         <TitleOverlay
-          nextLevelId={Math.min(LEVELS.length, Math.max(1, save.unlockedLevel || 1))}
+          nextLevelId={getRecommendedCampaignLevel(save).id}
           activeCharacter={activeCharacter}
           profileName={activeProfileName}
           totalStars={totalStarsEarned}
@@ -1750,28 +2953,33 @@ export default function App() {
           streak={activeStreak}
           dailyStars={save.daily.dateKey === getDailyDateKey() ? save.daily.stars : 0}
           trophyTiers={trophyTiers}
+          claimableQuestsCount={claimableQuestsCount}
           muted={save.muted}
-          gentleSpeed={save.gentleSpeed}
+          onStartJunior={handleStartJunior}
           onStartMission={() => {
             SFX.click();
-            beginLevel(currentLevel);
+            beginLevel(getRecommendedCampaignLevel(save));
           }}
           onStartDaily={() => {
             SFX.click();
             beginLevel(generateDailyChallenge(getDailyDateKey()));
           }}
-          onStartActionDash={handleStartEndlessDash}
+          onOpenGameRoom={() => {
+            SFX.click();
+            setShowGameRoom(true);
+          }}
+          onOpenShop={() => {
+            SFX.click();
+            setShowShop(true);
+          }}
+          onOpenQuests={() => {
+            SFX.click();
+            setShowQuests(true);
+          }}
           onOpenLevelMap={() => {
             SFX.click();
+            setMapInitialTab('story');
             setShowMap(true);
-          }}
-          onOpenSandbox={() => {
-            SFX.click();
-            setShowSandbox(true);
-          }}
-          onOpenClassCode={() => {
-            SFX.click();
-            setShowClassCode(true);
           }}
           onOpenTrophies={() => {
             SFX.click();
@@ -1786,12 +2994,22 @@ export default function App() {
             setShowProfile(true);
           }}
           onToggleMute={handleToggleMute}
-          onToggleSpeed={handleToggleSpeed}
         />
       )}
 
-      {/* Top Gameplay Icon HUD */}
-      {mode !== 'TITLE' && (
+      {/* Top Gameplay Icon HUD (hidden when Victory or full-screen dialogs are open) */}
+      {mode !== 'TITLE' &&
+        mode !== 'VICTORY' &&
+        !showMap &&
+        !showProfile &&
+        !showSettings &&
+        !showTrophies &&
+        !showShop &&
+        !showQuests &&
+        !showGameRoom &&
+        !showParentDashboard &&
+        !showSandbox &&
+        !showClassCode && (
         <TopHud
           levelId={currentLevel.id}
           activeCharacter={activeCharacter}
@@ -1802,15 +3020,22 @@ export default function App() {
           mode={mode}
           canCode={chassisInfo.hasDrive && chassisInfo.hasFrontLaser}
           muted={save.muted}
+          missionVoiceText={(()=>{
+            if(!((mode==='BUILD_3D'||mode==='CODE_3D'||mode==='CIRCUIT_3D') && !activeMissionTutorialStep && !currentAdaptiveHint && !pendingPredictQuiz && !showMap && !showProfile && !paused))return '';
+            const chap=!currentLevel.isPrototype&&!currentLevel.isSandbox&&!currentLevel.isClassCode&&!currentLevel.isDaily?STORY_CHAPTERS.find((c)=>c.levelIds[0]===currentLevel.id):undefined;
+            const mVoice=missionVoice(currentLevel,activeCharacter);
+            return chap?`${chapterIntroVoice(chap.title,activeCharacter)} ${mVoice}`:mVoice;
+          })()}
           ghostHelp={ghostHelp}
-          moodCue={moodCue}
+          moodCue={currentAdaptiveHint || activeMissionTutorialStep || robotSpeech ? null : moodCue}
           challengeTimerEnabled={challengeTimerEnabled}
           elapsedMs={levelElapsedMs}
           timeTargets={currentTimeTargets}
-          timerPaused={challengeTimerEnabled && !isChallengeTimerRunning && mode !== 'VICTORY'}
+          timerPaused={challengeTimerEnabled && !isChallengeTimerRunning}
           bestTimeMs={currentLevelBestMs}
           onToggleChallengeTimer={handleToggleChallengeTimer}
           onGoHome={() => {
+            cancelDrive();
             SFX.click();
             setPaused(false);
             setWorkshopAutoSpin(false);
@@ -1828,6 +3053,7 @@ export default function App() {
             setShowProfile(true);
           }}
           onSwitchPhase={(target) => {
+            cancelDrive();
             SFX.click();
             setMoodCue(null);
             setAdaptiveHintTier(0);
@@ -1854,9 +3080,9 @@ export default function App() {
             if (mode === 'ACTION_RUN_3D') {
               handlePlayGateDash();
             } else if (mode === 'PLANET_ADVENTURE_3D') {
-              handlePlayPlanetAdventure();
+              if(energyExpeditionRef.current)beginLevel(currentLevel,false,juniorSession);else handlePlayPlanetAdventure();
             } else {
-              beginLevel(currentLevel);
+              beginLevel(currentLevel, false, juniorSession);
             }
           }}
           onToggleMute={handleToggleMute}
@@ -1881,7 +3107,6 @@ export default function App() {
           slotPoints={slotPoints}
           selectedPart={selectedPart}
           botTheme={normalizeBotTheme(save.botTheme)}
-          activeCharacter={activeCharacter}
           tutorialStep={tutorialStep}
           ghostHelp={ghostHelp}
           camera={workshopCameraControls}
@@ -1890,6 +3115,8 @@ export default function App() {
           installPhase={installPhase}
           lastPlacement={lastPlacement}
           hintBanner={mode === 'BUILD_3D' ? adaptiveHintElement : null}
+          suppressInlineGuide={Boolean(activeMissionTutorialStep)}
+          muted={save.muted}
           onSelectPart={(p) => {
             SFX.click();
             setSelectedPart(p);
@@ -1910,10 +3137,6 @@ export default function App() {
             worldRef.current?.setMode('CODE_3D');
           }}
           onOpenPaintBooth={handleEnterPaintBooth}
-          onOpenProfile={() => {
-            SFX.click();
-            setShowProfile(true);
-          }}
           onToggleInspect={() => {
             SFX.uiTick();
             setInspect3D((v) => !v);
@@ -1936,6 +3159,17 @@ export default function App() {
           selectedPart={selectedPaintPart}
           savedThemes={savedPaintThemes}
           camera={workshopCameraControls}
+          evolutionPreviewTier={evolutionPreviewTier}
+          activeEvolutionTier={activeEvolutionInfo.tier}
+          onPreviewEvolutionTier={(tier) => {
+            SFX.uiTick();
+            setEvolutionPreviewTier(tier);
+          }}
+          transformModePreview={transformModePreview}
+          onPreviewTransformMode={(nextMode) => {
+            SFX.uiTick();
+            setTransformModePreview(nextMode);
+          }}
           onSelectPart={(part) => {
             SFX.uiTick();
             setSelectedPaintPart(part);
@@ -1945,22 +3179,34 @@ export default function App() {
           onApplySavedTheme={handleApplySavedTheme}
           onDeleteSavedTheme={handleDeleteSavedTheme}
           onResetPaint={handleResetPaintConfig}
-          onOpenProfile={() => {
-            SFX.click();
-            setShowProfile(true);
-          }}
           onExit={handleExitPaintBooth}
         />
       )}
 
+      {/* Direct controls share the existing campaign world, simulator and victory flow. */}
+      {mode==='SIMULATING'&&drive&&<DirectDriveDock level={currentLevel} chassis={chassis} session={drive} onAction={handleDriveAction} onReset={handleRestartDrive} onExit={()=>handleExitDrive()} onUseCode={()=>handleExitDrive(true)}/>}
       {/* Stage 2: 3D Track Visual Coding */}
-      {(mode === 'CODE_3D' || mode === 'SIMULATING') && (
+      {(mode === 'CODE_3D' || mode === 'SIMULATING') && !pendingPredictQuiz && !drive && (
         <CodeDock
+          objectiveLabel={getMissionObjectiveLabel(currentLevel,true)}
+          objectiveTarget={currentLevel.objective ? getCollectionRequirement(currentLevel) : null}
+          surveyTarget={getSurveyStations(currentLevel)?.length ?? null}
+          surveyStations={getSurveyStations(currentLevel)??[]}
+          showSignalPatterns={currentLevel.id===23&&Boolean(currentLevel.isBonus)&&!currentLevel.isDaily&&!currentLevel.isSandbox&&!currentLevel.isClassCode&&!currentLevel.isDebug}
+          objectiveFeedback={currentLevel.isPrototype || lastFailedSim?.failCode === 'objective_unmet' ? lastFailedSim?.failReason : null}
+          junior={juniorSession}
           program={program}
+          functionBody={functionBody}
           parBlocks={currentLevel.parBlocks}
           loopUnlocked={currentLevel.loopUnlocked}
           ifUnlocked={Boolean(currentLevel.ifUnlocked || currentLevel.loopUnlocked)}
+          elseUnlocked={Boolean(currentLevel.elseUnlocked)}
+          functionUnlocked={Boolean(currentLevel.functionUnlocked)}
+          waitUnlocked={Boolean(currentLevel.waitUnlocked)}
+          hasDynamicHazards={levelHasDynamicHazards(currentLevel)}
+          bossMeta={currentLevel.bossMeta || null}
           activeBlockId={activeBlockId}
+          activeCallerBlockId={activeCallerBlockId}
           simulating={mode === 'SIMULATING'}
           simPaused={simPaused}
           simAwaitingStep={simAwaitingStep}
@@ -1974,14 +3220,45 @@ export default function App() {
           lastFeedbackTier={lastCodeFeedbackTier}
           failingBlockId={failingBlockId}
           hintBanner={mode === 'CODE_3D' ? adaptiveHintElement : null}
+          canUndo={programHistory.past.length > 0}
+          canRedo={programHistory.future.length > 0}
+          showPathPreview={showPathPreview}
+          pathPreview={livePathPreview}
+          predictQuizEnabled={Boolean(save.predictQuizEnabled)}
+          onUndo={handleUndoProgram}
+          onRedo={handleRedoProgram}
+          onTogglePathPreview={() => {
+            SFX.uiTick();
+            HAPTICS.trigger('tap');
+            setShowPathPreview((prev) => !prev);
+          }}
+          onTogglePredictQuiz={handleTogglePredictQuiz}
+          onHoverBlock={setHoveredCodeBlockId}
           onBlockPlaced={handleCodeBlockPlaced}
           onChangeProgram={(next) => {
-            SFX.click();
+            const prevCount = countBlocks(program);
+            const nextCount = countBlocks(next);
+            if (nextCount < prevCount) {
+              SFX.blockRemove();
+            } else if (nextCount === prevCount) {
+              SFX.click();
+            }
+            applyProgramChange(next);
+          }}
+          onChangeFunctionBody={(next) => {
+            const prevCount = countBlocks(functionBody);
+            const nextCount = countBlocks(next);
+            if (nextCount < prevCount) {
+              SFX.blockRemove();
+            } else if (nextCount === prevCount) {
+              SFX.click();
+            }
+            setFunctionBody(next);
             setMoodCue(null);
             setFailingBlockId(null);
-            setProgram(next);
           }}
           onRunProgram={handleRunProgram}
+          onDirectDrive={mode==='CODE_3D'&&!juniorSession&&supportsDirectDrive(currentLevel)?handleStartDrive:undefined}
           onStepProgram={handleStepProgram}
           onToggleSimPause={handleToggleSimPause}
           onNextSimStep={handleNextSimStep}
@@ -1991,6 +3268,35 @@ export default function App() {
             SFX.click();
             setActiveDemo({ topic, condition });
           }}
+          track={currentLevel.track}
+          hazards={currentLevel.hazards}
+          codeCameraPreset={codeCameraPreset}
+          onCycleCameraPreset={() => {
+            SFX.uiTick();
+            HAPTICS.trigger('tap');
+            const nextPreset = getNextCodeCameraPreset(codeCameraPreset);
+            setCodeCameraPreset(nextPreset);
+            worldRef.current?.setCodeCameraPreset(nextPreset);
+          }}
+          onFocusTrackTile={(tileIndex) => {
+            SFX.uiTick();
+            HAPTICS.trigger('tap');
+            worldRef.current?.focusCodeTrackTile(tileIndex);
+          }}
+          debugClue={currentLevel.debugClue || null}
+          onResetDebugCode={currentLevel.starterProgram ? handleResetDebugStarterCode : undefined}
+        />
+      )}
+
+      {/* Predict-Before-Run ("Brain Spark") Interactive Pre-Run Check */}
+      {mode === 'CODE_3D' && pendingPredictQuiz && (
+        <PredictBeforeRunCard
+          question={pendingPredictQuiz.question}
+          track={currentLevel.track}
+          program={program}
+          muted={save.muted}
+          autoReadAloud={Boolean(save.readAloudEnabled)}
+          onComplete={handlePredictQuizComplete}
         />
       )}
 
@@ -2016,7 +3322,10 @@ export default function App() {
         <ActionRunHud
           metrics={actionMetrics}
           onSteer={(dir) => worldRef.current?.steerActionDash(dir)}
-          onJump={() => worldRef.current?.jumpActionDash()}
+          onJump={() => {
+            HAPTICS.trigger('jump');
+            worldRef.current?.jumpActionDash();
+          }}
         />
       )}
 
@@ -2024,10 +3333,27 @@ export default function App() {
       {mode === 'PLANET_ADVENTURE_3D' && planetMetrics && (
         <PlanetAdventureHud
           metrics={planetMetrics}
+          directEntry={energyExpeditionRef.current?.route===null}
+          campaignTitle={energyExpeditionRef.current?getSpatialMission(currentLevel)?.title:undefined}
+          onCurrentDeliver={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.deliverPlanetCurrent();}}
+          onAquaInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetAqua();}}
+          onAquaDepth={dir=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.changePlanetAquaHeight(dir);}}
+          onTideInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetTide();}}
+          onSupplyInteract={action=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetSupply(action);}}
+          onRescueInteract={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.interactPlanetRescue();}}
           onMoveInput={(forward, strafe) => worldRef.current?.setPlanetMoveInput(forward, strafe)}
-          onJump={() => worldRef.current?.jumpPlanetAdventure()}
-          onBoost={() => worldRef.current?.triggerPlanetBoost()}
-          onLaser={() => worldRef.current?.firePlanetLaser()}
+          onJump={() => {
+            HAPTICS.trigger('jump');
+            worldRef.current?.jumpPlanetAdventure();
+          }}
+          onBoost={() => {
+            HAPTICS.trigger('boost');
+            worldRef.current?.triggerPlanetBoost();
+          }}
+          onLaser={() => {
+            HAPTICS.trigger('laser');
+            worldRef.current?.firePlanetLaser();
+          }}
           onExit={() => {
             SFX.click();
             handlePlanetFinish({ ...planetMetrics, status: 'exited' });
@@ -2036,20 +3362,42 @@ export default function App() {
       )}
 
       {/* Expressive Robot Voice Speech Bubble */}
-      {!showSettings &&
+      {mode !== 'VICTORY' &&
+        !showSettings &&
         !showProfile &&
         !showMap &&
         !showTrophies &&
+        !showShop &&
         !showGameRoom &&
         !showParentDashboard &&
         !showSandbox &&
         !showClassCode &&
-        !paused && <RobotSpeechBubble speech={robotSpeech} moodCue={moodCue} headPoint={headPoint} />}
+        !showQuests &&
+        !currentAdaptiveHint &&
+        !activeMissionTutorialStep &&
+        !paused && (
+          <RobotSpeechBubble
+            speech={robotSpeech}
+            moodCue={moodCue}
+            headPoint={headPoint}
+            showQuickTrigger={
+              Boolean(headPoint?.visible) &&
+              (mode === 'BUILD_3D' ||
+                mode === 'CODE_3D' ||
+                mode === 'CIRCUIT_3D' ||
+                mode === 'SIMULATING' ||
+                mode === 'PLANET_ADVENTURE_3D' ||
+                mode === 'PAINT_BOOTH')
+            }
+            onTriggerEmote={handleQuickRobotEmote}
+          />
+        )}
 
-      {/* Ghost Hand Visual Demo */}
+      {/* Ghost Hand Visual Demo (hidden while Mission 1 Guided Tutorial spotlight is active) */}
       <GhostHand
         visible={
           ghostHelp &&
+          !activeMissionTutorialStep &&
           !paused &&
           !showMap &&
           !showTrophies &&
@@ -2059,6 +3407,8 @@ export default function App() {
           !showParentDashboard &&
           !showSandbox &&
           !showClassCode &&
+          !showShop &&
+          !showQuests &&
           !activeDemo &&
           !inspect3D &&
           (mode === 'BUILD_3D' || mode === 'CODE_3D' || mode === 'CIRCUIT_3D')
@@ -2066,14 +3416,33 @@ export default function App() {
         step={tutorialStep}
       />
 
+      {/* First Mission Interactive Guided Spotlight Tutorial (Build & Code Phases) */}
+      <GuidedTutorialOverlay
+        junior={juniorSession}
+        muted={save.muted}
+        autoReadAloud={Boolean(save.readAloudEnabled)}
+        step={activeMissionTutorialStep}
+        onAcknowledgeStep={handleAcknowledgeTutorialStep}
+        onSkip={handleSkipTutorial}
+      />
+
       {/* Interactive Visual Learning Demo Popover */}
-      <ConceptDemoPopover demo={activeDemo} onClose={() => setActiveDemo(null)} />
+      <ConceptDemoPopover
+        demo={activeDemo}
+        onSelectDemo={(next) => {
+          SFX.uiTick();
+          setActiveDemo(next);
+        }}
+        onClose={() => setActiveDemo(null)}
+      />
 
       {/* Bot Character Profile & Cadet Roster Selector Modal */}
       <BotProfileModal
         visible={showProfile}
         profileName={activeProfileName}
         activeCharacter={activeCharacter}
+        evolutionInfo={activeEvolutionInfo}
+        characterRigSync={characterRigSync}
         totalStars={totalStarsEarned}
         totalBolts={save.totalBolts}
         savedThemes={savedPaintThemes}
@@ -2087,7 +3456,7 @@ export default function App() {
         onDeleteSlot={handleDeleteRosterSlot}
         onOpenPaintBooth={() => {
           if (mode === 'TITLE') {
-            beginLevel(currentLevel);
+            beginLevel(currentLevel, false, juniorSession);
             window.setTimeout(() => handleEnterPaintBooth(), 30);
           } else {
             handleEnterPaintBooth();
@@ -2109,27 +3478,47 @@ export default function App() {
         visible={showSettings}
         muted={save.muted}
         audio={normalizedAudio}
+        biomeAmbience={normalizedBiomeAmbience}
         gentleSpeed={save.gentleSpeed}
         lowGraphics={lowGraphics}
+        graphicsQuality={graphicsQuality}
         challengeTimerEnabled={challengeTimerEnabled}
         adaptiveHintsEnabled={save.adaptiveHintsEnabled !== false}
         readAloudEnabled={Boolean(save.readAloudEnabled)}
+        idleChatterEnabled={save.idleChatterEnabled !== false}
+        hapticsEnabled={save.hapticsEnabled !== false}
         onToggleMute={handleToggleMute}
         onChangeAudio={handleChangeAudio}
+        onToggleBiomeAmbience={handleToggleBiomeAmbience}
+        onPreviewBiomeAmbience={(biomeId, onEnded) => SFX.previewBiomeAmbience(biomeId, onEnded)}
+        onStopBiomeAmbiencePreview={() => SFX.stopAmbiencePreview()}
         onTestSfx={() => SFX.weldSparks()}
         onTestUi={() => SFX.click()}
-        onTestVoice={() =>
-          SFX.speakWallE(
+        onTestVoice={() => {
+          const samplePhrases: WallEPhraseId[] = [
             'greeting',
+            'surprised',
+            'determined',
+            'gentleRetry',
+            'celebrate'
+          ];
+          const phrase = samplePhrases[voiceSampleIdxRef.current % samplePhrases.length];
+          voiceSampleIdxRef.current++;
+          SFX.speakWallE(
+            phrase,
             BOT_CHARACTERS[activeCharacter].voicePitch,
             touchCounterRef.current++
-          )
-        }
+          );
+        }}
         onToggleSpeed={handleToggleSpeed}
         onToggleLowGraphics={handleToggleLowGraphics}
+        onChangeGraphicsQuality={handleChangeGraphicsQuality}
         onToggleChallengeTimer={handleToggleChallengeTimer}
         onToggleAdaptiveHints={handleToggleAdaptiveHints}
         onToggleReadAloud={handleToggleReadAloud}
+        onToggleIdleChatter={handleToggleIdleChatter}
+        onToggleHaptics={handleToggleHaptics}
+        onReplayTutorial={handleReplayTutorial}
         onOpenParentView={() => {
           SFX.click();
           setShowSettings(false);
@@ -2161,8 +3550,10 @@ export default function App() {
             save={save}
             adaptiveHintsEnabled={save.adaptiveHintsEnabled !== false}
             challengeTimerEnabled={challengeTimerEnabled}
+            predictQuizEnabled={Boolean(save.predictQuizEnabled)}
             onToggleAdaptiveHints={handleToggleAdaptiveHints}
             onToggleChallengeTimer={handleToggleChallengeTimer}
+            onTogglePredictQuiz={handleTogglePredictQuiz}
             onClose={() => {
               SFX.click();
               setShowParentDashboard(false);
@@ -2174,8 +3565,11 @@ export default function App() {
           <GameRoomModal
             visible={showGameRoom}
             activeCharacter={activeCharacter}
+            equippedDroneId={activeLoadout.equippedDroneId}
             totalBolts={save.totalBolts}
             hasNextLevel={Boolean(nextLevelDef)}
+            nextJourney={getJourneyPreview(currentLevel)}
+            voiceMuted={save.muted}
             chassisInfo={chassisInfo}
             externalSummary={planetSummary}
             onClearExternalSummary={() => setPlanetSummary(null)}
@@ -2186,7 +3580,7 @@ export default function App() {
             onNextLevel={() => {
               setPlanetSummary(null);
               setShowGameRoom(false);
-              if (nextLevelDef) beginLevel(nextLevelDef);
+              if (nextLevelDef) travelToMission(nextLevelDef);
             }}
             onClose={() => {
               setPlanetSummary(null);
@@ -2218,10 +3612,67 @@ export default function App() {
       </React.Suspense>
 
       {/* Modals */}
+      <BoltShopModal
+        visible={showShop}
+        totalBolts={save.totalBolts}
+        loadout={activeLoadout}
+        onBuyItem={handleBuyShopItem}
+        onToggleEquip={handleToggleEquipShopItem}
+        onPreviewLoadout={setShopPreviewLoadout}
+        onOpenQuests={() => {
+          SFX.click();
+          setShowQuests(true);
+        }}
+        onClose={() => {
+          SFX.click();
+          setShowShop(false);
+        }}
+      />
+
+      <QuestBoardModal
+        visible={showQuests}
+        totalBolts={save.totalBolts}
+        counters={activeQuestCounters}
+        claimedQuestIds={save.claimedQuestIds || []}
+        onClaimQuest={handleClaimQuest}
+        onOpenShop={() => {
+          SFX.click();
+          setShowShop(true);
+        }}
+        onOpenDebugMissions={() => {
+          SFX.click();
+          setMapInitialTab('debug');
+          setShowMap(true);
+        }}
+        onClose={() => {
+          SFX.click();
+          setShowQuests(false);
+        }}
+      />
+
+      {mode === 'VICTORY' && currentLevel.isPrototype && (
+        <div role="dialog" aria-modal="true" aria-label="Practice complete" className="fixed inset-0 z-40 grid place-items-center bg-slate-950/85 p-4">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-emerald-400/60 bg-slate-900 p-5 text-center text-white shadow-xl">
+            <h2 className="text-2xl font-black">{currentLevel.objective?.kind === 'survey' ? 'Survey complete!' : currentLevel.objective?.kind === 'repair' ? 'Robot repaired!' : 'Collection complete!'}</h2>
+            <p className="text-sm text-emerald-200">{currentLevel.objective?.kind === 'survey' ? 'Both research stations observed. Great exploring!' : currentLevel.objective?.kind === 'collect' ? `${lastSimCrystals.collected} crystals delivered. Great planning!` : 'Your repaired program reached the station.'}</p>
+            <p className="text-xs text-slate-300">Practice challenge — your story progress stays unchanged.</p>
+            <button type="button" className="min-h-12 w-full rounded-xl bg-emerald-400 font-black text-slate-950" onClick={()=>beginLevel(currentLevel)}>Play again</button>
+            <button type="button" className="min-h-12 w-full rounded-xl border border-sky-400 font-bold" onClick={()=>{setMode('TITLE');worldRef.current?.setMode('TITLE');setMapInitialTab('story');setShowMap(true);}}>Choose mission</button>
+          </div>
+        </div>
+      )}
       <VictoryModal
-        visible={mode === 'VICTORY' && !showGameRoom}
-        stars={victoryStars}
-        bonusEarned={victoryBonusInfo.earned}
+        nextJourney={getJourneyPreview(currentLevel)}
+        missionMessage={getSpatialMission(currentLevel)?.victory ?? getOceanPresentation(currentLevel)?.victory ?? (currentLevel.objective?.kind === 'delivery' ? 'Supplies delivered safely!' : currentLevel.objective?.kind === 'collect' ? 'All required supplies collected and delivered!' : undefined)}
+        activeCharacter={activeCharacter}
+        voiceMuted={save.muted}
+        autoVoice={Boolean(save.readAloudEnabled)}
+        learningGoal={getMissionLearningGoal(currentLevel)}
+        visible={mode === 'VICTORY' && !currentLevel.isPrototype && !showGameRoom && !showShop && !showQuests}
+        stars={spatialVictory?3:victoryStars}
+        spatialVictory={spatialVictory}
+        onCodingChallenge={spatialVictory?()=>beginLevel(currentLevel,false,false,true):undefined}
+        bonusEarned={!spatialVictory&&victoryBonusInfo.earned}
         fullCrystals={victoryBonusInfo.fullCrystals}
         withinBlockPar={victoryBonusInfo.withinBlockPar}
         withinBudgetPar={victoryBonusInfo.withinBudgetPar}
@@ -2233,7 +3684,10 @@ export default function App() {
         parBudget={victoryBonusInfo.parBudget}
         hasNextLevel={Boolean(nextLevelDef)}
         isSandbox={Boolean(currentLevel.isSandbox && !currentLevel.isClassCode)}
+        isDebugMission={Boolean(currentLevel.isDebug)}
+        debugBoltReward={lastDebugBoltReward}
         upgradedPillars={upgradedPillars}
+        upgradedEvolution={upgradedEvolution}
         speedRun={lastVictorySpeedRun}
         bugFixerBonus={bugFixerEarned}
         unlockedFacts={newlyUnlockedFacts}
@@ -2243,16 +3697,21 @@ export default function App() {
         }}
         onReplay={() => {
           SFX.click();
-          beginLevel(currentLevel, true);
+          beginLevel(currentLevel, true, juniorSession);
         }}
         onOpenMap={() => {
           SFX.click();
+          setMapInitialTab(currentLevel.isDebug ? 'debug' : 'story');
           setShowMap(true);
         }}
         onOpenTrophies={() => {
           SFX.click();
           setTrophyInitialTab(newlyUnlockedFacts.length > 0 ? 'facts' : 'badges');
           setShowTrophies(true);
+        }}
+        onOpenShop={() => {
+          SFX.click();
+          setShowShop(true);
         }}
         onOpenSandbox={
           currentLevel.isSandbox && !currentLevel.isClassCode
@@ -2264,19 +3723,22 @@ export default function App() {
         }
         onNextLevel={() => {
           SFX.click();
-          if (nextLevelDef) beginLevel(nextLevelDef);
+          if (nextLevelDef) travelToMission(nextLevelDef);
         }}
       />
 
       <LevelMapModal
         visible={showMap}
         save={save}
-        currentLevelId={currentLevel.id}
+        currentLevelId={mode==='TITLE'?getRecommendedCampaignLevel(save).id:currentLevel.id}
+        initialTab={mapInitialTab}
         onSelectLevel={(id) => {
           SFX.click();
-          const target = getLevelById(id) || BONUS_LEVELS[0];
-          beginLevel(target);
+          const target = getLevelById(id);
+          if(target&&canEnterCampaign(target,save))travelToMission(target);
         }}
+        onSelectPrototype={(id)=>{const level=getMissionPrototype(id);if(level){SFX.click();beginLevel(level);}}}
+        onSelectDebugMission={handleSelectDebugMission}
         onStartDaily={() => {
           SFX.click();
           beginLevel(generateDailyChallenge(getDailyDateKey()));
@@ -2302,13 +3764,15 @@ export default function App() {
         }}
         onRestart={() => {
           SFX.click();
-          beginLevel(currentLevel);
+          beginLevel(currentLevel, false, juniorSession);
         }}
         onOpenSettings={() => {
           SFX.click();
           setShowSettings(true);
         }}
         onHome={() => {
+          energyExpeditionRef.current=null;
+          cancelDrive();
           SFX.click();
           setPaused(false);
           setWorkshopAutoSpin(false);
@@ -2333,17 +3797,30 @@ export default function App() {
         onDismiss={() => setMilestoneCelebration(null)}
       />
 
+      {missionTravel&&!webglLost&&<MissionTravelOverlay travel={missionTravel} onFinish={finishMissionTravel}/>}
       {/* WebGL Context Lost Recovery */}
       {webglLost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-6">
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            aria-label="Reload 3D Scene"
-            className="flex h-24 w-24 items-center justify-center rounded-3xl border-2 border-sky-400 bg-slate-900 text-sky-300 shadow-2xl"
-          >
-            <RotateCcw className="h-10 w-10" />
-          </button>
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="3D graphics recovery"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/92 p-6 backdrop-blur-md"
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-sky-400/45 bg-slate-900/95 p-6 text-center shadow-2xl">
+            <h2 className="text-lg font-black text-white">Let's get back to playing</h2>
+            <p className="mt-1.5 text-xs text-slate-300">
+              SparkBot needs a quick restart. Tap below to try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              aria-label="Reload 3D Scene"
+              className="mx-auto mt-5 inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-sky-400 px-6 text-sm font-black text-slate-950 shadow-lg transition-transform hover:bg-sky-300 active:scale-95"
+            >
+              <RotateCcw className="h-5 w-5" />
+              <span>Try again</span>
+            </button>
+          </div>
         </div>
       )}
     </div>

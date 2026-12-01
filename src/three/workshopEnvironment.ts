@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { ProceduralTextures } from './materials';
+import type { GraphicsQualityBudget } from '../game/graphicsConfig';
+import type { BiomeThemeDef } from '../game/biomes';
+import { createChapterLandmarks } from './chapterLandmarks';
+import { createLivingOcean } from './livingOcean';
 
 export interface WorkshopEnvironmentHandles {
   workshopGroup: THREE.Group;
@@ -18,6 +22,11 @@ export interface WorkshopEnvironmentHandles {
   ambientMotes: THREE.InstancedMesh;
   moteSeeds: Array<{ x: number; y: number; z: number; phase: number; speed: number; scale: number }>;
   solarRing: THREE.Mesh;
+  applyBiome: (biome: BiomeThemeDef) => void;
+  setSkyDomeTexture: (texture: THREE.Texture) => void;
+  setVillageLighting: (active: boolean) => void;
+  animateEnvironment: (time:number,reduced:boolean) => void;
+  setQualityBudget: (budget: GraphicsQualityBudget) => void;
   dispose: () => void;
 }
 
@@ -65,13 +74,13 @@ export function buildWorkshopEnvironment(
     return item;
   };
 
-  // 1. Studio 3-Point + Warm/Cool Skyport Lighting Rig
-  const hemi = new THREE.HemisphereLight(0xc7e0ff, 0x26344f, 0.96);
+  // 1. Studio 3-Point + Warm/Cool Skyport Lighting Rig (Glare-Free Pixar Ceramic Calibration)
+  const hemi = new THREE.HemisphereLight(0xcbe5ff, 0x24324d, 0.5);
   hemi.position.set(0, 32, 0);
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(0xfff5e4, 1.95);
-  key.position.set(9, 15, 11);
+  const key = new THREE.DirectionalLight(0xfff5e6, 1.22);
+  key.position.set(8.5, 14.5, 10.5);
   key.castShadow = !isSoftwareGl;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.near = 1;
@@ -82,30 +91,38 @@ export function buildWorkshopEnvironment(
   key.shadow.camera.bottom = -18;
   key.shadow.bias = -0.0005;
   key.shadow.normalBias = 0.02;
+  key.shadow.radius = 3.2;
   scene.add(key);
 
-  // Soft cool-lavender front-left fill so rounded ceramic faces & paint stay luminous
-  const fill = new THREE.DirectionalLight(0xdbeafe, 0.78);
-  fill.position.set(-7, 6, 9);
+  // Soft cool-sky front-left fill so glossy ceramic faces stay luminous without washing out
+  const fill = new THREE.DirectionalLight(0xdbeafe, 0.36);
+  fill.position.set(-7.5, 6.2, 8.5);
   scene.add(fill);
 
-  // Crisp cyan-sky rim/backlight to carve glossy ceramic silhouettes & chrome edges
-  const rim = new THREE.DirectionalLight(0x7dd3fc, 1.25);
-  rim.position.set(-6, 8.5, -12);
+  // Crisp studio cyan-ice rim/backlight carving out glossy ceramic silhouettes & chrome bevels
+  const rim = new THREE.DirectionalLight(0x93e5ff, 0.75);
+  rim.position.set(-5.5, 8.2, -11.5);
   scene.add(rim);
 
-  // Subtle warm-amber kicker under workshop gantry for sculptural studio contrast
-  const warmAccent = new THREE.PointLight(0xfbbf24, 1.4, 11, 2);
-  warmAccent.position.set(2.4, 2.6, -1.2);
+  // Secondary warm golden rear-right kicker for dual-tone studio edge sheen
+  const warmAccent = new THREE.PointLight(0xfbbf24, 0.55, 12, 2);
+  warmAccent.position.set(2.6, 2.7, -1.6);
   scene.add(warmAccent);
 
-  // Hardware GPU Studio Softbox (skipped on software WebGL per Three.js skill)
+  // Hardware GPU Studio Softboxes (subtle glossy catchlights, skipped on software WebGL)
+  let softboxTop: THREE.RectAreaLight | null = null;
+  let softboxSide: THREE.RectAreaLight | null = null;
   if (!isSoftwareGl) {
     RectAreaLightUniformsLib.init();
-    const softbox = new THREE.RectAreaLight(0xe0f2fe, 2.4, 4.8, 1.6);
-    softbox.position.set(0, 4.4, 2.8);
-    softbox.lookAt(0, 1.1, 0);
-    scene.add(softbox);
+    softboxTop = new THREE.RectAreaLight(0xe0f2fe, 0.55, 5.2, 1.8);
+    softboxTop.position.set(0, 5.4, 3.0);
+    softboxTop.lookAt(0, 1.05, 0);
+    scene.add(softboxTop);
+
+    softboxSide = new THREE.RectAreaLight(0xfff1d6, 0.35, 2.2, 3.0);
+    softboxSide.position.set(3.8, 2.3, 1.6);
+    softboxSide.lookAt(0, 1.0, 0);
+    scene.add(softboxSide);
   }
 
   // 2. Seamless Procedural Twilight Skyport Dome (replaces flat solid background)
@@ -155,56 +172,97 @@ export function buildWorkshopEnvironment(
   solarRing.rotation.z = -0.1;
   skyportGroup.add(solarRing);
 
-  // Multi-tone Canyon Mesa Silhouettes + Subtle Architectural Beacons via InstancedMesh
-  const mesaGeo = trackDisposable(new THREE.CylinderGeometry(3.1, 6.6, 18, 8));
+  // Layered Architectural Skyport Towers + Illuminated Hangar Collar Bands + Beacons via InstancedMesh
+  const mesaGeo = trackDisposable(new THREE.CylinderGeometry(3.0, 5.8, 17, 6));
   const mesaMat = trackDisposable(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.84,
-      metalness: 0.14
+      roughness: 0.78,
+      metalness: 0.24
+    })
+  );
+  const mesaCapGeo = trackDisposable(new THREE.CylinderGeometry(3.55, 3.2, 1.4, 6));
+  const mesaCapMat = trackDisposable(
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.45,
+      metalness: 0.62
+    })
+  );
+  const mesaBandGeo = trackDisposable(new THREE.CylinderGeometry(3.68, 3.68, 0.28, 6));
+  const mesaBandMat = trackDisposable(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      toneMapped: false
     })
   );
   const mesaCount = 18;
   const mesas = new THREE.InstancedMesh(mesaGeo, mesaMat, mesaCount);
   mesas.frustumCulled = false;
+  const mesaCaps = new THREE.InstancedMesh(mesaCapGeo, mesaCapMat, mesaCount);
+  mesaCaps.frustumCulled = false;
+  const mesaBands = new THREE.InstancedMesh(mesaBandGeo, mesaBandMat, mesaCount);
+  mesaBands.frustumCulled = false;
 
-  const beaconGeo = trackDisposable(new THREE.CylinderGeometry(0.18, 0.22, 0.9, 8));
+  const beaconGeo = trackDisposable(new THREE.CylinderGeometry(0.18, 0.24, 1.05, 8));
   const beaconMat = trackDisposable(
     new THREE.MeshBasicMaterial({
-      color: 0xffffff
+      color: 0xffffff,
+      toneMapped: false
     })
   );
   const beacons = new THREE.InstancedMesh(beaconGeo, beaconMat, mesaCount);
   beacons.frustumCulled = false;
 
-  const mesaPalette = [0x1c2b45, 0x223250, 0x18253d, 0x273858];
+  const mesaPalette = [0x1c2c4a, 0x223557, 0x182640, 0x273b5e];
   for (let i = 0; i < mesaCount; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const distX = 18 + (i % 4) * 9.5;
     const distZ = 8 - i * 10.5;
+    const scaleX = 0.92 + (i % 3) * 0.32;
     const scaleY = 0.78 + (i % 4) * 0.26;
+    const scaleZ = 0.92 + (i % 2) * 0.32;
     const baseY = -3.8 + (i % 3) * 1.3;
+    const topY = baseY + 8.5 * scaleY;
+
     _dummy.position.set(side * distX, baseY, distZ);
-    _dummy.scale.set(1 + (i % 3) * 0.38, scaleY, 1 + (i % 2) * 0.38);
+    _dummy.scale.set(scaleX, scaleY, scaleZ);
     _dummy.rotation.set(0, i * 0.8, 0);
     _dummy.updateMatrix();
     mesas.setMatrixAt(i, _dummy.matrix);
     _color.setHex(mesaPalette[i % mesaPalette.length]);
     mesas.setColorAt(i, _color);
 
-    // Subtle glowing tower beacon perched atop mesa plateau
-    _dummy.position.set(side * distX, baseY + 9 * scaleY + 0.35, distZ);
+    // Stepped architectural hangar deck crown
+    _dummy.position.set(side * distX, topY - 0.15, distZ);
+    _dummy.scale.set(scaleX, 1, scaleZ);
+    _dummy.updateMatrix();
+    mesaCaps.setMatrixAt(i, _dummy.matrix);
+
+    // Illuminated cyan/amber skyport observation strip around tower crown
+    _dummy.position.set(side * distX, topY + 0.12, distZ);
+    _dummy.scale.set(scaleX, 1, scaleZ);
+    _dummy.updateMatrix();
+    mesaBands.setMatrixAt(i, _dummy.matrix);
+    _color.setHex(i % 3 === 0 ? 0xfbbf24 : 0x38bdf8).multiplyScalar(0.65);
+    mesaBands.setColorAt(i, _color);
+
+    // Subtle glowing navigation spire perched atop tower plateau
+    _dummy.position.set(side * distX, topY + 0.95, distZ);
     _dummy.scale.setScalar(1);
     _dummy.updateMatrix();
     beacons.setMatrixAt(i, _dummy.matrix);
-    _color.setHex(i % 3 === 0 ? 0xfbbf24 : 0x38bdf8);
+    _color.setHex(i % 3 === 0 ? 0xfbbf24 : 0x38bdf8).multiplyScalar(0.85);
     beacons.setColorAt(i, _color);
   }
   mesas.instanceMatrix.needsUpdate = true;
   if (mesas.instanceColor) mesas.instanceColor.needsUpdate = true;
+  mesaCaps.instanceMatrix.needsUpdate = true;
+  mesaBands.instanceMatrix.needsUpdate = true;
+  if (mesaBands.instanceColor) mesaBands.instanceColor.needsUpdate = true;
   beacons.instanceMatrix.needsUpdate = true;
   if (beacons.instanceColor) beacons.instanceColor.needsUpdate = true;
-  skyportGroup.add(mesas, beacons);
+  skyportGroup.add(mesas, mesaCaps, mesaBands, beacons);
 
   // Rotating Skyport Windmills in background
   const windmills: THREE.Group[] = [];
@@ -254,6 +312,110 @@ export function buildWorkshopEnvironment(
     windmills.push(rotor);
   });
 
+  // Ocean surface and distant reef islands, outside the playable walkway.
+  const oceanGroup = new THREE.Group();
+  oceanGroup.visible = false;
+  const oceanWater = new THREE.Mesh(trackDisposable(new THREE.CircleGeometry(125,48)),
+    trackDisposable(new THREE.MeshStandardMaterial({color:0x169ac1,roughness:0.32,metalness:0.12})));
+  oceanWater.rotation.x=-Math.PI/2;
+  oceanWater.position.set(0,-3.4,-20);
+  oceanGroup.add(oceanWater);
+  const islandGeo=trackDisposable(new THREE.CylinderGeometry(3.4,5.2,1.8,10));
+  const islandMat=trackDisposable(new THREE.MeshStandardMaterial({color:0xf1d79b,roughness:0.94}));
+  const coralGeo=trackDisposable(new THREE.ConeGeometry(0.48,2.4,6));
+  const coralMat=trackDisposable(new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.82}));
+  const islands=new THREE.InstancedMesh(islandGeo,islandMat,6);
+  const coral=new THREE.InstancedMesh(coralGeo,coralMat,24);
+  const waveGeo=trackDisposable(new THREE.TorusGeometry(2.6,0.035,4,20,Math.PI*1.1));
+  const waveMat=trackDisposable(new THREE.MeshBasicMaterial({color:0xb0f3ef,transparent:true,opacity:0.55}));
+  const ripples=new THREE.InstancedMesh(waveGeo,waveMat,18);
+  const oceanTransform=new THREE.Object3D();
+  const oceanColor=new THREE.Color();
+  for(let i=0;i<6;i++){
+    const x=(i%2===0?-1:1)*(12+Math.floor(i/2)*4);
+    const z=-10-Math.floor(i/2)*17;
+    oceanTransform.position.set(x,-3.1,z);oceanTransform.rotation.set(0,0,0);oceanTransform.scale.set(1,1,1);
+    oceanTransform.updateMatrix();islands.setMatrixAt(i,oceanTransform.matrix);
+    for(let j=0;j<4;j++){
+      oceanTransform.position.set(x+(j%2===0?-1:1)*1.15,-1.15,z+(j<2?-1:1)*1.1);
+      oceanTransform.rotation.set((j%2===0?-1:1)*0.22,j*0.9,0.15);
+      oceanTransform.scale.set(0.75,0.8+j*0.15,0.75);oceanTransform.updateMatrix();
+      coral.setMatrixAt(i*4+j,oceanTransform.matrix);coral.setColorAt(i*4+j,oceanColor.setHex([0xf08f9a,0xf7b56d,0x71dbbb,0xae9bed][j]));
+    }
+    for(let j=0;j<3;j++){
+      oceanTransform.position.set(x,-3.35,z);oceanTransform.rotation.set(-Math.PI/2,0,j*1.8);
+      oceanTransform.scale.setScalar(1.7+j*0.45);oceanTransform.updateMatrix();ripples.setMatrixAt(i*3+j,oceanTransform.matrix);
+    }
+  }
+  for(const mesh of [islands,coral,ripples])mesh.instanceMatrix.needsUpdate=true;
+  if(coral.instanceColor)coral.instanceColor.needsUpdate=true;
+  oceanGroup.add(islands,coral,ripples);skyportGroup.add(oceanGroup);
+  const livingOcean=createLivingOcean(trackDisposable);oceanGroup.add(livingOcean.root);
+  let oceanEco=false;
+  // Distinct landmarks share geometry, never obstruct the playable deck.
+  const oceanLandmarks = {sampling:new THREE.Group(),reef:new THREE.Group(),signal:new THREE.Group(),beacon:new THREE.Group()};
+  const floatGeo=trackDisposable(new THREE.CylinderGeometry(0.75,0.9,0.7,12));
+  const mastGeo=trackDisposable(new THREE.CylinderGeometry(0.12,0.24,3.0,10));
+  const oceanLampGeo=trackDisposable(new THREE.SphereGeometry(0.42,12,8));
+  const redMat=trackDisposable(new THREE.MeshStandardMaterial({color:0xf97316,roughness:0.7}));
+  const whiteMat=trackDisposable(new THREE.MeshStandardMaterial({color:0xf1f5f9,roughness:0.75}));
+  const greenMat=trackDisposable(new THREE.MeshBasicMaterial({color:0x34d399}));
+  const amberMat=trackDisposable(new THREE.MeshBasicMaterial({color:0xfbbf24}));
+  const addLandmark=(group:THREE.Group,geo:THREE.BufferGeometry,mat:THREE.Material,x:number,y:number,z:number,scale=1)=>{
+    const mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,y,z);mesh.scale.setScalar(scale);group.add(mesh);return mesh;
+  };
+  for(const x of [-6,6]){
+    for(const z of [-8,-18,-28]){
+      addLandmark(oceanLandmarks.sampling,floatGeo,redMat,x,-3.05,z);
+      addLandmark(oceanLandmarks.sampling,oceanLampGeo,whiteMat,x,-2.4,z,0.65);
+    }
+    addLandmark(oceanLandmarks.reef,floatGeo,whiteMat,x,-3.05,-16,1.8);
+    addLandmark(oceanLandmarks.reef,mastGeo,whiteMat,x,-0.7,-16);
+    addLandmark(oceanLandmarks.reef,oceanLampGeo,greenMat,x,0.95,-16);
+    addLandmark(oceanLandmarks.signal,mastGeo,whiteMat,x,-0.8,-12,1.6);
+    addLandmark(oceanLandmarks.signal,oceanLampGeo,amberMat,x,1.8,-12);
+  }
+  addLandmark(oceanLandmarks.beacon,floatGeo,whiteMat,7,-2.5,-24,3);
+  addLandmark(oceanLandmarks.beacon,mastGeo,whiteMat,7,1,-24,2.3);
+  addLandmark(oceanLandmarks.beacon,oceanLampGeo,amberMat,7,4.7,-24,2);
+  for(const group of Object.values(oceanLandmarks)){group.visible=false;oceanGroup.add(group);}
+
+  // Chapter 5 solar arrays: background-only, shared geometry and materials.
+  const energyArrays = new THREE.Group();
+  energyArrays.visible = false;
+  const panelGeo = trackDisposable(new THREE.BoxGeometry(3.2, 0.12, 1.9));
+  const panelMat = trackDisposable(new THREE.MeshStandardMaterial({color: 0x204b79, metalness: 0.35, roughness: 0.48}));
+  const frameGeo = trackDisposable(new THREE.BoxGeometry(3.38, 0.13, 2.08));
+  const frameMat = trackDisposable(new THREE.MeshStandardMaterial({color: 0x8caeb8, roughness: 0.7}));
+  const standGeo = trackDisposable(new THREE.BoxGeometry(0.25, 2.6, 0.25));
+  const solarPanels = new THREE.InstancedMesh(panelGeo, panelMat, 8);
+  const solarFrames = new THREE.InstancedMesh(frameGeo, frameMat, 8);
+  const solarStands = new THREE.InstancedMesh(standGeo, frameMat, 8);
+  const solarTransform = new THREE.Object3D();
+  for (let i = 0; i < 8; i++) {
+    const x = (i < 4 ? -1 : 1) * (14 + (i % 2) * 4);
+    const z = -19 - Math.floor((i % 4) / 2) * 7;
+    solarTransform.position.set(x, -3.8, z);
+    solarTransform.rotation.set(-0.38, 0, 0);
+    solarTransform.updateMatrix();
+    solarFrames.setMatrixAt(i, solarTransform.matrix);
+    solarTransform.position.y += 0.12;
+    solarTransform.updateMatrix();
+    solarPanels.setMatrixAt(i, solarTransform.matrix);
+    solarTransform.position.set(x, -5.1, z);
+    solarTransform.rotation.set(0, 0, 0);
+    solarTransform.updateMatrix();
+    solarStands.setMatrixAt(i, solarTransform.matrix);
+  }
+  solarPanels.instanceMatrix.needsUpdate = true;
+  solarFrames.instanceMatrix.needsUpdate = true;
+  solarStands.instanceMatrix.needsUpdate = true;
+  energyArrays.add(solarFrames, solarPanels, solarStands);
+  skyportGroup.add(energyArrays);
+
+  const chapterLandmarks=createChapterLandmarks(trackDisposable);
+  for(const group of Object.values(chapterLandmarks.groups))skyportGroup.add(group);
+
   // 3. Upgraded Dual-Tier Studio Workshop Pedestal & Gantry
   const workshopGroup = new THREE.Group();
 
@@ -294,7 +456,7 @@ export function buildWorkshopEnvironment(
     new THREE.MeshBasicMaterial({
       map: tex.turntableGlow,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.18,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       polygonOffset: true,
@@ -304,7 +466,7 @@ export function buildWorkshopEnvironment(
   );
   const stageGlow = new THREE.Mesh(stageGlowGeo, stageGlowMat);
   stageGlow.rotation.x = -Math.PI / 2;
-  stageGlow.position.y = 0.015;
+  stageGlow.position.y = 0.018;
   workshopGroup.add(stageGlow);
 
   // Inner luminous holographic turntable ring
@@ -313,14 +475,14 @@ export function buildWorkshopEnvironment(
     new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0ea5e9,
-      emissiveIntensity: 1.55,
+      emissiveIntensity: 0.42,
       roughness: 0.18,
       metalness: 0.25
     })
   );
   const turntableRing = new THREE.Mesh(turntableRingGeo, turntableRingMat);
   turntableRing.rotation.x = Math.PI / 2;
-  turntableRing.position.y = 0.025;
+  turntableRing.position.y = 0.032;
   workshopGroup.add(turntableRing);
 
   // Outer precision chamfered metallic collar with segmented amber accents
@@ -353,7 +515,7 @@ export function buildWorkshopEnvironment(
     new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xf59e0b,
-      emissiveIntensity: 1.25,
+      emissiveIntensity: 0.48,
       roughness: 0.18
     })
   );
@@ -361,7 +523,7 @@ export function buildWorkshopEnvironment(
     new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0284c7,
-      emissiveIntensity: 1.15,
+      emissiveIntensity: 0.5,
       roughness: 0.2
     })
   );
@@ -477,7 +639,7 @@ export function buildWorkshopEnvironment(
   droneRing.rotation.x = Math.PI / 2;
   const droneRotor = new THREE.Group();
   droneRotor.position.y = 0.27;
-  const rotorBlade = new THREE.Mesh(trackDisposable(new THREE.BoxGeometry(0.56, 0.025, 0.07)), glowMat);
+  const rotorBlade = new THREE.Mesh(trackDisposable(new THREE.BoxGeometry(0.56, 0.025, 0.07)), archMat);
   droneRotor.add(rotorBlade);
   helperDrone.add(droneShell, droneVisor, droneEye, droneRing, droneRotor);
   workshopGroup.add(helperDrone);
@@ -526,7 +688,7 @@ export function buildWorkshopEnvironment(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.28,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     })
@@ -558,6 +720,98 @@ export function buildWorkshopEnvironment(
   if (ambientMotes.instanceColor) ambientMotes.instanceColor.needsUpdate = true;
   scene.add(ambientMotes);
 
+  let currentShadowSize: number = isSoftwareGl ? 0 : 2048;
+
+  const setQualityBudget = (budget: GraphicsQualityBudget) => {
+    const allowShadows = !isSoftwareGl && budget.shadowsEnabled && budget.shadowMapSize > 0;
+    key.castShadow = allowShadows;
+    if (allowShadows && budget.shadowMapSize !== currentShadowSize) {
+      currentShadowSize = budget.shadowMapSize;
+      key.shadow.mapSize.set(budget.shadowMapSize, budget.shadowMapSize);
+      if (key.shadow.map) {
+        key.shadow.map.dispose();
+        key.shadow.map = null;
+      }
+      key.shadow.needsUpdate = true;
+    } else if (!allowShadows) {
+      currentShadowSize = 0;
+    }
+    if (softboxTop) softboxTop.visible = !isSoftwareGl && budget.softboxEnabled;
+    if (softboxSide) softboxSide.visible = !isSoftwareGl && budget.softboxEnabled;
+    ambientMotes.visible = budget.ambientMotesVisible;
+    oceanEco=budget.lowGraphics;
+  };
+
+  const applyBiome = (biome: BiomeThemeDef) => {
+    chapterLandmarks.show(biome.id);
+    energyArrays.visible = biome.id === 'energy_valley';
+    const ocean = biome.id === 'ocean_discovery';
+    oceanGroup.visible = ocean;
+    livingOcean.show(ocean?biome.oceanZone:undefined);
+    if(ocean)chapterLandmarks.groups.ocean_discovery!.visible=false;
+    for(const [zone,group] of Object.entries(oceanLandmarks)) group.visible=ocean && zone===biome.oceanZone;
+    for(const mesh of [solarRing,mesas,mesaCaps,mesaBands,beacons]) mesh.visible = biome.id==='skyport_canyon';
+    for(const rotor of windmills) if(rotor.parent) rotor.parent.visible = biome.id==='skyport_canyon'||biome.id==='energy_valley';
+    hemi.color.setHex(biome.hemiSkyHex);
+    hemi.groundColor.setHex(biome.hemiGroundHex);
+    key.color.setHex(biome.keyLightHex);
+    rim.color.setHex(biome.rimLightHex);
+    skyFloorMat.color.setHex(biome.skyFloorHex);
+    solarRingMat.color.setHex(biome.solarRingHex);
+    solarRingMat.emissive.setHex(biome.solarRingEmissiveHex);
+    for (let i = 0; i < mesaCount; i++) {
+      _color.setHex(biome.mesaHex).offsetHSL(0, 0, ((i % 3) - 1) * 0.03);
+      mesas.setColorAt(i, _color);
+      _color.setHex(i % 3 === 0 ? biome.solarRingHex : biome.mesaBandHex).multiplyScalar(0.7);
+      mesaBands.setColorAt(i, _color);
+      _color.setHex(i % 3 === 0 ? biome.solarRingHex : biome.mesaBandHex).multiplyScalar(0.88);
+      beacons.setColorAt(i, _color);
+    }
+    if (mesas.instanceColor) mesas.instanceColor.needsUpdate = true;
+    if (mesaBands.instanceColor) mesaBands.instanceColor.needsUpdate = true;
+    if (beacons.instanceColor) beacons.instanceColor.needsUpdate = true;
+  };
+
+  const setSkyDomeTexture = (texture: THREE.Texture) => {
+    if (skyDomeMat.map !== texture) {
+      skyDomeMat.map = texture;
+      skyDomeMat.needsUpdate = true;
+    }
+  };
+
+  const setVillageLighting = (active: boolean) => {
+    if (active) {
+      hemi.color.setHex(0xe0f2fe);
+      hemi.groundColor.setHex(0x4d7c0f);
+      hemi.intensity = 0.88;
+      key.color.setHex(0xfff4d6);
+      key.intensity = 1.48;
+      key.position.set(14, 21, 11);
+      key.shadow.camera.left = -22;
+      key.shadow.camera.right = 22;
+      key.shadow.camera.top = 22;
+      key.shadow.camera.bottom = -22;
+      key.shadow.camera.updateProjectionMatrix();
+      fill.color.setHex(0xdbeafe);
+      fill.intensity = 0.52;
+      rim.color.setHex(0xbae6fd);
+      rim.intensity = 0.44;
+      warmAccent.intensity = 0.12;
+    } else {
+      hemi.intensity = 0.5;
+      key.intensity = 1.22;
+      key.position.set(8.5, 14.5, 10.5);
+      key.shadow.camera.left = -16;
+      key.shadow.camera.right = 16;
+      key.shadow.camera.top = 18;
+      key.shadow.camera.bottom = -18;
+      key.shadow.camera.updateProjectionMatrix();
+      fill.intensity = 0.36;
+      rim.intensity = 0.75;
+      warmAccent.intensity = 0.55;
+    }
+  };
+
   scene.add(workshopGroup);
 
   return {
@@ -575,6 +829,17 @@ export function buildWorkshopEnvironment(
     ambientMotes,
     moteSeeds,
     solarRing,
+    applyBiome,
+    setSkyDomeTexture,
+    setVillageLighting,
+    animateEnvironment: (time,reduced)=>{
+      chapterLandmarks.animate(time,reduced);
+      if(!oceanGroup.visible||!skyportGroup.visible)return;
+      livingOcean.animate(time,reduced,oceanEco);
+      waveMat.opacity=reduced?.55:.43+Math.sin(time*.8)*.12;
+      for(const group of Object.values(oceanLandmarks))if(group.visible)group.position.y=reduced?0:Math.sin(time*1.1)*.08;
+    },
+    setQualityBudget,
     dispose: () => {
       for (const item of disposables) {
         item.dispose();

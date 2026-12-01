@@ -7,7 +7,8 @@ import {
   createEmptyChassis,
   defaultSaveProfile,
   getLevelById,
-  LEVELS
+  LEVELS,
+  simulateProgram
 } from './engine';
 import {
   ACADEMY_PILLARS,
@@ -46,32 +47,40 @@ import {
   type LogicGateKind
 } from './educationalMiniGames';
 
-test('3-chapter story campaign covers Levels 1–12 with progressive age bands', () => {
-  assert.equal(STORY_CHAPTERS.length, 3);
+test('6-chapter story campaign covers Levels 1–24 with progressive Ages 6–12 bands', () => {
+  assert.equal(STORY_CHAPTERS.length, 6);
   assert.equal(STORY_CHAPTERS[0].ageBand, 'Ages 6–8');
   assert.equal(STORY_CHAPTERS[1].ageBand, 'Ages 7–9');
   assert.equal(STORY_CHAPTERS[2].ageBand, 'Ages 8–11');
+  assert.equal(STORY_CHAPTERS[3].ageBand, 'Ages 9–12');
 
   const covered = STORY_CHAPTERS.flatMap((c) => c.levelIds);
   assert.deepEqual(covered, [...LEVELS, ...BONUS_LEVELS].map((l) => l.id));
   assert.equal(getStoryChapterForLevel(1).id, 1);
   assert.equal(getStoryChapterForLevel(5).id, 2);
   assert.equal(getStoryChapterForLevel(11).id, 3);
+  assert.equal(getStoryChapterForLevel(13).id, 4);
+  assert.equal(getStoryChapterForLevel(16).id, 4);
+  assert.equal(getStoryChapterForLevel(20).id, 5);
+  assert.equal(getStoryChapterForLevel(24).id,6);
 });
 
-test('STEM Fact Cards registry has 10 cards and lookup helpers work', () => {
-  assert.equal(STEM_FACT_CARDS.length, 10);
+test('STEM Fact Cards registry has 14 cards and lookup helpers work', () => {
+  assert.equal(STEM_FACT_CARDS.length, 14);
   const lvl1Facts = getUnlockedFactCardsForLevel(1);
   assert.ok(lvl1Facts.some((f) => f.id === 'wheels_friction'));
   assert.ok(lvl1Facts.some((f) => f.id === 'optics_reflection'));
   assert.equal(getFactCardById('debugging_mindset')?.triggerMiniGame, 'bug_detective');
   assert.equal(getFactCardById('digital_logic_gates')?.triggerMiniGame, 'logic_gate_lab');
+  assert.ok(getUnlockedFactCardsForLevel(13).some((f) => f.id === 'branching_if_else'));
+  assert.ok(getUnlockedFactCardsForLevel(14).some((f) => f.id === 'functions_abstraction'));
+  assert.ok(getUnlockedFactCardsForLevel(16).some((f) => f.id === 'boss_systems_engineering'));
 });
 
-test('8-Pillar Academy Mastery computes Exploring, Practicing, Mastered across all 8 pillars', () => {
-  assert.equal(ACADEMY_PILLARS.length, 8);
+test('11-Pillar Academy Mastery computes Exploring, Practicing, Mastered across all 11 pillars', () => {
+  assert.equal(ACADEMY_PILLARS.length, 11);
   const empty = computeAcademySkillBadges({});
-  assert.equal(empty.length, 8);
+  assert.equal(empty.length, 11);
   assert.ok(empty.every((b) => b.tier === 0 && b.stageLabel === 'Not Started'));
 
   const progressed = computeAcademySkillBadges({
@@ -82,7 +91,10 @@ test('8-Pillar Academy Mastery computes Exploring, Practicing, Mastered across a
     sensorsUsed: 6,
     circuitsSolved: 8,
     bugsDebugged: 4,
-    logicGatesSolved: 3
+    logicGatesSolved: 3,
+    elseBranchesUsed: 3,
+    functionsUsed: 1,
+    predictionsCorrect: 6
   });
   const byId = Object.fromEntries(progressed.map((b) => [b.id, b]));
   assert.equal(byId.chassis.tier, 3);
@@ -93,6 +105,9 @@ test('8-Pillar Academy Mastery computes Exploring, Practicing, Mastered across a
   assert.equal(byId.mud.stageLabel, 'Exploring');
   assert.equal(byId.debugging.tier, 2);
   assert.equal(byId.logic.tier, 2);
+  assert.equal(byId.branching.tier, 2);
+  assert.equal(byId.functions.tier, 1);
+  assert.equal(byId.prediction.tier, 3);
 });
 
 test('Bug Detective: all 6 starter programs fail and expected kid repairs pass simulation', () => {
@@ -331,7 +346,7 @@ test('Learning telemetry & Parent Progress Report build and serialize offline JS
   const jsonStr = serializeParentProgressJson(report);
   const parsed = JSON.parse(jsonStr);
   assert.equal(parsed.profileName, 'Nova');
-  assert.equal(parsed.pillars.length, 8);
+  assert.equal(parsed.pillars.length, 11);
 });
 
 test('Milestone unlock detector celebrates strictly when a new STEM Fact Card or Badge tier unlocks', () => {
@@ -408,3 +423,55 @@ test('Milestone particle burst generator and sound profiles scale cleanly for st
     MILESTONE_SOUND_PROFILES.badge.notesHz
   );
 });
+
+test('Parsons starter templates for Levels 13, 17, 18, 19, 20, and 24 solve cleanly when the 1 missing block is added', () => {
+  const makeChassis = (opts: { treads?: boolean; thrusters?: boolean; booster?: boolean }) => {
+    const c = createEmptyChassis();
+    c[2][1] = opts.treads ? 'treads' : 'wheels';
+    c[1][2] = 'laser';
+    if (opts.thrusters) c[1][0] = 'thrusters';
+    if (opts.booster) c[0][1] = 'booster';
+    return c;
+  };
+
+  // Level 13: add MOVE to ELSE lane inside nested IF
+  const l13 = getLevelById(13)!;
+  const p13 = buildParsonsStarterTemplate(l13);
+  p13.blocks[0].children![0].children![0].elseChildren!.push({ id: 'fix13', type: 'MOVE' });
+  assert.equal(simulateProgram(l13, makeChassis({}), p13.blocks).status, 'win');
+
+  // Level 17: add MOVE inside inner LOOP
+  const l17 = getLevelById(17)!;
+  const p17 = buildParsonsStarterTemplate(l17);
+  p17.blocks[0].children![0].children!.push({ id: 'fix17', type: 'MOVE' });
+  const r17 = simulateProgram(l17, makeChassis({}), p17.blocks);
+  assert.equal(r17.status, 'win');
+  assert.ok(countBlocks(p17.blocks) <= l17.parBlocks);
+
+  // Level 18: add JUMP inside LOOP 3x
+  const l18 = getLevelById(18)!;
+  const p18 = buildParsonsStarterTemplate(l18);
+  p18.blocks[0].children!.push({ id: 'fix18', type: 'JUMP' });
+  assert.equal(simulateProgram(l18, makeChassis({ treads: true, thrusters: true }), p18.blocks).status, 'win');
+
+  // Level 19: add BOOST inside IF [RAMP]
+  const l19 = getLevelById(19)!;
+  const p19 = buildParsonsStarterTemplate(l19);
+  p19.blocks[0].children![0].children!.push({ id: 'fix19', type: 'BOOST' });
+  assert.equal(simulateProgram(l19, makeChassis({ booster: true }), p19.blocks).status, 'win');
+
+  // Level 20: add MOVE inside ELSE lane
+  const l20 = getLevelById(20)!;
+  const p20 = buildParsonsStarterTemplate(l20);
+  p20.blocks[0].children![0].children![0].elseChildren!.push({ id: 'fix20', type: 'MOVE' });
+  assert.equal(simulateProgram(l20, makeChassis({}), p20.blocks).status, 'win');
+
+  // Level 24: add 1 MOVE after fixed LOOP 3x [MOVE, JUMP]
+  const l24 = getLevelById(24)!;
+  const p24 = buildParsonsStarterTemplate(l24);
+  p24.blocks.push({ id: 'fix24', type: 'MOVE' });
+  const r24 = simulateProgram(l24, makeChassis({ thrusters: true }), p24.blocks);
+  assert.equal(r24.status, 'win');
+  assert.ok(countBlocks(p24.blocks) <= l24.parBlocks);
+});
+
