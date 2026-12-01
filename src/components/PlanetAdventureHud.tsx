@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   DoorOpen,
   Flame,
   Gem,
+  HelpCircle,
   Lock,
   LogOut,
   Package,
@@ -22,9 +23,15 @@ import { PLANET_EQUIPMENT_META, type PlanetAdventureMetrics } from '../game/plan
 import { PartIcon } from './Icons';
 import type { SupplyAction } from '../game/spatialSupply';
 import { rescueTarget } from '../game/spatialRescue';
+import { getAdventureJourney } from '../game/adventureJourney';
+import { getCompanionHint } from '../game/companionAssist';
+import { STORM_STABILIZERS, STORM_HOLD_SECONDS } from '../game/stormGuardian';
+import { canAquaSurge } from '../game/spatialAqua';
 
 interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
+  companionEquipped?: boolean;
+  companionHintRequest?: number;
   campaignTitle?: string;
   directEntry?: boolean;
   onCurrentDeliver?: () => void;
@@ -49,6 +56,8 @@ function formatSec(sec: number): string {
 
 export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   metrics,
+  companionEquipped = false,
+  companionHintRequest = 0,
   campaignTitle,
   directEntry = false,
   onCurrentDeliver,
@@ -64,6 +73,15 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   onExit
 }) => {
   const heldDirsRef = useRef({ up: false, down: false, left: false, right: false });
+  const [hintOpen, setHintOpen] = useState(false);
+  const lastHintRequest = useRef(companionHintRequest);
+  useEffect(() => {
+    const tapped = lastHintRequest.current !== companionHintRequest;
+    lastHintRequest.current = companionHintRequest;
+    if (!companionEquipped || metrics.status !== 'playing') setHintOpen(false);
+    else if (tapped) setHintOpen(true);
+  }, [companionEquipped, companionHintRequest, metrics.status]);
+  const companionHint = getCompanionHint(metrics, companionEquipped);
 
   const syncDpad = () => {
     const d = heldDirsRef.current;
@@ -99,6 +117,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
     }
   });
 
+  const journey = getAdventureJourney(metrics);
   const caps = metrics.capabilities;
   const compassDeg = Math.round((metrics.objectiveAngleRad * 180) / Math.PI);
   const boostReady = caps.hasBooster && metrics.boostCooldown <= 0.05;
@@ -137,6 +156,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
       data-testid="planet-adventure-hud"
       className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2 pt-[max(3.6rem,calc(env(safe-area-inset-top)+3.25rem))] sm:px-4 sm:pt-14"
     >
+      <div className="flex flex-col items-center gap-1">
       {/* Compact Icon-First Top Expedition Bar */}
       <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
         {campaignTitle && (
@@ -182,6 +202,13 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           </div>
         )}
 
+        {metrics.storm && metrics.coresCollected >= metrics.totalCores && !metrics.gateUnlocked && (
+          <div data-testid="storm-guardian-status" className="flex h-8 items-center gap-1 rounded-xl border border-violet-400 bg-slate-950/95 px-2 text-[11px] font-bold text-violet-100 sm:h-9">
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Hold on pad · {metrics.storm.stage}/{STORM_STABILIZERS.length}</span>
+            <span className="tabular-nums">{Math.floor(100*metrics.storm.charge/STORM_HOLD_SECONDS)}%</span>
+          </div>
+        )}
         {metrics.current && (
           <div className="flex h-8 items-center gap-1.5 rounded-xl border border-cyan-400 bg-slate-900/94 px-2.5 text-xs font-black text-cyan-100 shadow-md sm:h-9">
             <span>{metrics.current.crossed.length}/3</span>
@@ -271,7 +298,8 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
 
         <div
           data-testid="planet-waypoint-compass"
-          aria-label={`${metrics.objectiveLabel} ${metrics.objectiveDistance} meters`}
+          aria-label={`${metrics.objectiveLabel} ${metrics.objectiveDistance} meters. ${journey.action}. ${journey.completed} of ${journey.total} objectives complete.`}
+          title={metrics.objectiveLabel}
           className="flex h-8 items-center gap-1.5 rounded-xl border-2 border-teal-400/80 bg-slate-900/94 px-2 text-xs font-black text-teal-200 shadow-md tabular-nums sm:h-9 sm:px-2.5"
         >
           <Compass className="h-3.5 w-3.5 text-teal-300 sm:h-4 sm:w-4" />
@@ -283,11 +311,24 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
             <ArrowUp className="h-3.5 w-3.5 stroke-[3]" />
           </span>
           <span className="text-teal-300">{metrics.objectiveDistance}m</span>
-          <span className="hidden max-w-[110px] truncate text-[11px] text-slate-200 sm:inline">
-            {metrics.objectiveLabel}
+          <span className="flex min-w-0 flex-col leading-none">
+            <span data-testid="planet-journey-action" className="whitespace-nowrap text-[10px] font-bold text-slate-100 sm:text-[11px]">{journey.action}</span>
+            <span data-testid="planet-journey-progress" className="mt-0.5 text-[9px] text-teal-200">{journey.completed}/{journey.total}<span className="hidden max-w-[130px] truncate sm:inline-block align-bottom"> · {metrics.objectiveLabel}</span></span>
           </span>
         </div>
 
+        {companionHint && (
+          <button
+            type="button"
+            data-testid="companion-help-btn"
+            aria-label="Ask companion for a hint"
+            aria-expanded={hintOpen}
+            onClick={() => setHintOpen(open => !open)}
+            className="pointer-events-auto flex h-8 min-w-8 items-center justify-center rounded-xl border border-violet-400/80 bg-slate-900/94 px-2 text-xs font-black text-violet-200 shadow-md sm:h-9"
+          >
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
         {isArcadeCrater && (
           <div
             aria-label={`Scrap Bolts ${metrics.boltsCollected}`}
@@ -316,6 +357,14 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
         </button>
       </div>
 
+      {hintOpen && companionHint && (
+        <div className="pointer-events-none flex justify-center">
+          <div data-testid="companion-hint" role="status" className="max-w-[min(18rem,90vw)] rounded-xl border border-violet-400/70 bg-slate-950/95 px-3 py-2 text-center text-xs font-bold text-violet-100 shadow-md">
+            <span className="text-violet-300">Helper Drone · </span>{companionHint}
+          </div>
+        </div>
+      )}
+      </div>
       {/* Bottom Ergonomic Thumb Controls & Contextual Action Trigger */}
       <div className="flex flex-col gap-1.5 pb-1 sm:gap-2 sm:pb-1.5">
         {/* Compact Equipped Bot Gear Strip */}
@@ -374,9 +423,20 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
 
         {metrics.aqua && (
           <div className="mx-auto flex max-w-sm flex-col gap-1 text-center">
-            <span className="rounded-lg bg-slate-950/92 px-2 py-0.5 text-[11px] font-bold text-cyan-100">
-              {(metrics.aquaHeight ?? 0).toFixed(1)}m / {metrics.aquaTargetHeight ?? 0}m
-            </span>
+            <div className="flex items-center justify-center gap-1">
+              <span className="rounded-lg bg-slate-950/92 px-2 py-0.5 text-[11px] font-bold text-cyan-100">
+                {(metrics.aquaHeight ?? 0).toFixed(1)}m / {metrics.aquaTargetHeight ?? 0}m
+              </span>
+              {metrics.aqua.active && metrics.status === 'playing' && !metrics.aqua.uploaded && (
+                <button type="button" data-testid="aqua-surge-btn" onClick={onBoost}
+                  disabled={!canAquaSurge(metrics.aqua,metrics.boostCooldown,metrics.boostActiveTimer)}
+                  aria-label="Aqua fin surge"
+                  className="pointer-events-auto flex min-h-12 items-center gap-1 rounded-xl border border-cyan-300/70 bg-cyan-700 px-2 text-xs font-bold text-white shadow-md active:scale-95 disabled:bg-slate-900/95 disabled:text-slate-400">
+                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                  {metrics.boostActiveTimer>0?'Surging':metrics.boostCooldown>0?`Recharge ${Math.ceil(metrics.boostCooldown)}s`:'Fin surge'}
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={onAquaInteract}

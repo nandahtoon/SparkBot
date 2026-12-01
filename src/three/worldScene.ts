@@ -146,8 +146,9 @@ import { createTideSurveyScene } from './tideSurveyScene';
 import { createAquaScene } from './aquaScene';
 import { createCurrentChannelScene } from './currentChannelScene';
 import { startCurrent,currentMove,currentGuide,deliverCurrent,currentComplete,currentSpeed } from '../game/spatialCurrent';
-import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaCurrentMultiplier,aquaComplete } from '../game/spatialAqua';
+import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaPropulsionSpeed,canAquaSurge,AQUA_SURGE_SECONDS,AQUA_SURGE_COOLDOWN,aquaComplete } from '../game/spatialAqua';
 import { startTideSurvey, tideGuide, interactTide } from '../game/spatialTideSurvey';
+import { advanceStorm, startStorm, stormComplete, stormGuide } from '../game/stormGuardian';
 import { companionPresentation, createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
   createDefaultLoadout,
@@ -2111,6 +2112,7 @@ export class UnifiedWorldController {
     const info = computeChassisInfo(this.chassis);
     const caps = derivePlanetCapabilities(info);
     this.planetMetrics = createInitialPlanetMetrics(caps);
+    if(mission === 'energy') this.planetMetrics.storm=startStorm();
     if(current){
       this.planetMetrics.current=startCurrent();this.planetMetrics.totalCores=0;this.planetMetrics.totalBolts=0;
       this.currentScene?.update(this.planetMetrics.current,0);
@@ -2184,7 +2186,7 @@ export class UnifiedWorldController {
     const next=interactAqua(m.aqua,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
     if(next===m.aqua)return;
     m.aqua=next;this.updateAquaGuide();this.aquaScene?.update(next,this.totalTime);SFX.crystal();this.setMood('happy',1.2);
-    if(aquaComplete(next)){m.status='won';this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
+    if(aquaComplete(next)){m.status='won';m.boostActiveTimer=0;m.boostCooldown=0;this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
     else this.cb.onPlanetMetrics?.({...m});
   }
   public changePlanetAquaHeight(dir:-1|1){
@@ -2305,7 +2307,16 @@ export class UnifiedWorldController {
     if (this.mode !== 'PLANET_ADVENTURE_3D' || !this.planetMetrics || this.planetMetrics.status !== 'playing') {
       return;
     }
-    if(this.planetMetrics.aqua||this.planetMetrics.current)return;
+    if(this.planetMetrics.current)return;
+    if(this.planetMetrics.aqua){
+      const m=this.planetMetrics;
+      if(!m.aqua||!canAquaSurge(m.aqua,m.boostCooldown,m.boostActiveTimer))return;
+      m.boostActiveTimer=AQUA_SURGE_SECONDS;
+      m.boostCooldown=AQUA_SURGE_COOLDOWN;
+      SFX.boost();this.setMood('boost',1.0);
+      this.cb.onPlanetMetrics?.({...m});
+      return;
+    }
     if (!this.planetMetrics.capabilities.hasBooster || this.planetMetrics.boostCooldown > 0) return;
 
     this.planetMetrics.boostActiveTimer = 2.0;
@@ -4050,7 +4061,7 @@ export class UnifiedWorldController {
             (caps.hasWheels ? 1.08 : 1.0) +
             (m.boostActiveTimer > 0 ? 6.2 : 0);
           const bogMult = getPlanetBogSpeedMultiplier(caps, bogCheck.inBog, airborne);
-          speed = m.current ? (this.gentleSpeed?4.8:6.2)*currentSpeed(this.planetBotZ,moveZ,m.elapsedSeconds) : m.aqua ? (this.gentleSpeed?4.8:6.2)*aquaCurrentMultiplier(this.planetBotZ,moveX) : baseSpeed * bogMult;
+          speed = m.current ? (this.gentleSpeed?4.8:6.2)*currentSpeed(this.planetBotZ,moveZ,m.elapsedSeconds) : m.aqua ? aquaPropulsionSpeed(this.planetBotZ,moveX,this.gentleSpeed,m.boostActiveTimer) : baseSpeed * bogMult;
 
           const stepX = moveX * speed * dt;
           const stepZ = moveZ * speed * dt;
@@ -4291,7 +4302,7 @@ export class UnifiedWorldController {
               this.spawnConfetti(core.group.position.x, core.group.position.y + 0.4, core.group.position.z, 22);
               SFX.crystal();
               this.setMood('happy', 1.2);
-              if (m.coresCollected >= m.totalCores && !m.gateUnlocked) {
+              if (m.coresCollected >= m.totalCores && !m.gateUnlocked && !m.storm) {
                 m.gateUnlocked = true;
                 pw.setGateUnlocked(true);
                 SFX.laserSolved();
@@ -4327,8 +4338,19 @@ export class UnifiedWorldController {
           }
 
           {
+            // Campaign guardian: collect all cores, then stabilize three distinct pads.
+            if (m.storm && m.coresCollected >= m.totalCores) {
+              const old=m.storm;
+              m.storm=advanceStorm(old,this.planetBotX,this.planetBotY,this.planetBotZ,getPlanetGroundY(this.planetBotX,this.planetBotZ),dt,true);
+              if(m.storm.stage!==old.stage){SFX.crystal();this.setMood('happy',0.8);}
+              pw.setStormStage(m.storm.stage);
+              if(stormComplete(m.storm)&&!m.gateUnlocked){
+                m.gateUnlocked=true;pw.setGateUnlocked(true);SFX.laserSolved();
+                this.spawnSparks(PLANET_EXIT_GATE.x,3.0,PLANET_EXIT_GATE.z,0x34d399,28);
+              }
+            }
             // Waypoint compass update
-            const guide = computePlanetObjectiveGuide(
+            const guide = (m.storm && m.coresCollected >= m.totalCores ? stormGuide(m.storm,this.planetBotX,this.planetBotZ) : null) ?? computePlanetObjectiveGuide(
               this.planetBotX,
               this.planetBotZ,
               remainingCores,

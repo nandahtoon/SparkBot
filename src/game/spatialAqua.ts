@@ -42,3 +42,17 @@ export const aquaBlocked=(x:number,z:number)=>AQUA_COLUMNS.some(c=>Math.hypot(x-
 export function aquaCurrentMultiplier(z:number,moveX:number){
  return z<-8&&z>-19?1+Math.max(-1,Math.min(1,moveX))*.22:1;
 }
+
+// Integrated Aqua fins provide a short optional thrust burst, independent of
+// the ground chassis booster. Existing mission interaction radius is unchanged.
+export const AQUA_SURGE_SECONDS=1.5;
+export const AQUA_SURGE_COOLDOWN=5;
+export function canAquaSurge(s:AquaState,cooldown:number,activeTimer:number):boolean {
+ return s.active&&!s.uploaded&&Number.isFinite(cooldown)&&Number.isFinite(activeTimer)&&cooldown<=0&&activeTimer<=0;
+}
+export function aquaPropulsionSpeed(z:number,moveX:number,gentle:boolean,surgeSeconds:number):number {
+ const base=gentle?4.8:6.2;
+ const current=aquaCurrentMultiplier(z,moveX);
+ // Stabilized fins reduce current drift during thrust. Normal movement is unchanged.
+ return surgeSeconds>0?base*1.35*(1+(current-1)*.35):base*current;
+}

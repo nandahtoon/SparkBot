@@ -390,6 +390,7 @@ export default function App() {
   });
   const [actionMetrics, setActionMetrics] = useState<ActionDashMetrics | null>(null);
   const [planetMetrics, setPlanetMetrics] = useState<PlanetAdventureMetrics | null>(null);
+  const [companionHintRequest, setCompanionHintRequest] = useState(0);
   const [spatialVictory,setSpatialVictory]=useState(false);
   const [planetSummary, setPlanetSummary] = useState<GameRoomRoundSummary | null>(null);
   const planetKeysRef = useRef<Set<string>>(new Set());
@@ -1470,6 +1471,7 @@ export default function App() {
             triggerRobotSpeech(pickTouchResponse(zone, touchCounterRef.current++));
           },
           onDroneTap: () => {
+            if (stateRef.current.mode === 'PLANET_ADVENTURE_3D') setCompanionHintRequest(n => n + 1);
             const v = touchCounterRef.current++;
             SFX.droneChirp(v, 'tap');
             HAPTICS.trigger('tap');
@@ -3333,6 +3335,8 @@ export default function App() {
       {mode === 'PLANET_ADVENTURE_3D' && planetMetrics && (
         <PlanetAdventureHud
           metrics={planetMetrics}
+          companionEquipped={Boolean(activeLoadout.equippedDroneId)}
+          companionHintRequest={companionHintRequest}
           directEntry={energyExpeditionRef.current?.route===null}
           campaignTitle={energyExpeditionRef.current?getSpatialMission(currentLevel)?.title:undefined}
           onCurrentDeliver={()=>{if(!paused&&!showMap&&!showProfile&&!showSettings)worldRef.current?.deliverPlanetCurrent();}}
