@@ -149,6 +149,7 @@ import { startCurrent,currentMove,currentGuide,deliverCurrent,currentComplete,cu
 import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaPropulsionSpeed,canAquaSurge,AQUA_SURGE_SECONDS,AQUA_SURGE_COOLDOWN,aquaComplete } from '../game/spatialAqua';
 import { startTideSurvey, tideGuide, interactTide } from '../game/spatialTideSurvey';
 import { advanceStorm, startStorm, stormComplete, stormGuide } from '../game/stormGuardian';
+import { resolvedVisualSpeed } from '../game/resolvedMotion';
 import { companionPresentation, createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
 import {
   createDefaultLoadout,
@@ -4054,8 +4055,6 @@ export class UnifiedWorldController {
         if (moveMag > 0.01 && (!m.aqua || m.aqua.active)) {
           moveX /= moveMag;
           moveZ /= moveMag;
-          isMoving = true;
-
           const baseSpeed =
             (this.gentleSpeed ? 7.2 : 9.2) *
             (caps.hasWheels ? 1.08 : 1.0) +
@@ -4127,6 +4126,10 @@ export class UnifiedWorldController {
           }
 
           if(m.current){const next=currentMove(m.current,previous,{x:this.planetBotX,z:this.planetBotZ},m.elapsedSeconds);if(next&&next!==m.current){m.current=next;SFX.crystal();this.setMood('happy',0.8);}}
+          // Feed the rig and camera actual resolved travel, not the requested
+          // speed. Blocked input still turns the robot without walking in place.
+          speed = resolvedVisualSpeed(previous.x,previous.z,this.planetBotX,this.planetBotZ,dt,speed);
+          isMoving = speed > 0;
           // Smooth yaw alignment toward movement direction
           const targetYaw = Math.atan2(-moveX, -moveZ);
           let yawDiff = targetYaw - this.planetBotYaw;
@@ -4135,7 +4138,7 @@ export class UnifiedWorldController {
           this.planetBotYaw += yawDiff * (1 - Math.exp(-12 * dt));
 
           // Grounded wheel/tread dust & bog splash puffs while moving
-          if (!airborne && !this.pathReducedMotion) {
+          if (isMoving && !airborne && !this.pathReducedMotion) {
             const puffChance = bogCheck.inBog && !caps.hasTreads ? 0.42 : m.boostActiveTimer > 0 ? 0.36 : 0.16;
             if (Math.random() < puffChance) {
               const dustHex =
