@@ -22,6 +22,7 @@ import { PLANET_EQUIPMENT_META, type PlanetAdventureMetrics } from '../game/plan
 import { PartIcon } from './Icons';
 import type { SupplyAction } from '../game/spatialSupply';
 import { rescueTarget } from '../game/spatialRescue';
+import { getAdventureJourney } from '../game/adventureJourney';
 
 interface PlanetAdventureHudProps {
   metrics: PlanetAdventureMetrics;
@@ -99,6 +100,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
     }
   });
 
+  const journey = getAdventureJourney(metrics);
   const caps = metrics.capabilities;
   const compassDeg = Math.round((metrics.objectiveAngleRad * 180) / Math.PI);
   const boostReady = caps.hasBooster && metrics.boostCooldown <= 0.05;
@@ -271,7 +273,8 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
 
         <div
           data-testid="planet-waypoint-compass"
-          aria-label={`${metrics.objectiveLabel} ${metrics.objectiveDistance} meters`}
+          aria-label={`${metrics.objectiveLabel} ${metrics.objectiveDistance} meters. ${journey.action}. ${journey.completed} of ${journey.total} objectives complete.`}
+          title={metrics.objectiveLabel}
           className="flex h-8 items-center gap-1.5 rounded-xl border-2 border-teal-400/80 bg-slate-900/94 px-2 text-xs font-black text-teal-200 shadow-md tabular-nums sm:h-9 sm:px-2.5"
         >
           <Compass className="h-3.5 w-3.5 text-teal-300 sm:h-4 sm:w-4" />
@@ -283,8 +286,9 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
             <ArrowUp className="h-3.5 w-3.5 stroke-[3]" />
           </span>
           <span className="text-teal-300">{metrics.objectiveDistance}m</span>
-          <span className="hidden max-w-[110px] truncate text-[11px] text-slate-200 sm:inline">
-            {metrics.objectiveLabel}
+          <span className="flex min-w-0 flex-col leading-none">
+            <span data-testid="planet-journey-action" className="whitespace-nowrap text-[10px] font-bold text-slate-100 sm:text-[11px]">{journey.action}</span>
+            <span data-testid="planet-journey-progress" className="mt-0.5 text-[9px] text-teal-200">{journey.completed}/{journey.total}<span className="hidden sm:inline"> · {metrics.objectiveLabel}</span></span>
           </span>
         </div>
 
