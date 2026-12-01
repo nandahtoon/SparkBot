@@ -34,7 +34,28 @@
       "acceptedRuntimeSha": "6ee9c6b2f9652c811c239a032ab496715908190b",
       "record": "https://github.com/nandahtoon/SparkBot/pull/72#issuecomment-7301912321",
       "scope": "One production deployment of verified merged RC1 to existing sparkbot-sigma.vercel.app; preserve prior deployment rollback; all other production/commercial/native release activities remain HOLD.",
-      "state": "AUTHORIZED_PENDING_GATES"
+      "state": "FULFILLED_NO_FURTHER_DEPLOYMENT_AUTHORIZED",
+      "completionRecord": "https://github.com/nandahtoon/SparkBot/pull/72#issuecomment-7302296525"
+    },
+    "lastVerifiedProduction": {
+      "mainSha": "5be84addd449fd78d078a3ac60a7997de29d83bb",
+      "reviewedHead": "068074eb260114676fdddfd06481a29dc4869116",
+      "ownerTestedRuntimeSha": "6ee9c6b2f9652c811c239a032ab496715908190b",
+      "pr": 72,
+      "postMergeCiRun": 46586444469,
+      "testsPassed": 303,
+      "physicalChecksPassed": 11,
+      "deploymentId": "dpl_DxtsXfNiekYc3pxNGaP14ck3tb4v",
+      "shortLink": "https://sparkbot-sigma.vercel.app",
+      "immutableUrl": "https://sparkbot-48ugm8ght-btk10.vercel.app",
+      "state": "READY",
+      "rollback": {
+        "deploymentId": "dpl_F1Yrv88iwnJpJGJP2aVdXBLZG1GD",
+        "sha": "b3005e0acf9ee5dfaf3e5bfc728a7eae35372268",
+        "url": "https://sparkbot-4nv3ijvin-btk10.vercel.app",
+        "state": "READY"
+      },
+      "record": "https://github.com/nandahtoon/SparkBot/pull/72#issuecomment-7302296525"
     }
   },
   "product": {
@@ -52,10 +73,10 @@
     ]
   },
   "work": {
-    "stage": "SB_M02F_INTEGRATED_ADVENTURE_RC1",
-    "status": "OWNER_PHYSICAL_ACCEPTED_RUNTIME_DOC_RECONCILIATION",
-    "next": "REVERIFY_DOCUMENTATION_RECONCILIATION_THEN_MERGE_APPROVED_RC1",
-    "nextGate": "Exact integrated head CI and independent review including resolved governance finding, unchanged accepted runtime tree, main merge then post-merge CI and explicitly authorized single production deployment. Preserve prior rollback and archive; no further expansion.",
+    "stage": "SB_M02G_POST_RELEASE_STABILIZATION",
+    "status": "M02_RELEASE_VERIFIED_HANDOFF",
+    "next": "SB_M03_CHARACTER_ANIMATION_PARITY_AUDIT",
+    "nextGate": "First reconcile release handoff and verify exact documentation PR CI/review. Then audit existing character rig, motion, repair/celebration, voice cues and performance against accepted runtime. Choose one verified defect or improvement; do not expand forms, mission IDs, mini-games, production or tracking without approval. Retain current production and rollback.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -135,12 +156,23 @@
           "native APK install"
         ],
         "scope": "Owner accepted tested RC1 maps and mission gameplay, including existing map-distinction gate; do not infer unreported subchecks."
+      },
+      "releaseCloseout": {
+        "record": "https://github.com/nandahtoon/SparkBot/pull/72#issuecomment-7302296525",
+        "liveDeployment": "dpl_DxtsXfNiekYc3pxNGaP14ck3tb4v",
+        "rollbackDeployment": "dpl_F1Yrv88iwnJpJGJP2aVdXBLZG1GD",
+        "checkedMainSha": "5be84addd449fd78d078a3ac60a7997de29d83bb",
+        "openPrsBeforeCloseout": 0,
+        "branchProtection": false,
+        "logScan": "No error/fatal records returned for 30m on live deployment; limited retention, not proof of client health",
+        "productionHttpSmoke": "NOT_VERIFIED_PUBLIC_FETCH_UNAVAILABLE",
+        "date": "2026-12-01"
       }
     },
     "pending": [
-      "Exact-head CI and independent review of documentation reconciliation; no unresolved review threads",
-      "After verified merge, post-merge CI and exact production deployment authorized for RC1 only",
-      "Per-world reset/replay and individual save/reload sequence, fresh PWA offline cold start and native APK install not separately reported; retain for future targeted QA",
+      "Production URL browser/client smoke and per-world reset/replay, individual save/reload and fresh PWA offline cold start not separately verified",
+      "Main branch protection disabled; propose reviewed required verify/browser policy before modifying settings",
+      "Native APK installation not separately verified; native release HOLD",
       "Historical A2 regression/physical acceptance in issue #31"
     ],
     "preparation": {
@@ -152,10 +184,9 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "SB_M02F",
-      "status": "EXACT_CI_AND_REVIEW_REQUIRED",
-      "pr": 72,
-      "acceptedRuntimeSha": "6ee9c6b2f9652c811c239a032ab496715908190b"
+      "id": "SB_M02G",
+      "status": "DOCUMENTATION_ONLY_EXACT_CI_AND_REVIEW_REQUIRED",
+      "baselineMainSha": "5be84addd449fd78d078a3ac60a7997de29d83bb"
     },
     "previousStage": {
       "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
