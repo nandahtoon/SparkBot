@@ -143,5 +143,6 @@
     "node scripts/companion-adventure-browser.mjs",
     "node scripts/character-review-browser.mjs",
     "node scripts/character-game-smoke.mjs"
-  ]
+  ],
+  "browserWorkflowBlobSha": "2fc3a4ca3d8641281aa8a03ba27a0536ca238a49"
 }

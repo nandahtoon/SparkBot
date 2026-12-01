@@ -1,6 +1,15 @@
 import { readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+// Use Git's blob identity for the complete reviewed workflow, not a partial YAML
+// parser or command search: triggers, job/step conditions, shell, environment,
+// and failure handling must all remain identical until a reviewed baseline change.
+export function gitBlobSha(content) {
+  const bytes = Buffer.from(content, 'utf8');
+  return createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+}
 
 export function checkTree(policy, read, size) {
   const issues = [];
@@ -19,6 +28,9 @@ export function checkTree(policy, read, size) {
   }
   let workflow = '';
   try { workflow = read('.github/workflows/character-review.yml'); } catch {}
+  if (!/^[a-f0-9]{40}$/.test(policy.browserWorkflowBlobSha ?? '') || gitBlobSha(workflow) !== policy.browserWorkflowBlobSha) {
+    issues.push('Browser workflow differs from the accepted executable configuration; review and explicitly update the baseline before changing it');
+  }
   for (const command of policy.workflowChecks) if (!workflow.split(/\r?\n/).some(line => line.trim() === command)) issues.push(`Missing browser workflow command: ${command}`);
   return issues;
 }
