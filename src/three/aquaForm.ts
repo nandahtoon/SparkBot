@@ -34,25 +34,32 @@ export function createAquaForm(parent: THREE.Group) {
     pod.position.set(side*.32,-.12,.36);hinge.add(pod);
     const cuff = new THREE.Mesh(cuffGeo,dark);cuff.position.set(side*.32,-.12,.65);hinge.add(cuff);
     const ring = new THREE.Mesh(ringGeo,glow);ring.position.set(side*.32,-.12,.71);hinge.add(ring);
-    const prop = new THREE.Group();prop.position.copy(ring.position);
+    const prop = new THREE.Group();prop.name='aqua-propeller-'+side;prop.position.copy(ring.position);
     for(let i=0;i<3;i++){const blade=new THREE.Mesh(propGeo,teal);blade.rotation.z=i*Math.PI/3;prop.add(blade);}
     hinge.add(prop);
     return {side,hinge,prop};
   });
-  let startedAt: number | null = null;
-  function update(active:boolean,time:number) {
+  // Visual clock belongs to this attachment, never the absolute session time.
+  let lastTime:number|null=null,elapsed=0,rotorPhase=0,surgeWeight=0;
+  function update(active:boolean,time:number,surging=false) {
     if(!active){hide();return;}
-    if(startedAt===null || time<startedAt)startedAt=time;
-    const progress=THREE.MathUtils.clamp((time-startedAt)/.65,0,1);
+    if(!Number.isFinite(time))return;
+    if(lastTime===null||time<lastTime){elapsed=0;rotorPhase=0;surgeWeight=0;lastTime=time;}
+    const dt=Math.min(.05,Math.max(0,time-lastTime));lastTime=time;
+    elapsed+=dt;
+    const progress=THREE.MathUtils.clamp(elapsed/.65,0,1);
     const eased=progress*progress*(3-2*progress);
+    surgeWeight=THREE.MathUtils.damp(surgeWeight,surging?1:0,12,dt);
+    rotorPhase=(rotorPhase+dt*eased*(9+12*surgeWeight))%(2*Math.PI);
+    glow.emissiveIntensity=.75+.85*surgeWeight;
     group.visible=true;
     for(const {side,hinge,prop} of fins){
-      hinge.rotation.z=side*(1.32*(1-eased)+.16*eased+Math.sin(time*3)*.045*eased);
+      hinge.rotation.z=side*(1.32*(1-eased)+.16*eased+Math.sin(elapsed*3)*.045*eased);
       hinge.rotation.y=-side*.56*(1-eased);
-      prop.rotation.z=time*9*side*eased;
+      prop.rotation.z=side*rotorPhase;
     }
   }
-  function hide(){group.visible=false;startedAt=null;}
+  function hide(){group.visible=false;lastTime=null;elapsed=0;rotorPhase=0;surgeWeight=0;glow.emissiveIntensity=.75;}
   function dispose(){hide();group.removeFromParent();disposeObject3D(group);}
   return {group,update,hide,dispose};
 }

@@ -33,8 +33,8 @@ export function createAquaScene(robotRoot:THREE.Group){
   if(t.y>0)mesh(group,cylinder(.045,.045,t.y),white,t.x,t.y/2,t.z);
   return {id:t.id,kind:t.kind,halo,marker};
  });
- return {group,form,update(s:AquaState,time:number){
-  aquaForm.update(group.visible&&s.active,time);
+ return {group,form,update(s:AquaState,time:number,surging=false){
+  aquaForm.update(group.visible&&s.active,time,surging&&!s.uploaded);
   for(const t of sites){const complete=s.recorded.includes(t.id);t.halo.material=complete?green:t.kind==='observe'?teal:yellow;t.marker.visible=!complete||t.kind==='observe';t.marker.rotation.y=time*.7;}
   dockRing.material=s.recorded.length===AQUA_TARGETS.length?green:yellow;
  },hide(){group.visible=false;aquaForm.hide();},dispose(){aquaForm.dispose();group.removeFromParent();for(const r of resources)r.dispose();}};

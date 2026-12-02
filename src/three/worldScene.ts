@@ -2186,7 +2186,7 @@ export class UnifiedWorldController {
     const m=this.planetMetrics;if(this.mode!=='PLANET_ADVENTURE_3D'||m?.status!=='playing'||!m.aqua)return;
     const next=interactAqua(m.aqua,{x:this.planetBotX,y:this.planetBotY,z:this.planetBotZ});
     if(next===m.aqua)return;
-    m.aqua=next;this.updateAquaGuide();this.aquaScene?.update(next,this.totalTime);SFX.crystal();this.setMood('happy',1.2);
+    m.aqua=next;this.updateAquaGuide();this.aquaScene?.update(next,this.totalTime,m.boostActiveTimer>0);SFX.crystal();this.setMood('happy',1.2);
     if(aquaComplete(next)){m.status='won';m.boostActiveTimer=0;m.boostCooldown=0;this.planetMoveForward=0;this.planetMoveStrafe=0;this.cb.onPlanetFinish?.({...m});}
     else this.cb.onPlanetMetrics?.({...m});
   }
@@ -4258,7 +4258,7 @@ export class UnifiedWorldController {
         if(m.current){
           this.updateCurrentGuide();this.currentScene?.update(m.current,m.elapsedSeconds);
         }else if(m.aqua){
-          this.updateAquaGuide();this.aquaScene?.update(m.aqua,this.totalTime);
+          this.updateAquaGuide();this.aquaScene?.update(m.aqua,this.totalTime,m.boostActiveTimer>0);
         }else if(m.tide){
           this.updateTideGuide();this.tideScene?.update(m.tide,this.totalTime);
         }else if (m.supply) {
