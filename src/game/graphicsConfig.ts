@@ -187,6 +187,7 @@ export class AdaptiveQualityMonitor {
   private slowAccumSec = 0;
   private fastAccumSec = 0;
   private cooldownSec = 0;
+  private consecutiveLongFrames = 0;
 
   constructor(options: AdaptiveQualityOptions = {}) {
     this.isSoftwareGl = Boolean(options.isSoftwareGl);
@@ -218,6 +219,8 @@ export class AdaptiveQualityMonitor {
     this.slowAccumSec = 0;
     this.fastAccumSec = 0;
     this.cooldownSec = 1.0;
+    this.emaFrameMs = 16.67;
+    this.consecutiveLongFrames = 0;
 
     if (mode !== 'auto') {
       this.tier = mode;
@@ -233,12 +236,26 @@ export class AdaptiveQualityMonitor {
    * Feed elapsed frame duration in seconds. Returns a new budget only when the
    * resolved tier actually transitions.
    */
-  public recordFrame(dtSec: number): GraphicsQualityBudget | null {
+  public recordFrame(dtSec: number, foreground = true): GraphicsQualityBudget | null {
     if (this.mode !== 'auto' || this.isSoftwareGl) return null;
+    if (!foreground) {
+      this.consecutiveLongFrames = 0;
+      this.slowAccumSec = 0;
+      this.fastAccumSec = 0;
+      this.emaFrameMs = 16.67;
+      return null;
+    }
     if (!Number.isFinite(dtSec) || dtSec <= 0) return null;
 
-    // Ignore tab-switch spikes (> 250ms) so backgrounding never downgrades quality
-    if (dtSec > 0.25) return null;
+    // An isolated long frame may be tab resume. Sustained foreground stalls
+    // must count toward downshifting; otherwise devices below 4 FPS never adapt.
+    if (dtSec > 0.25) {
+      this.consecutiveLongFrames = Math.min(2, this.consecutiveLongFrames + 1);
+      if (this.consecutiveLongFrames < 2) return null;
+      dtSec = 0.25;
+    } else {
+      this.consecutiveLongFrames = 0;
+    }
 
     const frameMs = dtSec * 1000;
     this.emaFrameMs = this.emaFrameMs * 0.88 + frameMs * 0.12;

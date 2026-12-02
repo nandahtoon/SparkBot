@@ -3335,7 +3335,7 @@ export class UnifiedWorldController {
     this.totalTime += rawDt;
 
     const frameSec = frameMs / 1000;
-    const adaptiveBudget = this.qualityMonitor.recordFrame(frameSec);
+    const adaptiveBudget = this.qualityMonitor.recordFrame(frameSec, document.visibilityState !== 'hidden');
     if (adaptiveBudget) {
       this.applyQualityBudget(adaptiveBudget);
     }
