@@ -113,3 +113,42 @@ test('all companion styles stay inside runner tunnel on wall lanes, spin and cel
     }
   } finally {drone.dispose();}
 });
+
+
+test('companion tap spin starts at its actual heading, coalesces taps and completes one turn',()=>{
+ const drone=createCompanionDroneRig(),bot=new THREE.Vector3();
+ try{
+  drone.setDroneStyle('scout_pip');const visual=drone.root.children[0];
+  const dt=1/60;for(let i=0;i<120;i++)drone.update(dt,i*dt,bot,'adventure');
+  const angleDelta=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+  let prev=visual.rotation.y,sum=0;
+  drone.triggerHappySpin();
+  for(let i=1;i<=51;i++){
+   if(i===12||i===29)drone.triggerHappySpin();
+   drone.update(dt,2+i*dt,bot,'adventure');
+   const d=angleDelta(prev,visual.rotation.y);
+   assert.ok(d>=-1e-8&&d<=.13,'bounded forward spin');sum+=d;prev=visual.rotation.y;
+  }
+  assert.ok(Math.abs(sum-2*Math.PI)<1e-8,'exact single revolution despite repeat taps');
+  assert.ok(Math.abs(visual.position.y)<1e-8);assert.ok(Math.abs(visual.scale.x-1)<1e-8);
+  drone.update(dt,3,bot,'adventure');
+  assert.ok(Math.abs(angleDelta(prev,visual.rotation.y))<.03,'no reverse turn on completion');
+ }finally{drone.dispose();}
+});
+
+test('companion facing uses shortest arc across the wrap seam and hidden emotes reset',()=>{
+ const drone=createCompanionDroneRig(),bot=new THREE.Vector3();
+ try{
+  drone.setDroneStyle('golden_owl');drone.update(1/60,0,bot,'adventure');
+  const visual=drone.root.children[0];visual.rotation.y=-Math.PI+.05;
+  const prev=visual.rotation.y;drone.update(1/60,1,bot,'adventure');
+  const d=Math.atan2(Math.sin(visual.rotation.y-prev),Math.cos(visual.rotation.y-prev));
+  assert.ok(d>0&&d<.03,'short arc, not a full revolution');
+  drone.triggerHappySpin();drone.triggerCelebrate();drone.update(.05,2,bot,'adventure');
+  assert.ok(visual.position.y>0);
+  drone.update(.05,3,bot,'hidden');assert.equal(drone.root.visible,false);
+  assert.equal(visual.position.y,0);assert.equal(visual.scale.x,1);
+  drone.update(1/60,4,bot,'adventure');assert.equal(drone.root.visible,true);assert.equal(visual.position.y,0);
+  assert.ok(drone.root.position.distanceTo(bot)<3);
+ }finally{drone.dispose();}
+});

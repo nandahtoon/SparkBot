@@ -213,6 +213,8 @@ export function createCompanionDroneRig(): CompanionDroneRig {
 
   let activeStyle: DroneId | null = null;
   let spinTimer = 0;
+  let spinStartYaw = 0;
+  const wrapYaw = (yaw:number) => Math.atan2(Math.sin(yaw),Math.cos(yaw));
   let celebrateTimer = 0;
   let initialized = false;
   let previousPresentation: CompanionPresentation = 'hidden';
@@ -238,6 +240,9 @@ export function createCompanionDroneRig(): CompanionDroneRig {
   };
 
   const triggerHappySpin = () => {
+    // Coalesce rapid taps during a spin; the caller still handles voice/hints.
+    if (spinTimer > 0) return;
+    spinStartYaw = visual.rotation.y;
     spinTimer = 0.85;
   };
 
@@ -252,7 +257,12 @@ export function createCompanionDroneRig(): CompanionDroneRig {
     presentation: CompanionPresentation
   ) => {
     root.visible = activeStyle !== null && presentation !== 'hidden';
-    if (!root.visible) { resetFollow(); previousPresentation = 'hidden'; return; }
+    if (!root.visible) {
+      resetFollow(); previousPresentation = 'hidden';
+      spinTimer = 0; celebrateTimer = 0;
+      visual.rotation.y = 0; visual.position.y = 0; visual.scale.setScalar(1);
+      return;
+    }
     const runner = presentation === 'runner';
     const adventure = presentation === 'adventure' || runner;
     const isTrackMode = presentation === 'track' || adventure;
@@ -260,7 +270,8 @@ export function createCompanionDroneRig(): CompanionDroneRig {
     previousPresentation = presentation;
     lastBotPos.copy(botWorldPos);
 
-    if (spinTimer > 0) spinTimer = Math.max(0, spinTimer - dt);
+    const wasSpinning = spinTimer > 0;
+    if (wasSpinning) spinTimer = Math.max(0, spinTimer - dt);
     if (celebrateTimer > 0) celebrateTimer = Math.max(0, celebrateTimer - dt);
 
     const bob = Math.sin(time * 3.1) * 0.14;
@@ -339,19 +350,17 @@ export function createCompanionDroneRig(): CompanionDroneRig {
     const thrusterPulse = 0.85 + Math.sin(time * 16) * 0.16;
     thrusterGlow.scale.set(1, thrusterPulse, 1);
 
-    if (spinTimer > 0) {
+    if (wasSpinning) {
       const p = 1 - spinTimer / 0.85;
-      visual.rotation.y = p * Math.PI * 2;
+      // Start at the actual current facing and finish the full revolution.
+      visual.rotation.y = wrapYaw(spinStartYaw + p * Math.PI * 2);
       visual.position.y = Math.sin(p * Math.PI) * 0.42;
       const sc = 1 + Math.sin(p * Math.PI) * 0.18;
       visual.scale.setScalar(sc);
     } else {
-      visual.rotation.y = THREE.MathUtils.damp(
-        visual.rotation.y,
-        isTrackMode ? Math.PI + 0.25 : -0.35 + Math.sin(time * 1.3) * 0.18,
-        6,
-        dt
-      );
+      const targetYaw = isTrackMode ? Math.PI + 0.25 : -0.35 + Math.sin(time * 1.3) * 0.18;
+      const shortestDelta = wrapYaw(targetYaw - visual.rotation.y);
+      visual.rotation.y = wrapYaw(visual.rotation.y + shortestDelta * (1 - Math.exp(-6 * dt)));
       visual.position.y = THREE.MathUtils.damp(visual.position.y, 0, 8, dt);
       visual.scale.setScalar(THREE.MathUtils.damp(visual.scale.x, 1, 8, dt));
     }
