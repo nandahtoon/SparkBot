@@ -590,6 +590,7 @@ export class UnifiedWorldController {
     this.setupActionRunnerPool();
     this.applyQualityBudget(this.qualityBudget);
 
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
     window.addEventListener('resize', this.handleResize);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -604,6 +605,10 @@ export class UnifiedWorldController {
     this.lastTs = performance.now();
     this.tick();
   }
+
+  private handleVisibilityChange = () => {
+    this.qualityMonitor.resetVisibilitySampling();
+  };
 
   private handleContextLost = (e: Event) => {
     e.preventDefault();
@@ -4717,6 +4722,7 @@ export class UnifiedWorldController {
     this.pacer = null;
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);

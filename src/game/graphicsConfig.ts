@@ -188,6 +188,7 @@ export class AdaptiveQualityMonitor {
   private fastAccumSec = 0;
   private cooldownSec = 0;
   private consecutiveLongFrames = 0;
+  private skipResumeSample = false;
 
   constructor(options: AdaptiveQualityOptions = {}) {
     this.isSoftwareGl = Boolean(options.isSoftwareGl);
@@ -232,6 +233,15 @@ export class AdaptiveQualityMonitor {
     return { changed: this.tier !== prevTier, budget: this.getBudget() };
   }
 
+  /** Reset evidence on visibility changes, even when hidden RAF never runs. */
+  public resetVisibilitySampling(): void {
+    this.consecutiveLongFrames = 0;
+    this.slowAccumSec = 0;
+    this.fastAccumSec = 0;
+    this.emaFrameMs = 16.67;
+    this.skipResumeSample = true;
+  }
+
   /**
    * Feed elapsed frame duration in seconds. Returns a new budget only when the
    * resolved tier actually transitions.
@@ -239,10 +249,11 @@ export class AdaptiveQualityMonitor {
   public recordFrame(dtSec: number, foreground = true): GraphicsQualityBudget | null {
     if (this.mode !== 'auto' || this.isSoftwareGl) return null;
     if (!foreground) {
-      this.consecutiveLongFrames = 0;
-      this.slowAccumSec = 0;
-      this.fastAccumSec = 0;
-      this.emaFrameMs = 16.67;
+      this.resetVisibilitySampling();
+      return null;
+    }
+    if (this.skipResumeSample) {
+      this.skipResumeSample = false;
       return null;
     }
     if (!Number.isFinite(dtSec) || dtSec <= 0) return null;
