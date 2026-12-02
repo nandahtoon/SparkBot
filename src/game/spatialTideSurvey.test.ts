@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import * as THREE from 'three';
 import { TIDE_DOCK,TIDE_SITES,startTideSurvey,interactTide,tideGuide,allTideSamples } from './spatialTideSurvey';
 import { getLevelById } from './levels';
 import { createSpatialEntry,canFinishEnergyExpedition,spatialStarterChassis,beginEnergyExpedition } from './energyExpedition';
@@ -58,4 +59,29 @@ test('actual campaign renderer enters reef, updates real player coordinates and 
  assert.match(w,/if\(this.tideScene\)this.tideScene.group.visible=false/);
  assert.match(a,/interactPlanetTide\(\)/);
  assert.match(h,/disabled=\{!metrics.tideReady\}/);
+});
+
+
+test('five reef landmarks have distinct geometry inside original station footprint and reset status',()=>{
+ const scene=createTideSurveyScene();
+ try {
+  scene.group.updateMatrixWorld(true);
+  const signatures=new Set<string>();
+  const start=startTideSurvey();scene.update(start,0);
+  for(const sample of TIDE_SITES){
+   const landmark=scene.group.getObjectByName('reef-landmark-'+sample.id)!;
+   const status=scene.group.getObjectByName('reef-status-'+sample.id)!;
+   assert.ok(landmark&&status);
+   const geometry=landmark.children.map(c=>(c as THREE.Mesh).geometry.type).join(',');
+   signatures.add(geometry);
+   const bounds=new THREE.Box3().setFromObject(landmark,true);
+   assert.ok(bounds.min.x>=sample.x-.82&&bounds.max.x<=sample.x+.82);
+   assert.ok(bounds.min.z>=sample.z-.82&&bounds.max.z<=sample.z+.82);
+   assert.ok(bounds.min.y>=0&&bounds.max.y<=1);
+   const scanned=interactTide(start,at(sample));scene.update(scanned,1);
+   assert.equal(status.scale.x,.58);scene.update(start,0);assert.equal(status.scale.x,1);
+   assert.equal(landmark.visible,true);
+  }
+  assert.equal(signatures.size,5);
+ }finally{scene.dispose();}
 });

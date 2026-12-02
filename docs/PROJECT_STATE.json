@@ -73,10 +73,10 @@
     ]
   },
   "work": {
-    "stage": "SB_M02G_POST_RELEASE_STABILIZATION",
-    "status": "M02_RELEASE_VERIFIED_HANDOFF",
-    "next": "SB_M03_CHARACTER_ANIMATION_PARITY_AUDIT",
-    "nextGate": "First reconcile release handoff and verify exact documentation PR CI/review. Then audit existing character rig, motion, repair/celebration, voice cues and performance against accepted runtime. Choose one verified defect or improvement; do not expand forms, mission IDs, mini-games, production or tracking without approval. Retain current production and rollback.",
+    "stage": "SB_M04A_EXISTING_REEF_PRESENTATION",
+    "status": "M03_ACCEPTED_MERGED_M04A_CANDIDATE",
+    "next": "M04A_EXACT_CI_REVIEW_AND_DEVICE_ACCEPTANCE",
+    "nextGate": "M03A–F is owner-accepted and merged (#74/#75); exact main CI 46939948809 passed 325/325. M04A is a scoped quality pass on the existing Level 21 Tide Survey, not experimental integration. Reconcile state and make five stations visually distinct while retaining existing scan/upload rules. Verify exact CI, independent review, visual/device acceptance before M04B. Historical A2 issue #31 and unreported checks remain open. No new mission IDs, forms, experimental integration, mini-games or production deployment.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -167,6 +167,19 @@
         "logScan": "No error/fatal records returned for 30m on live deployment; limited retention, not proof of client health",
         "productionHttpSmoke": "NOT_VERIFIED_PUBLIC_FETCH_UNAVAILABLE",
         "date": "2026-12-01"
+      },
+      "characterAcceptance": {
+        "pr": 75,
+        "acceptedRuntimeSha": "d20d3ef4cc889661e7499551dd12322948eb13f7",
+        "mergedMainSha": "d1e3408ac8576670df48ea207688af3f11c6d0fa",
+        "postMergeCiRun": 46939948809,
+        "coreCiRun": 46852545428,
+        "browserCiRun": 46852545446,
+        "testsPassed": 325,
+        "physicalChecksPassed": 10,
+        "source": "owner-reported physical-device QA",
+        "record": "https://github.com/nandahtoon/SparkBot/pull/75#issuecomment-7354525939",
+        "scope": "M03C–F; prior M03A/B PR74 accepted 11/11; no quantitative FPS, native installation, or separate cold start claim"
       }
     },
     "pending": [
@@ -184,9 +197,9 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "SB_M02G",
-      "status": "DOCUMENTATION_ONLY_EXACT_CI_AND_REVIEW_REQUIRED",
-      "baselineMainSha": "5be84addd449fd78d078a3ac60a7997de29d83bb"
+      "id": "SB_M04A",
+      "status": "SCOPED_EXISTING_LEVEL_21_PRESENTATION_REVIEW_REQUIRED",
+      "baselineMainSha": "d1e3408ac8576670df48ea207688af3f11c6d0fa"
     },
     "previousStage": {
       "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
@@ -381,6 +394,11 @@
         "Remaining 21 mission redesign and robot transformation deferred until map acceptance",
         "Historical A2 regression/physical acceptance in issue #31"
       ]
+    },
+    "previousIteration": {
+      "id": "SB_M02G",
+      "status": "DOCUMENTATION_ONLY_EXACT_CI_AND_REVIEW_REQUIRED",
+      "baselineMainSha": "5be84addd449fd78d078a3ac60a7997de29d83bb"
     }
   },
   "requiredReads": [

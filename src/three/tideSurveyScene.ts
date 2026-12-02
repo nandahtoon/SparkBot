@@ -80,7 +80,12 @@ export function createTideSurveyScene() {
   const dockRing = addMesh(dockGroup, torus(1.45, 0.1), amberRingMat, 0, 0.22, 0);
   dockRing.rotation.x = -Math.PI / 2;
 
-  // Five Reef Sample Stations
+  // Five Reef Sample Stations: familiar silhouettes, shared progress cues.
+  const shellGeo = track(new THREE.SphereGeometry(0.29, 12, 8));
+  const frondGeo = cone(0.13, 0.54, 6);
+  const branchGeo = cyl(0.075, 0.12, 0.48, 7);
+  const poolGeo = torus(0.32, 0.075);
+  const basinGeo = cyl(0.21, 0.36, 0.24, 6);
   const ringGeo = torus(1.3, 0.09);
   const baseGeo = cyl(0.65, 0.82, 0.34, 12);
   const sampleNodes = TIDE_SAMPLES.map((sample) => {
@@ -91,7 +96,45 @@ export function createTideSurveyScene() {
     addMesh(node, baseGeo, rockMat, 0, 0.17, 0);
     const halo = addMesh(node, ringGeo, amberRingMat, 0, 0.38, 0);
     halo.rotation.x = -Math.PI / 2;
+    // Static landmark stays inside the original pedestal footprint and below
+    // the status crystal. No collision or interaction radius changes.
+    const landmark = new THREE.Group();
+    landmark.name = 'reef-landmark-' + sample.id;
+    node.add(landmark);
+    switch (sample.id) {
+      case 'shell-shelf':
+        for (const x of [-0.22,0,0.22]) {
+          const shell=addMesh(landmark,shellGeo,dockDeckMat,x,0.43,0);
+          shell.scale.set(0.68,0.45,1);
+          shell.rotation.z=x*1.6;
+        }
+        break;
+      case 'kelp-bed':
+        for (const x of [-0.27,0,0.27]) {
+          const frond=addMesh(landmark,frondGeo,kelpTealMat,x,0.57,0);
+          frond.rotation.z=-x*1.4;
+        }
+        break;
+      case 'coral-ridge':
+        for (const x of [-0.24,0,0.24]) {
+          const arm=addMesh(landmark,branchGeo,coralPinkMat,x,0.55,0);
+          arm.rotation.z=-x*2;
+        }
+        break;
+      case 'tide-pool': {
+        const pool=addMesh(landmark,poolGeo,kelpTealMat,0,0.43,0);
+        pool.rotation.x=-Math.PI/2;
+        const water=addMesh(landmark,shellGeo,cyanBeaconMat,0,0.41,0);
+        water.scale.y=0.17;
+        break;
+      }
+      case 'deep-basin':
+        addMesh(landmark,basinGeo,rockMat,0,0.42,0);
+        addMesh(landmark,basinGeo,dockPostMat,0,0.63,0);
+        break;
+    }
     const crystal = addMesh(node, gemGeo, cyanBeaconMat, 0, 1.15, 0);
+    crystal.name = 'reef-status-' + sample.id;
 
     return { id: sample.id, halo, crystal, phase: Math.abs(sample.x + sample.z) * 0.25 };
   });
