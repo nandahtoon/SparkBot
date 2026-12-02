@@ -45,8 +45,10 @@ export function createAquaForm(parent: THREE.Group) {
     if(!active){hide();return;}
     if(!Number.isFinite(time))return;
     if(lastTime===null||time<lastTime){elapsed=0;rotorPhase=0;surgeWeight=0;lastTime=time;}
-    const dt=Math.min(.05,Math.max(0,time-lastTime));lastTime=time;
-    elapsed+=dt;
+    // Deployment retains its original elapsed-time contract; only rotor/surge integration is bounded.
+    const frameElapsed=Math.max(0,time-lastTime);lastTime=time;
+    const dt=Math.min(.05,frameElapsed);
+    elapsed+=frameElapsed;
     const progress=THREE.MathUtils.clamp(elapsed/.65,0,1);
     const eased=progress*progress*(3-2*progress);
     surgeWeight=THREE.MathUtils.damp(surgeWeight,surging?1:0,12,dt);
