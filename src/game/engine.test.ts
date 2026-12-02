@@ -2110,6 +2110,17 @@ test('springPhysics second-order dynamics, robot impact squash-and-stretch, larg
   assert.ok(reducedPeak.fovBoost < fullPeak.fovBoost);
 });
 
+test('AdaptiveQualityMonitor excludes resume gap even without hidden RAF samples', () => {
+  const mon = new GraphicsConfig.AdaptiveQualityMonitor({ isSoftwareGl: false });
+  for (let i = 0; i < 7; i++) assert.equal(mon.recordFrame(0.32, true), null);
+  mon.resetVisibilitySampling(); // hidden event, no frame callbacks
+  mon.resetVisibilitySampling(); // visible event
+  assert.equal(mon.recordFrame(12, true), null);
+  for (let i = 0; i < 7; i++) assert.equal(mon.recordFrame(0.32, true), null);
+  assert.equal(mon.getTier(), 'ultra');
+  assert.equal(mon.recordFrame(0.32, true)?.tier, 'balanced');
+});
+
 test('AdaptiveQualityMonitor enforces Software WebGL lock, hysteresis transitions, tab-spike immunity, and GraphicsQualityMode save migration', () => {
   // Explicit tiers & Software WebGL protection
   const ultraHw = GraphicsConfig.getQualityBudgetForTier('ultra', false);
@@ -2136,7 +2147,7 @@ test('AdaptiveQualityMonitor enforces Software WebGL lock, hysteresis transition
   const mon = new GraphicsConfig.AdaptiveQualityMonitor({ isSoftwareGl: false, initialMode: 'auto' });
   assert.equal(mon.getTier(), 'ultra');
   for (let i = 0; i < 40; i++) {
-    assert.equal(mon.recordFrame(0.6), null);
+    assert.equal(mon.recordFrame(0.6, false), null);
   }
   assert.equal(mon.getTier(), 'ultra');
 
