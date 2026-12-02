@@ -44,6 +44,7 @@ import { disposeObject3D } from './disposeUtils';
 import { createCharacterArmorLibrary } from './characterArmorAssets';
 import { createEditionTransition } from './editionTransition';
 import { RobotKinematicsController } from '../game/springPhysics';
+import { selectVisorExpression, visorEyeHeight } from '../game/visorExpression';
 import { advanceLocomotionPhase, locomotionSwing } from '../game/locomotionAnimation';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
 import { createEnergyShieldMaterial, createPlasmaPlumeMaterial } from './plasmaShaders';
@@ -3371,17 +3372,22 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
     // Spark Edition 7-Expression Interactive Visor Face + Pack/Wings/Work Crane
     if (isSparkEdition) {
       const vf = sparkVisorFace;
-      const isCheer = isCelebrating || p.mood === 'happy';
-      const isWink = isTouched && !isCheer;
-      const isThink = isInstalling || p.mood === 'build' || p.mood === 'confused' || p.mood === 'scan';
-      const isShock = p.mood === 'surprised' || p.mood === 'nervous';
-      const isDefault = !isCheer && !isWink && !isThink && !isShock;
+      const expression = selectVisorExpression(p.mood,isCelebrating,isTouched,isInstalling);
+      const isCheer = expression === 'cheer';
+      const isWink = expression === 'wink';
+      const isThink = expression === 'think';
+      const isShock = expression === 'shock';
+      const isSad = expression === 'sad';
+      const isSleepy = expression === 'sleepy';
+      const isDefault = expression === 'default' || isSad || isSleepy;
 
       const visorLookX = THREE.MathUtils.clamp(-p.lookX * 0.034 + saccadeX * 0.9, -0.045, 0.045);
       const visorLookY = THREE.MathUtils.clamp(p.lookY * 0.024 + saccadeY * 0.85, -0.028, 0.028);
 
       vf.pillEyes[0].visible = isDefault || isWink;
       vf.pillEyes[1].visible = isDefault;
+      const eyeHeight = visorEyeHeight(expression,blinkClose);
+      vf.pillEyes.forEach(eye => { eye.scale.y = eyeHeight; });
       vf.pillEyes[0].position.x = THREE.MathUtils.damp(vf.pillEyes[0].position.x, -0.17 + visorLookX, 14, dt);
       vf.pillEyes[0].position.y = THREE.MathUtils.damp(vf.pillEyes[0].position.y, 0.07 + visorLookY, 14, dt);
       vf.pillEyes[1].position.x = THREE.MathUtils.damp(vf.pillEyes[1].position.x, 0.17 + visorLookX, 14, dt);
