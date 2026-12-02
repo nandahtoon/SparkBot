@@ -3401,7 +3401,8 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
           d.position.y = 0.055 + Math.sin(p.time * 8 + di * 1.2) * 0.02;
         }
       });
-      vf.smileSmall.visible = isDefault || isWink;
+      vf.smileSmall.visible = (isDefault && !isSleepy) || isWink;
+      vf.smileSmall.rotation.z = isSad ? 0 : Math.PI;
       vf.smileSmall.position.x = visorLookX * 0.45;
       vf.smileOpen.visible = isCheer;
       vf.crestSparks.visible = isCheer || flightSpreadWeight > 0.45;
