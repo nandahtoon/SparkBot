@@ -44,6 +44,7 @@ import { disposeObject3D } from './disposeUtils';
 import { createCharacterArmorLibrary } from './characterArmorAssets';
 import { createEditionTransition } from './editionTransition';
 import { RobotKinematicsController } from '../game/springPhysics';
+import { advanceLocomotionPhase, locomotionSwing } from '../game/locomotionAnimation';
 import type { GraphicsQualityBudget } from '../game/graphicsConfig';
 import { createEnergyShieldMaterial, createPlasmaPlumeMaterial } from './plasmaShaders';
 
@@ -2839,6 +2840,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
   let headRoll = 0;
   let celebrateSpin = 0;
   let wheelAngle = 0;
+  let locomotionPhase = 0;
   let tearPhase = 0;
   let blinkTimer = 3.2;
   let saccadeTimer = 1.8;
@@ -2848,6 +2850,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
 
   function update(p: RobotAnimParams) {
     const dt = Math.min(p.dt, 0.05);
+    locomotionPhase = advanceLocomotionPhase(locomotionPhase,p.speed,dt,p.isMoving);
 
     // Elastic overshoot pop spring on newly installed parts
     (Object.keys(partGroups) as PartId[]).forEach((pid) => {
@@ -3355,7 +3358,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
         } else if (driveTuckWeight > 0.35) {
           legPitch = 0.28;
         } else if (p.isMoving) {
-          legPitch = Math.sin(p.time * Math.max(8, p.speed * 1.05) + idx * Math.PI) * 0.52;
+          legPitch = locomotionSwing(locomotionPhase,idx) * 0.52;
         } else if (isCelebrating || isTouched || showHappy) {
           legPitch = Math.sin(p.time * 10 + idx * Math.PI) * 0.26;
         } else {
@@ -3590,7 +3593,7 @@ export function createRobotRig(tex: ProceduralTextures, isSoftwareGl: boolean): 
         shZ = s * 0.28;
         elX = 0.24;
       } else if (p.isMoving) {
-        const swing = Math.sin(p.time * Math.max(8, p.speed * 0.95) + idx * Math.PI);
+        const swing = locomotionSwing(locomotionPhase,idx);
         shX = swing * 0.52;
         elX = 0.32 + swing * 0.16;
         shZ = s * 0.12;
