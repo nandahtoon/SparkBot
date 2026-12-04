@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createAquaForm } from './aquaForm';
-import { AQUA_DOCK,AQUA_TARGETS,AQUA_COLUMNS,type AquaState } from '../game/spatialAqua';
+import { AQUA_DOCK,AQUA_TARGETS,AQUA_COLUMNS,AQUA_HEIGHTS,type AquaState } from '../game/spatialAqua';
 
 export function createAquaScene(robotRoot:THREE.Group){
  const group=new THREE.Group();group.visible=false;
@@ -16,7 +16,18 @@ export function createAquaScene(robotRoot:THREE.Group){
   const v=new THREE.Mesh(g,m);v.position.set(x,y,z);p.add(v);return v;
  };
  mesh(group,box(62,1,70),sand,0,-.5,-12);
- for(const c of AQUA_COLUMNS)mesh(group,cylinder(c.r*.92,c.r,8),rock,c.x,4,c.z);
+ // Sculpt three continuous rock strata inside the original column footprint.
+ // These remain the same blocked columns, not extra navigation obstacles.
+ const reefStone=mat(0x406878),reefCap=mat(0x557f86);
+ for(const [i,c] of AQUA_COLUMNS.entries()){
+  const column=new THREE.Group();column.name='aqua-reef-column-'+i;column.position.set(c.x,0,c.z);group.add(column);
+  const radii=[c.r,c.r*.96,c.r*.98,c.r*.92];
+  const levels=[0,...AQUA_HEIGHTS.slice(1),8];
+  for(let j=0;j<3;j++){
+   const h=levels[j+1]-levels[j];
+   mesh(column,cylinder(radii[j+1],radii[j],h),[rock,reefStone,reefCap][j],0,levels[j]+h/2,0);
+  }
+ }
  const archGeo=track(new THREE.TorusGeometry(3.4,.65,8,24,Math.PI));
  mesh(group,archGeo,dark,-9,0,-21);mesh(group,archGeo,dark,10,0,-22);
  const leaf=track(new THREE.ConeGeometry(.34,2.3,5));
@@ -26,11 +37,29 @@ export function createAquaScene(robotRoot:THREE.Group){
  const ring=track(new THREE.TorusGeometry(1.35,.1,8,24));
  const dockRing=mesh(dock,ring,yellow,0,.25,0);dockRing.rotation.x=-Math.PI/2;
  const gem=track(new THREE.IcosahedronGeometry(.55,0));
+ // Geometry encodes elevation independently of color: circle / hexagon / square.
+ // White outlines are static wayfinding; the original teal/amber/green halo
+ // remains the only completion signal. Share geometries across all six sites.
+ const depthOutlines=[32,6,4].map(segments=>track(new THREE.TorusGeometry(1.05,.065,6,segments)));
+ const mastBand=track(new THREE.TorusGeometry(.19,.045,6,12));
+ const mastGeo=cylinder(.045,.045,1);
  const sites=AQUA_TARGETS.map(t=>{
-  const g=new THREE.Group();g.position.set(t.x,t.y,t.z);group.add(g);
-  const halo=mesh(g,ring,t.kind==='observe'?teal:yellow,0,.7,0);halo.rotation.x=-Math.PI/2;
+  const g=new THREE.Group();g.name='aqua-station-'+t.id;g.position.set(t.x,t.y,t.z);group.add(g);
+  const tier=AQUA_HEIGHTS.findIndex(h=>h===t.y);
+  const outline=mesh(g,depthOutlines[tier],white,0,.12,0);
+  outline.name='aqua-depth-outline-'+t.id;outline.rotation.x=-Math.PI/2;
+  const halo=mesh(g,ring,t.kind==='observe'?teal:yellow,0,.7,0);halo.rotation.x=-Math.PI/2;halo.name='aqua-status-'+t.id;
   const marker=mesh(g,t.kind==='observe'?cylinder(.55,.55,.75):gem,t.kind==='observe'?teal:pink,0,1.05,0);
-  if(t.y>0)mesh(group,cylinder(.045,.045,t.y),white,t.x,t.y/2,t.z);
+  marker.name='aqua-marker-'+t.id;
+  if(t.y>0){
+   const mast=mesh(group,mastGeo,white,t.x,t.y/2,t.z);mast.scale.y=t.y;
+   mast.name='aqua-depth-mast-'+t.id;
+   // Bands are below the target plane; they never look like scannable halos.
+   for(let i=0;i<tier;i++){
+    const band=mesh(group,mastBand,white,t.x,AQUA_HEIGHTS[i]+.35,t.z);
+    band.name='aqua-depth-band-'+t.id+'-'+i;band.rotation.x=-Math.PI/2;
+   }
+  }
   return {id:t.id,kind:t.kind,halo,marker};
  });
  return {group,form,update(s:AquaState,time:number,surging=false){

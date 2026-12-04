@@ -109,3 +109,45 @@ test('controller wires Aqua surge with cooldown, collision unchanged, and clears
  assert.match(h,/data-testid="aqua-surge-btn" onClick=\{onBoost\}/);
  assert.match(h,/disabled=\{!canAquaSurge/);
 });
+
+
+test('Aqua scene encodes all three depth tiers without changing scan cues or collision footprint',()=>{
+ const root=new THREE.Group(),scene=createAquaScene(root);
+ try {
+  scene.group.updateMatrixWorld(true);
+  const outlineGeometries=new Map<number,THREE.BufferGeometry>();
+  const fresh=interactAqua(startAqua(),AQUA_DOCK);
+  scene.group.visible=true;scene.update(fresh,0);
+  for(const t of AQUA_TARGETS){
+   const tier=AQUA_HEIGHTS.findIndex(h=>h===t.y);
+   const station=scene.group.getObjectByName('aqua-station-'+t.id)!;
+   const outline=scene.group.getObjectByName('aqua-depth-outline-'+t.id) as THREE.Mesh<THREE.TorusGeometry>;
+   const halo=scene.group.getObjectByName('aqua-status-'+t.id) as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+   const marker=scene.group.getObjectByName('aqua-marker-'+t.id)!;
+   assert.ok(station&&outline&&halo&&marker);
+   assert.deepEqual(station.position.toArray(),[t.x,t.y,t.z]);
+   assert.equal(outline.geometry.parameters.tubularSegments,[32,6,4][tier]);
+   if(outlineGeometries.has(tier))assert.equal(outline.geometry,outlineGeometries.get(tier));
+   else outlineGeometries.set(tier,outline.geometry);
+   assert.equal(scene.group.children.filter(x=>x.name.startsWith('aqua-depth-band-'+t.id+'-')).length,tier);
+   const originalMaterial=halo.material,outlineMaterial=outline.material;
+   const recorded=interactAqua(fresh,t);scene.update(recorded,1);
+   assert.notEqual(halo.material,originalMaterial);assert.equal(outline.material,outlineMaterial);
+   assert.equal(marker.visible,t.kind==='observe');
+   scene.update(fresh,2);assert.equal(halo.material,originalMaterial);assert.equal(marker.visible,true);
+  }
+  assert.equal(new Set(outlineGeometries.values()).size,3);
+  for(const [i,c] of AQUA_COLUMNS.entries()){
+   const column=scene.group.getObjectByName('aqua-reef-column-'+i)!;
+   assert.equal(column.children.length,3);
+   const bounds=new THREE.Box3().setFromObject(column,true);
+   const epsilon=1e-5;
+   assert.ok(bounds.min.x>=c.x-c.r-epsilon&&bounds.max.x<=c.x+c.r+epsilon);
+   assert.ok(bounds.min.z>=c.z-c.r-epsilon&&bounds.max.z<=c.z+c.r+epsilon);
+   assert.ok(Math.abs(bounds.min.y)<epsilon&&Math.abs(bounds.max.y-8)<epsilon);
+   assert.equal(aquaBlocked(c.x,c.z),true);
+  }
+  scene.hide();assert.equal(scene.group.visible,false);assert.equal(scene.form.visible,false);
+ }finally{scene.dispose();}
+ assert.equal(root.children.length,0);
+});
