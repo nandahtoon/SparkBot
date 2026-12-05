@@ -68,3 +68,29 @@ test('renderer validates actual movement, shares gate clock with scene and exits
  assert.match(a,/deliverPlanetCurrent\(\)/);
  assert.match(h,/WAIT · /);
 });
+
+
+test('three gate identities and exclusive non-color symbols follow the existing signal clock and reset',()=>{
+ const scene=createCurrentChannelScene();
+ try{
+  const fresh=startCurrent();
+  const check=(g:typeof CURRENT_GATES[number],expected:'wait'|'go'|'done')=>{
+   for(const mode of ['wait','go','done']){
+    const symbol=scene.group.getObjectByName('current-'+mode+'-'+g.id)!;
+    assert.ok(symbol);assert.equal(symbol.visible,mode===expected);
+   }
+  };
+  for(const [index,g] of CURRENT_GATES.entries()){
+   const gate=scene.group.getObjectByName('current-gate-'+g.id)!;
+   const identity=scene.group.getObjectByName('current-identity-'+g.id)!;
+   assert.equal(gate.position.z,g.z);assert.equal(identity.children.length,index+1);
+   const t=openAt(g);
+   scene.update(fresh,t);check(g,'go');
+   scene.update(fresh,t+g.openSeconds+.01);check(g,'wait');
+   const prior={crossed:CURRENT_GATES.slice(0,index).map(x=>x.id),delivered:false};
+   const crossed=currentMove(prior,{x:0,z:g.z+.5},{x:0,z:g.z-.5},t)!;
+   scene.update(crossed,t+g.openSeconds+.01);check(g,'done');
+   scene.update(fresh,t+g.openSeconds+.01);check(g,'wait');
+  }
+ }finally{scene.dispose();}
+});

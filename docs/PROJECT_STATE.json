@@ -73,10 +73,10 @@
     ]
   },
   "work": {
-    "stage": "SB_M04B_EXISTING_AQUA_DEPTH_PRESENTATION",
-    "status": "M04A_ACCEPTED_MERGED_M04B_CANDIDATE",
-    "next": "M04B_EXACT_CI_REVIEW_AND_DEVICE_ACCEPTANCE",
-    "nextGate": "M03A–F and M04A are owner-accepted and merged (#74–#76). M04A exact owner QA 8/8, core CI 326/326, final independent review clean; merged tree matches tested tree. M04A postmerge CI at candidate creation: NOT YET REPORTED COMPLETE. Require successful predecessor main CI and exact candidate CI/review before further promotion. M04B is a scoped existing Level 22 quality pass: distinguish three depth tiers and layered reef columns, retain existing six actions, controls, physics, save and reward. Freeze exact candidate for individual device acceptance before M04C. Historical A2 issue #31 remains open; no new mission IDs, forms, experimental integration, mini-games or production deployment.",
+    "stage": "SB_M04C_EXISTING_CURRENT_GATE_READABILITY",
+    "status": "M04B_ACCEPTED_MERGED_M04C_CANDIDATE",
+    "next": "M04C_EXACT_CI_REVIEW_AND_DEVICE_ACCEPTANCE",
+    "nextGate": "M04A and M04B are owner-accepted and merged (#76/#77). M04B exact physical QA 10/10, core CI 327/327, visual CI and final independent review passed; merged tree matches accepted tree; main postmerge CI 47462981259 success. M04C is a scoped existing Level 23 readability improvement: distinct gate identities and color-independent WAIT/GO/completed symbols driven by existing tide clock. Preserve collision, current speed, gate order/timing, reward, saves and controls. Require exact core/browser CI, independent review and individual physical QA before M04D. Historical A2 issue #31 remains open; no new mission IDs, forms, experimental integration, mini-games or production deployment.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -193,6 +193,19 @@
         "postMergeCiAtCandidateCreation": "NOT YET REPORTED COMPLETE",
         "feedback": "Expect more Graphic quality and game room improvements",
         "browserCi": "NOT_TRIGGERED"
+      },
+      "aquaAcceptance": {
+        "pr": 77,
+        "acceptedRuntimeSha": "540bde7b83060b82e444561244e10ef0ef48bf51",
+        "mergedMainSha": "6fdc18817eb4ee5dd8fbe88fffb4677dc7a8d2a7",
+        "coreCiRun": 47241568101,
+        "browserCiRun": 47241567793,
+        "postMergeCiRun": 47462981259,
+        "testsPassed": 327,
+        "physicalChecksPassed": 10,
+        "source": "owner-reported",
+        "record": "https://github.com/nandahtoon/SparkBot/pull/77#issuecomment-7398258997",
+        "authorization": "https://github.com/nandahtoon/SparkBot/pull/77#issuecomment-7413747942"
       }
     },
     "pending": [
@@ -210,9 +223,9 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "SB_M04B",
-      "status": "SCOPED_EXISTING_LEVEL_22_PRESENTATION_REVIEW_REQUIRED",
-      "baselineMainSha": "a7111cbad7503131183861666aeefd6826b89b6c"
+      "id": "SB_M04C",
+      "status": "SCOPED_EXISTING_LEVEL_23_PRESENTATION_REVIEW_REQUIRED",
+      "baselineMainSha": "6fdc18817eb4ee5dd8fbe88fffb4677dc7a8d2a7"
     },
     "previousStage": {
       "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
@@ -409,9 +422,9 @@
       ]
     },
     "previousIteration": {
-      "id": "SB_M04A",
-      "status": "SCOPED_EXISTING_LEVEL_21_PRESENTATION_REVIEW_REQUIRED",
-      "baselineMainSha": "d1e3408ac8576670df48ea207688af3f11c6d0fa"
+      "id": "SB_M04B",
+      "status": "SCOPED_EXISTING_LEVEL_22_PRESENTATION_REVIEW_REQUIRED",
+      "baselineMainSha": "a7111cbad7503131183861666aeefd6826b89b6c"
     }
   },
   "requiredReads": [
