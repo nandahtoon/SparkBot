@@ -73,10 +73,10 @@
     ]
   },
   "work": {
-    "stage": "SB_M04A_EXISTING_REEF_PRESENTATION",
-    "status": "M03_ACCEPTED_MERGED_M04A_CANDIDATE",
-    "next": "M04A_EXACT_CI_REVIEW_AND_DEVICE_ACCEPTANCE",
-    "nextGate": "M03A–F is owner-accepted and merged (#74/#75); exact main CI 46939948809 passed 325/325. M04A is a scoped quality pass on the existing Level 21 Tide Survey, not experimental integration. Reconcile state and make five stations visually distinct while retaining existing scan/upload rules. Verify exact CI, independent review, visual/device acceptance before M04B. Historical A2 issue #31 and unreported checks remain open. No new mission IDs, forms, experimental integration, mini-games or production deployment.",
+    "stage": "SB_M04B_EXISTING_AQUA_DEPTH_PRESENTATION",
+    "status": "M04A_ACCEPTED_MERGED_M04B_CANDIDATE",
+    "next": "M04B_EXACT_CI_REVIEW_AND_DEVICE_ACCEPTANCE",
+    "nextGate": "M03A–F and M04A are owner-accepted and merged (#74–#76). M04A exact owner QA 8/8, core CI 326/326, final independent review clean; merged tree matches tested tree. M04A postmerge CI at candidate creation: NOT YET REPORTED COMPLETE. Require successful predecessor main CI and exact candidate CI/review before further promotion. M04B is a scoped existing Level 22 quality pass: distinguish three depth tiers and layered reef columns, retain existing six actions, controls, physics, save and reward. Freeze exact candidate for individual device acceptance before M04C. Historical A2 issue #31 remains open; no new mission IDs, forms, experimental integration, mini-games or production deployment.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -180,6 +180,19 @@
         "source": "owner-reported physical-device QA",
         "record": "https://github.com/nandahtoon/SparkBot/pull/75#issuecomment-7354525939",
         "scope": "M03C–F; prior M03A/B PR74 accepted 11/11; no quantitative FPS, native installation, or separate cold start claim"
+      },
+      "reefAcceptance": {
+        "pr": 76,
+        "acceptedRuntimeSha": "f2692c74976cdecc9bb30178cd94a8cec9f30919",
+        "mergedMainSha": "a7111cbad7503131183861666aeefd6826b89b6c",
+        "coreCiRun": 46968539434,
+        "testsPassed": 326,
+        "physicalChecksPassed": 8,
+        "source": "owner-reported",
+        "record": "https://github.com/nandahtoon/SparkBot/pull/76#issuecomment-7364668387",
+        "postMergeCiAtCandidateCreation": "NOT YET REPORTED COMPLETE",
+        "feedback": "Expect more Graphic quality and game room improvements",
+        "browserCi": "NOT_TRIGGERED"
       }
     },
     "pending": [
@@ -197,9 +210,9 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "SB_M04A",
-      "status": "SCOPED_EXISTING_LEVEL_21_PRESENTATION_REVIEW_REQUIRED",
-      "baselineMainSha": "d1e3408ac8576670df48ea207688af3f11c6d0fa"
+      "id": "SB_M04B",
+      "status": "SCOPED_EXISTING_LEVEL_22_PRESENTATION_REVIEW_REQUIRED",
+      "baselineMainSha": "a7111cbad7503131183861666aeefd6826b89b6c"
     },
     "previousStage": {
       "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
@@ -396,9 +409,9 @@
       ]
     },
     "previousIteration": {
-      "id": "SB_M02G",
-      "status": "DOCUMENTATION_ONLY_EXACT_CI_AND_REVIEW_REQUIRED",
-      "baselineMainSha": "5be84addd449fd78d078a3ac60a7997de29d83bb"
+      "id": "SB_M04A",
+      "status": "SCOPED_EXISTING_LEVEL_21_PRESENTATION_REVIEW_REQUIRED",
+      "baselineMainSha": "d1e3408ac8576670df48ea207688af3f11c6d0fa"
     }
   },
   "requiredReads": [
