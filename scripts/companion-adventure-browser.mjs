@@ -18,6 +18,7 @@ try {
   const { getLevelById }=await import('/src/game/levels.ts');
   const { spatialStarterChassis }=await import('/src/game/energyExpedition.ts');
   const { getSpatialMissionKind }=await import('/src/game/spatialMissionPolicy.ts');
+  const { CURRENT_GATES,currentSignal }=await import('/src/game/spatialCurrent.ts');
   const { createDefaultLoadout }=await import('/src/game/shopAndQuests.ts');
   const noop=()=>{};
   const world=new UnifiedWorldController(document.getElementById('stage'),{
@@ -64,7 +65,21 @@ try {
       world.setPlanetMoveInput(0,0);
       const moved=world.rig.root.position.distanceTo(position);
       if(moved<0.01)throw Error('No real movement in level '+levelId+' ('+kind+')');
-      return {levelId,kind,entry,movement:inspect(),moved};
+      let gateSignals;
+      if(kind==='current'){
+       const metrics=world.planetMetrics;
+       if(!metrics?.current||!world.currentScene?.group.visible)throw Error('Current scene missing');
+       gateSignals=CURRENT_GATES.map((g,index)=>{
+        const root=world.currentScene.group;
+        const passed=metrics.current.crossed.includes(g.id);
+        const expected=passed?'done':currentSignal(g,metrics.elapsedSeconds).open?'go':'wait';
+        const visible=['wait','go','done'].filter(mode=>root.getObjectByName('current-'+mode+'-'+g.id)?.visible);
+        const pips=root.getObjectByName('current-identity-'+g.id)?.children.length;
+        if(visible.length!==1||visible[0]!==expected||pips!==index+1)throw Error('Gate signal mismatch '+g.id);
+        return {id:g.id,visible:visible[0],pips};
+       });
+      }
+      return {levelId,kind,entry,movement:inspect(),moved,gateSignals};
     },
     async action(){
       world.setMode('TITLE');
