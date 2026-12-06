@@ -48,12 +48,35 @@ export function createLivingOcean(own:Own){
   add(signal,box,blue,x,.55,z,1.6,.4,.65);
   add(signal,ball,gold,x,.88,z,.35,.35,.35);
  }
- const lighthouse=zones.beacon;
- add(lighthouse,cylinder,blue,8,-2.85,-24,2.4,.65,2.4);
- add(lighthouse,cylinder,white,8,-.1,-24,.85,5,.85);
- for(const y of [-1.4,.65])add(lighthouse,cylinder,coral,8,y,-24,.88,.5,.88);
- add(lighthouse,cylinder,gold,8,2.6,-24,1.1,.7,1.1);
- add(lighthouse,cone,blue,8,3.3,-24,1.2,.85,1.2);
+ // Final station: two distinct, fixed architectural silhouettes near the
+ // existing finish. They are scenery, not circuit status or collision objects.
+ const beacon=zones.beacon;
+ const tower=(name:string,x:number,z:number)=>{
+  const g=new THREE.Group();g.name=name;g.position.set(x,0,z);beacon.add(g);
+  add(g,cylinder,blue,0,-2.85,0,2.4,.65,2.4);
+  return g;
+ };
+ const lighthouse=tower('beacon-lighthouse',8,-36);
+ add(lighthouse,cylinder,white,0,-.1,0,.85,5,.85);
+ for(const y of [-1.4,.65])add(lighthouse,cylinder,coral,0,y,0,.88,.5,.88);
+ add(lighthouse,cylinder,blue,0,2.45,0,1.35,.24,1.35);
+ add(lighthouse,cylinder,gold,0,2.85,0,.82,.65,.82);
+ add(lighthouse,cone,blue,0,3.6,0,1.25,.9,1.25);
+ const observatory=tower('beacon-observatory',-8,-39);
+ add(observatory,box,white,0,-1.55,0,3.1,1.9,2.7);
+ add(observatory,box,teal,0,-1.25,1.36,1.7,.65,.08);
+ for(const x of [-1.15,1.15])add(observatory,box,blue,x,-.03,0,.36,1.6,.5);
+ add(observatory,cylinder,blue,0,.7,0,1.9,.24,1.9);
+ add(observatory,ball,teal,0,1.22,0,1.52,.85,1.52);
+ add(observatory,cylinder,white,0,2.2,0,.12,1.2,.12);
+ add(observatory,ball,gold,0,2.9,0,.25,.25,.25);
+ // Two low floating approach markers stay well outside the playable deck.
+ for(const side of [-1,1]){
+  const g=new THREE.Group();g.name='beacon-approach-'+side;g.position.set(side*5.8,0,-29);beacon.add(g);
+  add(g,cylinder,blue,0,-3,0,.85,.55,.85);
+  add(g,box,white,0,-1.8,0,.25,2.2,.25);
+  add(g,box,teal,0,-.6,0,.85,.3,.55);
+ }
  // Tiny stylized fish just above the waterline, away from the route.
  const fish=new THREE.Group();fish.name='ocean-fish-school';root.add(fish);
  const fishMeshes:THREE.Group[]=[];

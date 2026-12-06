@@ -27,3 +27,21 @@ test('upcoming ocean destination uses real route data and stays outside current 
   const owned=new Set<{dispose:()=>void}>();g.traverse(o=>{if(o instanceof THREE.Mesh){owned.add(o.geometry);if(!Array.isArray(o.material))owned.add(o.material);}});owned.forEach(v=>v.dispose());
  }
 });
+
+test('final beacon station has distinct silhouettes, bounded mesh cost and clear route corridor',()=>{
+ const owned=new Set<{dispose:()=>void}>();
+ const scene=createLivingOcean(v=>{owned.add(v);return v;});
+ try{
+  scene.show('beacon');scene.root.updateMatrixWorld(true);
+  const tower=scene.zones.beacon.getObjectByName('beacon-lighthouse')!;
+  const observatory=scene.zones.beacon.getObjectByName('beacon-observatory')!;
+  assert.ok(tower&&observatory);assert.equal(tower.position.z,-36);assert.equal(observatory.position.z,-39);
+  const a=new THREE.Box3().setFromObject(tower),b=new THREE.Box3().setFromObject(observatory);
+  assert.ok(a.min.x>3&&b.max.x< -3);
+  assert.ok(a.max.y>b.max.y);assert.ok(tower.children.some(m=>m instanceof THREE.Mesh&&m.geometry instanceof THREE.ConeGeometry));
+  assert.ok(observatory.children.some(m=>m instanceof THREE.Mesh&&m.geometry instanceof THREE.SphereGeometry));
+  let meshes=0;scene.zones.beacon.traverse(o=>{if(o instanceof THREE.Mesh){meshes++;assert.ok(owned.has(o.geometry));assert.ok(owned.has(o.material as THREE.Material));}});
+  assert.ok(meshes<=24);assert.equal(scene.zones.beacon.children.length,4);
+  scene.show('signal');assert.equal(scene.zones.beacon.visible,false);
+ }finally{owned.forEach(v=>v.dispose());}
+});
