@@ -84,3 +84,40 @@ test('journey metadata surfaces Story Core vs Open Chapters, 3D/hazard/survey cu
  assert.equal(next13.directDrive,true);
  assert.ok(next13.objectiveLabel.length>0);
 });
+
+
+test('ocean journey preview identifies real spatial missions and the coding finale',async()=>{
+ const {getMissionPreviewMeta,getJourneyPreview,getDestinationLandmark}=await import('./journey');
+ const {getSpatialMissionKind}=await import('./spatialMissionPolicy');
+ const kinds=['tide','aqua','current',null];
+ const landmarks=new Set<string>();
+ for(let id=21;id<=24;id++){
+  const level=getLevelById(id)!;
+  const meta=getMissionPreviewMeta(level,save);
+  const next=getJourneyPreview(getLevelById(id-1)!)!;
+  assert.equal(meta.spatialKind,kinds[id-21]);assert.equal(next.spatialKind,kinds[id-21]);
+  assert.equal(meta.spatialKind,getSpatialMissionKind(level)??null);
+  assert.equal(next.landmark,getDestinationLandmark(level));landmarks.add(next.landmark);
+  assert.equal(meta.firstClearBolts,id<24?50:null);
+ }
+ assert.equal(landmarks.size,4);
+});
+
+test('ocean destination cards render distinct landmarks and do not advertise coding routes for spatial entry',async()=>{
+ const React=(await import('react')).default;
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const {JourneyCard}=await import('../components/JourneyCard');
+ const {getJourneyPreview}=await import('./journey');
+ const zones=['sampling','reef','signal','beacon'];
+ for(let id=21;id<=24;id++){
+  const next=getJourneyPreview(getLevelById(id-1)!)!;
+  const html=renderToStaticMarkup(React.createElement(JourneyCard,{next}));
+  assert.ok(html.includes('data-zone="'+zones[id-21]+'"'));
+  assert.ok(html.includes(next.landmark));
+  if(id<24){assert.doesNotMatch(html,/Next mission route preview|Direct Drive|>3 Survey/);assert.ok(html.includes(next.spatialLabel!));}
+  else assert.match(html,/Next mission route preview/);
+ }
+ const {AdventureMap}=await import('../components/AdventureMap');
+ const html=renderToStaticMarkup(React.createElement(AdventureMap,{save,currentLevelId:22,onSelectLevel:()=>{},muted:true}));
+ assert.match(html,/data-zone="reef"/);assert.match(html,/3D Aqua Research/);assert.doesNotMatch(html,/Actual mission track preview|3 Survey Decks|Use WAIT at the marked survey decks/);
+});

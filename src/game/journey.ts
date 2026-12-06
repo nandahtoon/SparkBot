@@ -3,6 +3,8 @@ import { getBiomeForLevel } from './biomes';
 import type { LevelDef } from './types';
 import type { AdventureSave } from './adventureMap';
 import { getWorldArchitecture } from './worldArchitecture';
+import { getSpatialMissionKind } from './spatialMissionPolicy';
+import { getOceanPresentation, type OceanZone } from './oceanPresentation';
 import {
   requiresEnergyExpedition,
   requiresRescueExpedition,
@@ -18,7 +20,7 @@ import {
   type StoryChapterId
 } from './educationStrategy';
 
-export type SpatialExpeditionKind = 'rescue' | 'crater' | 'supply';
+export type SpatialExpeditionKind = 'rescue' | 'crater' | 'supply' | 'tide' | 'aqua' | 'current';
 export type ChapterProgressionKind = 'core' | 'mixed' | 'open';
 
 export interface MissionHazardSummary {
@@ -64,13 +66,17 @@ export function getSpatialExpeditionKind(level: LevelDef): SpatialExpeditionKind
   if (requiresRescueExpedition(level)) return 'rescue';
   if (requiresEnergyExpedition(level)) return 'crater';
   if (requiresSupplyExpedition(level)) return 'supply';
-  return null;
+  const kind = getSpatialMissionKind(level);
+  return kind === 'tide' || kind === 'aqua' || kind === 'current' ? kind : null;
 }
 
 export function getSpatialExpeditionLabel(kind: SpatialExpeditionKind | null): string | null {
   if (kind === 'rescue') return '3D Rescue & Relay';
   if (kind === 'crater') return '3D Crater Hunt';
   if (kind === 'supply') return '3D Supply Run';
+  if (kind === 'tide') return '3D Reef Survey';
+  if (kind === 'aqua') return '3D Aqua Research';
+  if (kind === 'current') return '3D Tide Gates';
   return null;
 }
 
@@ -166,6 +172,16 @@ export function getChapterJourneyMeta(
   };
 }
 
+const OCEAN_LANDMARKS: Record<OceanZone, string> = {
+  sampling: 'Five reef sample stations',
+  reef: 'Layered reef and depth markers',
+  signal: 'Three tide gates',
+  beacon: 'Lighthouse and observatory'
+};
+export function getDestinationLandmark(level: LevelDef): string {
+  const ocean = getOceanPresentation(level);
+  return ocean ? OCEAN_LANDMARKS[ocean.zone] : getWorldArchitecture(getBiomeForLevel(level).id).landmark;
+}
 export function getNextCampaignLevel(level:LevelDef|null|undefined):LevelDef|null{
  if(!level||level.isPrototype||level.isDebug||level.isDaily||level.isSandbox||level.isClassCode||!getLevelById(level.id))return null;
  return getLevelById(level.id+1)??null;
@@ -180,7 +196,7 @@ export function getJourneyPreview(level:LevelDef){
   name:next.name,
   biome:getBiomeForLevel(next).id,
   world:getBiomeForLevel(next).name,
-  landmark:getWorldArchitecture(getBiomeForLevel(next).id).landmark,
+  landmark:getDestinationLandmark(next),
   track:next.track.map(tile=>({type:tile.type,crystal:tile.crystal})),
   spatialKind,
   spatialLabel:getSpatialExpeditionLabel(spatialKind),

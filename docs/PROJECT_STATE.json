@@ -73,10 +73,10 @@
     ]
   },
   "work": {
-    "stage": "SB_M04D_EXISTING_OCEAN_BEACON_PRESENTATION",
-    "status": "M04C_ACCEPTED_MERGED_M04D_CANDIDATE",
-    "next": "M04D_EXACT_CI_REVIEW_AND_DEVICE_ACCEPTANCE",
-    "nextGate": "M04A–C are owner-accepted and merged (#76–#78). M04C exact physical QA 10/10, core/browser CI and final independent review passed; merged tree matches accepted tree; main postmerge CI 47604978751 success. M04D is a scoped existing Level 24 Ocean Beacon visual improvement: distinct off-route station architecture and approach markers, preserving the existing debug loop, track gaps, circuit cores, reward, saves and controls. Require exact core/browser CI, independent review and individual physical QA before M04E. Historical A2 issue #31 remains open; no new mission IDs, forms, experimental integration, mini-games or production deployment.",
+    "stage": "SB_M04E_OCEAN_JOURNEY_PRESENTATION",
+    "status": "M04D_ACCEPTED_MERGED_M04E_CANDIDATE",
+    "next": "M04E_EXACT_CI_REVIEW_AND_DEVICE_ACCEPTANCE",
+    "nextGate": "M04A–D are owner-accepted and merged (#76–#79). M04D owner browser/physical QA overall PASS, exact core/browser CI and final independent review passed; merged tree matches accepted tree; postmerge CI 47688975406 success. M04E is a scoped existing ocean journey presentation improvement: accurate spatial mission entry cues, distinctive destination illustrations and non-misleading route previews for Levels 21–24. Require exact core/browser CI, independent review and individual physical QA before M04F. Historical A2 issue #31 remains open; no new mission IDs, forms, experimental integration, mini-games or production deployment.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -218,6 +218,22 @@
         "source": "owner-reported",
         "record": "https://github.com/nandahtoon/SparkBot/pull/78#issuecomment-7449722424",
         "mergeRecord": "https://github.com/nandahtoon/SparkBot/pull/78#issuecomment-7450988031"
+      },
+      "beaconAcceptance": {
+        "pr": 79,
+        "acceptedRuntimeSha": "f466261d8c15f170672311ea665a5dbcae6ce299",
+        "mergedMainSha": "8c47b939fc6223b528c49df838e434cc6f048336",
+        "coreCiRun": 47605203512,
+        "browserCiRuns": [
+          47686254580,
+          47686245147,
+          47686215686
+        ],
+        "postMergeCiRun": 47688975406,
+        "source": "owner-reported overall browser and physical QA PASS, individual subchecks not separately reported",
+        "record": "https://github.com/nandahtoon/SparkBot/pull/79#issuecomment-7461423354",
+        "authorization": "https://github.com/nandahtoon/SparkBot/pull/79#issuecomment-7461435327",
+        "mergeRecord": "https://github.com/nandahtoon/SparkBot/pull/79#issuecomment-7463017514"
       }
     },
     "pending": [
@@ -235,9 +251,9 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "SB_M04D",
-      "status": "SCOPED_EXISTING_LEVEL_24_PRESENTATION_REVIEW_REQUIRED",
-      "baselineMainSha": "9389d0dc4660386a819ddeb967957413cb691807"
+      "id": "SB_M04E",
+      "status": "SCOPED_EXISTING_OCEAN_JOURNEY_PRESENTATION_REVIEW_REQUIRED",
+      "baselineMainSha": "8c47b939fc6223b528c49df838e434cc6f048336"
     },
     "previousStage": {
       "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
@@ -434,9 +450,9 @@
       ]
     },
     "previousIteration": {
-      "id": "SB_M04C",
-      "status": "SCOPED_EXISTING_LEVEL_23_PRESENTATION_REVIEW_REQUIRED",
-      "baselineMainSha": "6fdc18817eb4ee5dd8fbe88fffb4677dc7a8d2a7"
+      "id": "SB_M04D",
+      "status": "SCOPED_EXISTING_LEVEL_24_PRESENTATION_REVIEW_REQUIRED",
+      "baselineMainSha": "9389d0dc4660386a819ddeb967957413cb691807"
     }
   },
   "requiredReads": [
