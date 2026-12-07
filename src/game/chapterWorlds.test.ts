@@ -18,8 +18,24 @@ test('six biomes have unique architecture and bounded scenery outside track',()=
  }
  disposable.forEach(item=>item.dispose());
 });
-test('next route previews reflect actual destination world landmark',()=>{
- for(const id of [4,8,12,16,20,21,22,23]){
- const next=getJourneyPreview(getLevelById(id)!)!;
- assert.equal(next.landmark,getWorldArchitecture(getBiomeForLevel(getLevelById(id+1)!).id).landmark);assert.equal(next.id,id+1);}
+test('next route previews use destination architecture for non-ocean levels',()=>{
+ for(const id of [4,8,12,16]){
+  const destination=getLevelById(id+1)!;
+  const next=getJourneyPreview(getLevelById(id)!)!;
+  assert.equal(next.id,destination.id);
+  assert.equal(next.landmark,getWorldArchitecture(getBiomeForLevel(destination).id).landmark);
+ }
+});
+test('next ocean route previews report the specific destination landmark',()=>{
+ const expected = [
+  [21,'Five reef sample stations'],
+  [22,'Layered reef and depth markers'],
+  [23,'Three tide gates'],
+  [24,'Lighthouse and observatory'],
+ ] as const;
+ for(const [id,landmark] of expected){
+  const next=getJourneyPreview(getLevelById(id-1)!)!;
+  assert.equal(next.id,id);
+  assert.equal(next.landmark,landmark);
+ }
 });
