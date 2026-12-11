@@ -3014,6 +3014,7 @@ export default function App() {
         !showClassCode && (
         <TopHud
           levelId={currentLevel.id}
+          practiceName={currentLevel.isPrototype ? currentLevel.name : undefined}
           activeCharacter={activeCharacter}
           profileName={activeProfileName}
           isDaily={currentLevel.isDaily}

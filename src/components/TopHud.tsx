@@ -29,6 +29,7 @@ import { HazardIcon, PartIcon } from './Icons';
 import { CharacterPortrait } from './CharacterPortrait';
 import { MuteIndicator, useMuteFlash } from './MuteIndicator';
 import { OfflineIndicator } from './OfflineIndicator';
+import { PracticeMissionChip } from './PracticeMissionChip';
 import { CharacterVoiceButton } from './CharacterVoiceButton';
 
 export interface MoodCue {
@@ -39,6 +40,7 @@ export interface MoodCue {
 
 interface TopHudProps {
   levelId: number;
+  practiceName?: string;
   profileName: string;
   activeCharacter: BotCharacterId;
   isDaily?: boolean;
@@ -70,6 +72,7 @@ interface TopHudProps {
 
 export const TopHud: React.FC<TopHudProps> = ({
   levelId,
+  practiceName,
   profileName,
   activeCharacter,
   isDaily,
@@ -152,8 +155,8 @@ export const TopHud: React.FC<TopHudProps> = ({
             <LayoutGrid className="h-4.5 w-4.5" />
           </button>
 
-          {/* Compact Numeric Level & Star Chip */}
-          <div
+          {/* Practice challenges never display internal IDs or campaign stars. */}
+          {practiceName ? <PracticeMissionChip name={practiceName} /> : <div
             aria-label={isDaily ? 'Daily Challenge' : `Level ${levelId}`}
             className={`flex h-11 items-center gap-1.5 rounded-2xl border-2 px-2.5 shadow-md ${
               isDaily
@@ -178,7 +181,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                 />
               ))}
             </div>
-          </div>
+          </div>}
 
           {/* Compact Profile Avatar Button */}
           <button
