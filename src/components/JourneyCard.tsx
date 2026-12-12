@@ -15,6 +15,9 @@ import {
   Zap
 } from 'lucide-react';
 import type { JourneyPreview } from '../game/journey';
+import { getLevelById } from '../game/levels';
+import { getOceanPresentation } from '../game/oceanPresentation';
+import { OceanDestinationArt } from './OceanDestinationArt';
 
 export function JourneyCard({
   next,
@@ -26,6 +29,8 @@ export function JourneyCard({
   onStart?: () => void;
 }) {
   const ocean = next.biome === 'ocean_discovery';
+  const oceanZone = getOceanPresentation(getLevelById(next.id))?.zone;
+  const oceanSpatial = Boolean(oceanZone && next.spatialKind);
   const laserTileSet = new Set(
     next.hazards.filter((h) => h.kind === 'laser_gate').flatMap((h) => h.tiles)
   );
@@ -76,7 +81,7 @@ export function JourneyCard({
             </span>
           </>
         )}
-        {next.directDrive && (
+        {next.directDrive && !oceanSpatial && (
           <>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
@@ -85,7 +90,7 @@ export function JourneyCard({
             </span>
           </>
         )}
-        {laserCount > 0 && (
+        {laserCount > 0 && !oceanSpatial && (
           <>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1 font-bold text-rose-300">
@@ -94,7 +99,7 @@ export function JourneyCard({
             </span>
           </>
         )}
-        {droneCount > 0 && (
+        {droneCount > 0 && !oceanSpatial && (
           <>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1 font-bold text-amber-300">
@@ -103,7 +108,7 @@ export function JourneyCard({
             </span>
           </>
         )}
-        {next.surveyStations.length > 0 && (
+        {next.surveyStations.length > 0 && !oceanSpatial && (
           <>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1 font-bold text-cyan-300">
@@ -114,6 +119,7 @@ export function JourneyCard({
         )}
       </div>
 
+      {oceanZone && <div className="mb-2"><OceanDestinationArt zone={oceanZone} /></div>}
       {next.spatialKind ? (
         <div className="flex items-center gap-2 rounded-lg border border-emerald-700/70 bg-emerald-950/70 px-2.5 py-2 text-xs font-bold text-emerald-100">
           {next.spatialKind === 'rescue' ? (
@@ -123,7 +129,7 @@ export function JourneyCard({
           ) : (
             <Gem className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
           )}
-          <span className="truncate">{next.objectiveLabel}</span>
+          <span className="min-w-0 break-words leading-snug">{next.objectiveLabel}</span>
         </div>
       ) : (
         <div

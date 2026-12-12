@@ -23,8 +23,9 @@ import { getLevelById } from '../game/levels';
 import { requiresSpatialExpedition } from '../game/energyExpedition';
 import { getMissionObjectiveLabel } from '../game/missionObjectives';
 import { getBiomeForLevel } from '../game/biomes';
-import { getWorldArchitecture } from '../game/worldArchitecture';
-import { getChapterJourneyMeta, getMissionPreviewMeta } from '../game/journey';
+import { getOceanPresentation } from '../game/oceanPresentation';
+import { getChapterJourneyMeta, getMissionPreviewMeta, getDestinationLandmark } from '../game/journey';
+import { OceanDestinationArt } from './OceanDestinationArt';
 import type { StoryChapterId } from '../game/educationStrategy';
 import { CharacterVoiceButton } from './CharacterVoiceButton';
 
@@ -73,6 +74,8 @@ export function AdventureMap({
     save
   );
   const missionMeta = getMissionPreviewMeta(level, save);
+  const oceanZone = getOceanPresentation(level)?.zone;
+  const oceanSpatial = Boolean(oceanZone && missionMeta.spatialKind);
 
   const laserTileSet = new Set(
     missionMeta.hazards.filter((h) => h.kind === 'laser_gate').flatMap((h) => h.tiles)
@@ -98,8 +101,8 @@ export function AdventureMap({
     level.brief,
     getMissionObjectiveLabel(level),
     missionMeta.spatialLabel ? `${missionMeta.spatialLabel}, start directly in the 3D world.` : '',
-    laserCount > 0 || droneCount > 0 ? 'Watch for moving hazards along the route.' : '',
-    missionMeta.surveyStations.length > 0 ? 'Use WAIT at the marked survey decks.' : ''
+    !oceanSpatial && (laserCount > 0 || droneCount > 0) ? 'Watch for moving hazards along the route.' : '',
+    !oceanSpatial && missionMeta.surveyStations.length > 0 ? 'Use WAIT at the marked survey decks.' : ''
   ].filter(Boolean);
 
   return (
@@ -327,7 +330,7 @@ export function AdventureMap({
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-sky-200">
               <span>{world.name}</span>
               <span aria-hidden="true">·</span>
-              <span>{getWorldArchitecture(world.id).landmark}</span>
+              <span>{getDestinationLandmark(level)}</span>
               <span aria-hidden="true">·</span>
               <span
                 className={
@@ -345,7 +348,7 @@ export function AdventureMap({
                   </span>
                 </>
               )}
-              {missionMeta.directDrive && (
+              {missionMeta.directDrive && !oceanSpatial && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
@@ -354,7 +357,7 @@ export function AdventureMap({
                   </span>
                 </>
               )}
-              {laserCount > 0 && (
+              {laserCount > 0 && !oceanSpatial && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-bold text-rose-300">
@@ -363,7 +366,7 @@ export function AdventureMap({
                   </span>
                 </>
               )}
-              {droneCount > 0 && (
+              {droneCount > 0 && !oceanSpatial && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-bold text-amber-300">
@@ -372,7 +375,7 @@ export function AdventureMap({
                   </span>
                 </>
               )}
-              {missionMeta.surveyStations.length > 0 && (
+              {missionMeta.surveyStations.length > 0 && !oceanSpatial && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 font-bold text-cyan-300">
@@ -392,6 +395,7 @@ export function AdventureMap({
 
         <p className="text-xs leading-snug text-slate-100">{getMissionObjectiveLabel(level)}</p>
 
+        {oceanZone && <OceanDestinationArt zone={oceanZone} />}
         {requiresSpatialExpedition(level) ? (
           <div
             data-testid="spatial-mission-preview"
@@ -405,7 +409,7 @@ export function AdventureMap({
               ) : (
                 <Gem className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
               )}
-              <span className="truncate">
+              <span className="min-w-0 break-words leading-snug">
                 {missionMeta.spatialLabel} · Explore directly in 3D world
               </span>
             </div>
