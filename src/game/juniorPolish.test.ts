@@ -21,3 +21,10 @@ test('junior session keeps timer off, provides spoken guidance and simplified co
  assert.match(guide,/!junior && !autoReadAloud/);
  assert.match(guide,/SPEECH.speak\(spokenHint/);
 });
+
+test('short landscape dock has a bounded scrollable panel',()=>{
+ const code=fs.readFileSync('src/components/CodeDock.tsx','utf8');
+ assert.match(code,/data-testid="code-dock-panel"/);
+ for(const rule of ['max-h-[55dvh]','overflow-y-auto','overscroll-contain']) assert.ok(code.includes('[@media(orientation:landscape)_and_(max-height:600px)]:'+rule));
+ assert.match(code,/data-drop-zone="ROOT"/);
+});

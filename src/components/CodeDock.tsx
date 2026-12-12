@@ -1201,10 +1201,11 @@ export const CodeDock: React.FC<CodeDockProps> = ({
         {hintBanner}
         <div
           ref={dockRef}
+          data-testid="code-dock-panel"
           data-code-feedback-tier={lastFeedbackTier || ''}
           data-logic-tier={programTiers.complexityTier}
           data-logic-optimality={programTiers.optimality}
-          className="pointer-events-auto w-full max-w-4xl rounded-3xl border border-slate-600/70 bg-slate-900/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:px-3 sm:py-2"
+          className="pointer-events-auto w-full max-w-4xl rounded-3xl border border-slate-600/70 bg-slate-900/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:px-3 sm:py-2 [@media(orientation:landscape)_and_(max-height:600px)]:max-h-[55dvh] [@media(orientation:landscape)_and_(max-height:600px)]:overflow-y-auto [@media(orientation:landscape)_and_(max-height:600px)]:overscroll-contain"
         >
           {objectiveLabel && (
             <div className="mb-2 rounded-xl border border-cyan-400/50 bg-cyan-950/45 px-3 py-2 text-xs font-bold text-cyan-100" data-testid="mission-objective">
