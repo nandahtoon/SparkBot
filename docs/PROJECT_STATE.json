@@ -73,10 +73,10 @@
     ]
   },
   "work": {
-    "stage": "SB_M04F_COMPACT_CODE_DOCK",
+    "stage": "SB_M05A_FIRST_SPARK",
     "status": "CANDIDATE_REVIEW_REQUIRED",
-    "next": "M04F_EXACT_CI_REVIEW_THEN_LEVEL_1",
-    "nextGate": "M04E (#80) merged into testing main 256ed8956297e7b0c96cb702321bd5326f244b7c. M04F (#81) compact landscape CodeDock and visible drag targets: exact core/browser CI, independent ready-state review and current-base verification before testing merge. Physical QA DEFERRED/NOT RUN, tracked separately per SHA under owner override https://github.com/nandahtoon/SparkBot/pull/80#issuecomment-7645178058; required before separately authorized production release. Preserve 24 IDs, seven activities, saves, archive, issue #31 and production HOLD. Next Level 1 rebalance after M04F integration.",
+    "next": "M05A_EXACT_CI_REVIEW_THEN_LEVEL_1_GRAPHICS",
+    "nextGate": "M04F (#81) merged into testing main 11643003f6a5edd94963cf9af45be41238dc4389; exact core 48994578734 (338/338), browser 48994578730, ready review 7657065890 and postmerge CI 49022725904 passed, tree matched. Physical QA DEFERRED/NOT RUN. M05A Level 1 First Spark: preserve seven picture/audio steps and gentle retry; Run/Step no longer mark tutorial complete before story victory or explicit skip, alternate practice wins do not mark it complete. Preserve 24 IDs, seven activities, saves, archive, issue #31 and production HOLD. Require exact core/browser CI and independent ready-state review before testing merge.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -240,6 +240,16 @@
         "mergedMainSha": "256ed8956297e7b0c96cb702321bd5326f244b7c",
         "physical": "DEFERRED_NOT_RUN",
         "authorization": "https://github.com/nandahtoon/SparkBot/pull/80#issuecomment-7645178058"
+      },
+      "m04fTestingMerge": {
+        "pr": 81,
+        "reviewedHead": "f6d3fd79d6a711d4028e2642d63b19bd0ace119a",
+        "mergedMainSha": "11643003f6a5edd94963cf9af45be41238dc4389",
+        "coreCiRun": 48994578734,
+        "browserCiRun": 48994578730,
+        "postMergeCiRun": 49022725904,
+        "physical": "DEFERRED_NOT_RUN",
+        "record": "https://github.com/nandahtoon/SparkBot/pull/81#issuecomment-7659324543"
       }
     },
     "pending": [
@@ -257,10 +267,9 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "SB_M04F",
+      "id": "SB_M05A",
       "status": "EXACT_CI_REVIEW_REQUIRED",
-      "baselineMainSha": "256ed8956297e7b0c96cb702321bd5326f244b7c",
-      "pr": 81,
+      "baselineMainSha": "11643003f6a5edd94963cf9af45be41238dc4389",
       "physical": "DEFERRED_NOT_RUN"
     },
     "previousStage": {
