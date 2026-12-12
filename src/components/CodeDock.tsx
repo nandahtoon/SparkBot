@@ -1,3 +1,4 @@
+import { dockEdgeScrollDelta, intersectDockRects } from '../game/dockEdgeScroll';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -507,6 +508,31 @@ export const CodeDock: React.FC<CodeDockProps> = ({
     return directBlocks[directBlocks.length - 1].getBoundingClientRect();
   }
 
+  function visibleDockRect(el: HTMLElement) {
+    let rect = intersectDockRects(el.getBoundingClientRect(), {
+      left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight
+    });
+    for (let parent = el.parentElement; rect && parent; parent = parent.parentElement) {
+      const style = window.getComputedStyle(parent);
+      const clipX = /auto|scroll|hidden|clip/.test(style.overflowX);
+      const clipY = /auto|scroll|hidden|clip/.test(style.overflowY);
+      if (!clipX && !clipY) continue;
+      const bounds = parent.getBoundingClientRect();
+      const left = bounds.left + parent.clientLeft;
+      const top = bounds.top + parent.clientTop;
+      rect = intersectDockRects(rect, {
+        left: clipX ? left : rect.left, right: clipX ? left + parent.clientWidth : rect.right,
+        top: clipY ? top : rect.top, bottom: clipY ? top + parent.clientHeight : rect.bottom
+      });
+    }
+    return rect;
+  }
+
+  function visibleLastBlockRect(slot: HTMLElement, visible: NonNullable<ReturnType<typeof visibleDockRect>>) {
+    const last = getLastBlockRectInSlot(slot);
+    return last ? intersectDockRects(last, visible) : null;
+  }
+
   function resolveMagneticDropTarget(px: number, py: number, excludeBlockId?: string) {
     const directZone = findDropZoneAt(px, py);
     if (directZone === 'TRASH') {
@@ -526,12 +552,13 @@ export const CodeDock: React.FC<CodeDockProps> = ({
 
     if (directZone && !isSelfDescendant(directZone)) {
       const slotEl = findSlotElement(directZone);
-      if (slotEl) {
+      const visible = slotEl && visibleDockRect(slotEl);
+      if (slotEl && visible) {
         const snap = computeMagneticDragPosition(
           px,
           py,
-          slotEl.getBoundingClientRect(),
-          getLastBlockRectInSlot(slotEl)
+          visible,
+          visibleLastBlockRect(slotEl, visible)
         );
         return {
           zoneId: directZone,
@@ -542,7 +569,7 @@ export const CodeDock: React.FC<CodeDockProps> = ({
           scale: snap.scale
         };
       }
-      return {
+      if (!slotEl) return {
         zoneId: directZone,
         magneticZoneId: directZone,
         engaged: true,
@@ -566,11 +593,13 @@ export const CodeDock: React.FC<CodeDockProps> = ({
       for (const slot of slots) {
         const zId = slot.dataset.dropSlot;
         if (!zId || isSelfDescendant(zId)) continue;
+        const visible = visibleDockRect(slot);
+        if (!visible) continue;
         const snap = computeMagneticDragPosition(
           px,
           py,
-          slot.getBoundingClientRect(),
-          getLastBlockRectInSlot(slot)
+          visible,
+          visibleLastBlockRect(slot, visible)
         );
         if (snap.engaged && (!best || snap.pullFactor > best.pullFactor)) {
           best = { zoneId: zId, pullFactor: snap.pullFactor, x: snap.x, y: snap.y, scale: snap.scale };
@@ -597,6 +626,34 @@ export const CodeDock: React.FC<CodeDockProps> = ({
       scale: 1
     };
   }
+
+  // Keep captured drags moving through the scrollable landscape dock even when
+  // the pointer is stationary. Recompute magnetic targets after each scroll.
+  const refreshDragTarget = useRef(resolveMagneticDropTarget);
+  refreshDragTarget.current = resolveMagneticDropTarget;
+  useEffect(() => {
+    if (!drag?.moved) return;
+    let frame = 0;
+    const tick = () => {
+      const cur = dragRef.current;
+      const dock = dockRef.current;
+      if (!cur?.moved || !dock) return;
+      const rect = dock.getBoundingClientRect();
+      const delta = cur.x >= rect.left && cur.x <= rect.right
+        ? dockEdgeScrollDelta(cur.y, rect.top, rect.bottom) : 0;
+      const before = dock.scrollTop;
+      if (delta) dock.scrollTop += delta;
+      if (dock.scrollTop !== before) {
+        const mag = refreshDragTarget.current(cur.x, cur.y, cur.kind === 'existing' ? cur.blockId : undefined);
+        setDrag(prev => prev?.moved ? { ...prev, displayX: mag.x, displayY: mag.y,
+          magneticEngaged: mag.engaged, magneticScale: mag.scale, magneticZoneId: mag.magneticZoneId } : prev);
+        setHoveredDropZone(mag.zoneId);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [drag?.moved]);
 
   function handlePaletteDown(e: React.PointerEvent, type: CodeBlock['type'], condition?: SensorCondition) {
     if (simulating) return;
@@ -728,9 +785,8 @@ export const CodeDock: React.FC<CodeDockProps> = ({
 
     if (cur.kind === 'new') {
       if (cur.moved) {
-        const rawDz = findDropZoneAt(e.clientX, e.clientY);
-        if (rawDz === 'TRASH') return;
-        const dz = rawDz ?? cur.magneticZoneId;
+        const dz = resolveMagneticDropTarget(e.clientX, e.clientY).zoneId;
+        if (!dz || dz === 'TRASH') return;
         const created = makeBlock(cur.type, cur.condition);
         placeIntoZone(created, dz);
       } else {
@@ -745,8 +801,8 @@ export const CodeDock: React.FC<CodeDockProps> = ({
     if (cur.kind === 'existing' && cur.blockId) {
       const fromFunc = cur.sourceTray === 'func';
       if (cur.moved) {
-        const rawDz = findDropZoneAt(e.clientX, e.clientY);
-        if (rawDz === 'TRASH') {
+        const dz = resolveMagneticDropTarget(e.clientX, e.clientY, cur.blockId).zoneId;
+        if (dz === 'TRASH') {
           if (fromFunc && onChangeFunctionBody) {
             const { next } = removeBlockById(functionBody, cur.blockId);
             if (activeContainerId === cur.blockId || activeContainerId === `${cur.blockId}:else`) {
@@ -762,7 +818,6 @@ export const CodeDock: React.FC<CodeDockProps> = ({
           }
           return;
         }
-        const dz = rawDz ?? cur.magneticZoneId;
         const isSelfDesc =
           isDescendantBlockId(program, cur.blockId, dz) ||
           isDescendantBlockId(functionBody, cur.blockId, dz);
@@ -1201,10 +1256,11 @@ export const CodeDock: React.FC<CodeDockProps> = ({
         {hintBanner}
         <div
           ref={dockRef}
+          data-testid="code-dock-panel"
           data-code-feedback-tier={lastFeedbackTier || ''}
           data-logic-tier={programTiers.complexityTier}
           data-logic-optimality={programTiers.optimality}
-          className="pointer-events-auto w-full max-w-4xl rounded-3xl border border-slate-600/70 bg-slate-900/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:px-3 sm:py-2"
+          className="pointer-events-auto w-full max-w-4xl rounded-3xl border border-slate-600/70 bg-slate-900/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:px-3 sm:py-2 [@media(orientation:landscape)_and_(max-height:600px)]:max-h-[55dvh] [@media(orientation:landscape)_and_(max-height:600px)]:overflow-y-auto [@media(orientation:landscape)_and_(max-height:600px)]:overscroll-contain"
         >
           {objectiveLabel && (
             <div className="mb-2 rounded-xl border border-cyan-400/50 bg-cyan-950/45 px-3 py-2 text-xs font-bold text-cyan-100" data-testid="mission-objective">
