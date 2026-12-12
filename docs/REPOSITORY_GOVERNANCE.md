@@ -44,3 +44,6 @@ M04A–D are owner-accepted and merged (#76–#79). M04D owner browser/physical 
 
 ## M04F current owner override — 2026-12-12
 M04E (#80) merged into testing main 256ed8956297e7b0c96cb702321bd5326f244b7c. M04F (#81) compact landscape CodeDock and visible drag targets: exact core/browser CI, independent ready-state review and current-base verification before testing merge. Physical QA DEFERRED/NOT RUN, tracked separately per SHA under owner override https://github.com/nandahtoon/SparkBot/pull/80#issuecomment-7645178058; required before separately authorized production release. Preserve 24 IDs, seven activities, saves, archive, issue #31 and production HOLD. Next Level 1 rebalance after M04F integration.
+
+## M05A — First Spark retry guidance
+M04F (#81) merged into testing main 11643003f6a5edd94963cf9af45be41238dc4389; exact core 48994578734 (338/338), browser 48994578730, ready review 7657065890 and postmerge CI 49022725904 passed, tree matched. Physical QA DEFERRED/NOT RUN. M05A Level 1 First Spark: preserve seven picture/audio steps and gentle retry; Run/Step no longer mark tutorial complete before story victory or explicit skip, alternate practice wins do not mark it complete. Preserve 24 IDs, seven activities, saves, archive, issue #31 and production HOLD. Require exact core/browser CI and independent ready-state review before testing merge.

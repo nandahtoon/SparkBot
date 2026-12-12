@@ -168,6 +168,7 @@ import { ConceptDemoPopover, type DemoRequest } from './components/ConceptDemoPo
 import { SettingsModal } from './components/SettingsModal';
 import { RobotSpeechBubble } from './components/RobotSpeechBubble';
 import {
+  isFirstStoryMission,
   resolveMissionTutorialStep,
   shouldShowMissionTutorial,
   type MissionTutorialStepId
@@ -1123,7 +1124,7 @@ export default function App() {
           bonusStars: { ...prev.bonusStars },
           debugCompleted: nextDebugCompleted,
           questCounters: nextQuestCounters,
-          tutorialDone: true,
+          tutorialDone: Boolean(prev.tutorialDone) || isFirstStoryMission(cur.currentLevel),
           totalBolts: prev.totalBolts + baseBolts + speedRunEval.bonusBolts,
           passes: prev.passes + 1,
           skillStats: mastery.next,
@@ -1175,6 +1176,7 @@ export default function App() {
       });
 
       const showVictory=()=>{
+        if (isFirstStoryMission(cur.currentLevel)) setTutorialForceActive(false);
         setMode('VICTORY');
         worldRef.current?.setMode('VICTORY');
         SFX.victoryStars(starRes.stars);
@@ -1266,6 +1268,15 @@ export default function App() {
     const lastEv = res.events[res.events.length - 1];
     setFailingBlockId(lastEv?.blockId || null);
     setLastFailedSim(res);
+    if (isFirstStoryMission(stateRef.current.currentLevel)) {
+      // An unsuccessful attempt must not permanently dismiss the beginner guide.
+      setTutorialAckSteps(prev => {
+        const next = new Set(prev);
+        next.delete('code_add_move');
+        next.delete('code_rail_review');
+        return next;
+      });
+    }
     hadPriorFailRef.current = true;
     setHadPriorFail(true);
     const nextFails = consecutiveFailsRef.current + 1;
@@ -1865,16 +1876,6 @@ export default function App() {
     setMoodCue(null);
     setLastCodeFeedbackTier(null);
     setHoveredCodeBlockId(null);
-    if (
-      currentLevel.id === 1 &&
-      !currentLevel.isDaily &&
-      !currentLevel.isBonus &&
-      !currentLevel.isSandbox &&
-      !currentLevel.isClassCode &&
-      (!save.tutorialDone || tutorialForceActive)
-    ) {
-      completeMissionTutorial();
-    }
     const sim = simulateProgram(currentLevel, chassis, program, functionBody);
     const levelKey = currentLevel.isDaily
       ? `daily_${currentLevel.dailyDateKey || getDailyDateKey()}`
@@ -1948,16 +1949,6 @@ export default function App() {
     setLastCodeFeedbackTier(null);
     setHoveredCodeBlockId(null);
     setPendingPredictQuiz(null);
-    if (
-      currentLevel.id === 1 &&
-      !currentLevel.isDaily &&
-      !currentLevel.isBonus &&
-      !currentLevel.isSandbox &&
-      !currentLevel.isClassCode &&
-      (!save.tutorialDone || tutorialForceActive)
-    ) {
-      completeMissionTutorial();
-    }
     setSave((prev) => {
       const tel = normalizeLearningTelemetry(prev.learningTelemetry);
       const next: SaveProfile = {
@@ -2816,6 +2807,8 @@ export default function App() {
     showShop ||
     showQuests ||
     Boolean(activeDemo) ||
+    Boolean(pendingPredictQuiz) ||
+    Boolean(mode === 'CODE_3D' && lastFailedSim && adaptiveHintTier > 0) ||
     inspect3D;
 
   const missionTutorialVisible = shouldShowMissionTutorial({

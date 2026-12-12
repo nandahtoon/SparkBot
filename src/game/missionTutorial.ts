@@ -59,7 +59,9 @@ export function isFirstStoryMission(level: LevelDef): boolean {
     !level.isDaily &&
     !level.isBonus &&
     !level.isSandbox &&
-    !level.isClassCode
+    !level.isClassCode &&
+    !level.isDebug &&
+    !level.isPrototype
   );
 }
 
@@ -89,7 +91,7 @@ export function countForwardMoveBlocks(program: CodeBlock[]): number {
   let count = 0;
   for (const blk of program) {
     if (blk.type === 'MOVE') {
-      count += 1;
+      if (blk.direction !== 'backward') count += 1;
     } else if (blk.type === 'LOOP' && blk.children) {
       count += countForwardMoveBlocks(blk.children) * (blk.count || 2);
     } else if (blk.children) {
