@@ -40,3 +40,27 @@ test('captured drag scrolls toward clipped dock edges, not the center or distant
  }
  assert.equal(dockEdgeScrollDelta(100,100,100),0);
 });
+
+import { intersectDockRects } from './dockEdgeScroll';
+import { computeMagneticDragPosition } from './codeFeedback';
+test('magnetic targets use visible intersections, including nested clipped slots',()=>{
+ for(const height of [247.5,297]) {
+  const port={left:0,right:800,top:100,bottom:100+height};
+  const hidden={left:20,right:200,top:port.bottom+5,bottom:port.bottom+50};
+  assert.equal(intersectDockRects(hidden,port),null);
+  const partial=intersectDockRects({...hidden,top:port.bottom-8},port)!;
+  assert.equal(partial.height,8);
+  const snap=computeMagneticDragPosition(80,port.bottom-3,partial,null);
+  assert.ok(snap.engaged);assert.ok(snap.anchorY>=partial.top&&snap.anchorY<=partial.bottom);
+  assert.equal(intersectDockRects(partial,{left:300,right:500,top:100,bottom:port.bottom}),null);
+  const revealed=intersectDockRects({...hidden,top:hidden.top-50,bottom:hidden.bottom-50},port);
+  assert.ok(revealed);
+ }
+});
+test('pointer release recomputes target rather than using cached magnetic zone',()=>{
+ const code=fs.readFileSync('src/components/CodeDock.tsx','utf8');
+ const release=code.slice(code.indexOf('function handlePointerUp'),code.indexOf('function handlePointerUp')+8500);
+ assert.match(release,/resolveMagneticDropTarget\(e.clientX, e.clientY, cur.blockId\)/);
+ assert.match(release,/if \(!dz \|\| dz === 'TRASH'\) return/);
+ assert.doesNotMatch(release,/cur.magneticZoneId/);
+});
