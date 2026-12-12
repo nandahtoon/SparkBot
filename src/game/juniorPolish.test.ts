@@ -28,3 +28,15 @@ test('short landscape dock has a bounded scrollable panel',()=>{
  for(const rule of ['max-h-[55dvh]','overflow-y-auto','overscroll-contain']) assert.ok(code.includes('[@media(orientation:landscape)_and_(max-height:600px)]:'+rule));
  assert.match(code,/data-drop-zone="ROOT"/);
 });
+
+import { dockEdgeScrollDelta } from './dockEdgeScroll';
+test('captured drag scrolls toward clipped dock edges, not the center or distant scene',()=>{
+ for(const height of [247.5,297]) {
+  const top=100,bottom=top+height;
+  assert.ok(dockEdgeScrollDelta(top+5,top,bottom)<0);
+  assert.ok(dockEdgeScrollDelta(bottom-5,top,bottom)>0);
+  assert.equal(dockEdgeScrollDelta((top+bottom)/2,top,bottom),0);
+  assert.equal(dockEdgeScrollDelta(top-25,top,bottom),0);
+ }
+ assert.equal(dockEdgeScrollDelta(100,100,100),0);
+});

@@ -24,7 +24,6 @@ on:
       - 'scripts/character-review-browser.mjs'
       - 'scripts/character-game-smoke.mjs'
       - 'src/App.tsx'
-      - 'src/components/CodeDock.tsx'
       - 'vite.config.ts'
       - 'src/components/BotProfileModal.tsx'
       - 'src/components/TitleOverlay.tsx'

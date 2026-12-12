@@ -1,3 +1,4 @@
+import { dockEdgeScrollDelta } from '../game/dockEdgeScroll';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -597,6 +598,34 @@ export const CodeDock: React.FC<CodeDockProps> = ({
       scale: 1
     };
   }
+
+  // Keep captured drags moving through the scrollable landscape dock even when
+  // the pointer is stationary. Recompute magnetic targets after each scroll.
+  const refreshDragTarget = useRef(resolveMagneticDropTarget);
+  refreshDragTarget.current = resolveMagneticDropTarget;
+  useEffect(() => {
+    if (!drag?.moved) return;
+    let frame = 0;
+    const tick = () => {
+      const cur = dragRef.current;
+      const dock = dockRef.current;
+      if (!cur?.moved || !dock) return;
+      const rect = dock.getBoundingClientRect();
+      const delta = cur.x >= rect.left && cur.x <= rect.right
+        ? dockEdgeScrollDelta(cur.y, rect.top, rect.bottom) : 0;
+      const before = dock.scrollTop;
+      if (delta) dock.scrollTop += delta;
+      if (dock.scrollTop !== before) {
+        const mag = refreshDragTarget.current(cur.x, cur.y, cur.kind === 'existing' ? cur.blockId : undefined);
+        setDrag(prev => prev?.moved ? { ...prev, displayX: mag.x, displayY: mag.y,
+          magneticEngaged: mag.engaged, magneticScale: mag.scale, magneticZoneId: mag.magneticZoneId } : prev);
+        setHoveredDropZone(mag.zoneId);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [drag?.moved]);
 
   function handlePaletteDown(e: React.PointerEvent, type: CodeBlock['type'], condition?: SensorCondition) {
     if (simulating) return;
