@@ -26,7 +26,9 @@ async function reviewCompactDock(browser, results) {
     window.$RefreshSig$=()=>type=>type;
     window.__vite_plugin_react_preamble_installed__=true;
     const React=(await import('/node_modules/.vite/deps/react.js')).default;
-    const {createRoot}=await import('/node_modules/.vite/deps/react-dom_client.js');
+    const client=await import('/node_modules/.vite/deps/react-dom_client.js');
+    const createRoot=client.createRoot??client.default?.createRoot;
+    if(typeof createRoot!=='function')throw Error('React DOM client createRoot unavailable');
     await import('/src/index.css');
     const {CodeDock}=await import('/src/components/CodeDock.tsx');
     const loops=Array.from({length:4},(_,i)=>'qa-loop-'+i).reduceRight((children,id)=>[{id,type:'LOOP',count:2,children}],[]);
