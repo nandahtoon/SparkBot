@@ -73,10 +73,10 @@
     ]
   },
   "work": {
-    "stage": "SB_M04E_OCEAN_JOURNEY_PRESENTATION",
-    "status": "M04D_ACCEPTED_MERGED_M04E_CANDIDATE",
-    "next": "M04E_EXACT_CI_REVIEW_AND_DEVICE_ACCEPTANCE",
-    "nextGate": "M04A–D are owner-accepted and merged (#76–#79). M04D owner browser/physical QA overall PASS, exact core/browser CI and final independent review passed; merged tree matches accepted tree; postmerge CI 47688975406 success. M04E is a scoped existing ocean journey presentation improvement: accurate spatial mission entry cues, distinctive destination illustrations and non-misleading route previews for Levels 21–24. Require exact core/browser CI, independent review and individual physical QA before M04F. Historical A2 issue #31 remains open; no new mission IDs, forms, experimental integration, mini-games or production deployment.",
+    "stage": "SB_M04F_COMPACT_CODE_DOCK",
+    "status": "CANDIDATE_REVIEW_REQUIRED",
+    "next": "M04F_EXACT_CI_REVIEW_THEN_LEVEL_1",
+    "nextGate": "M04E (#80) merged into testing main 256ed8956297e7b0c96cb702321bd5326f244b7c. M04F (#81) compact landscape CodeDock and visible drag targets: exact core/browser CI, independent ready-state review and current-base verification before testing merge. Physical QA DEFERRED/NOT RUN, tracked separately per SHA under owner override https://github.com/nandahtoon/SparkBot/pull/80#issuecomment-7645178058; required before separately authorized production release. Preserve 24 IDs, seven activities, saves, archive, issue #31 and production HOLD. Next Level 1 rebalance after M04F integration.",
     "evidence": {
       "lastVerifiedGameplaySha": "179f485e6a160335fa01f8e069e65d30cf322c24",
       "gameplayCiRun": 46103652601,
@@ -234,6 +234,12 @@
         "record": "https://github.com/nandahtoon/SparkBot/pull/79#issuecomment-7461423354",
         "authorization": "https://github.com/nandahtoon/SparkBot/pull/79#issuecomment-7461435327",
         "mergeRecord": "https://github.com/nandahtoon/SparkBot/pull/79#issuecomment-7463017514"
+      },
+      "m04eTestingMerge": {
+        "pr": 80,
+        "mergedMainSha": "256ed8956297e7b0c96cb702321bd5326f244b7c",
+        "physical": "DEFERRED_NOT_RUN",
+        "authorization": "https://github.com/nandahtoon/SparkBot/pull/80#issuecomment-7645178058"
       }
     },
     "pending": [
@@ -251,9 +257,11 @@
       "reason": "No experimental runtime merge; selective reuse only after current gate."
     },
     "currentIteration": {
-      "id": "SB_M04E",
-      "status": "SCOPED_EXISTING_OCEAN_JOURNEY_PRESENTATION_REVIEW_REQUIRED",
-      "baselineMainSha": "8c47b939fc6223b528c49df838e434cc6f048336"
+      "id": "SB_M04F",
+      "status": "EXACT_CI_REVIEW_REQUIRED",
+      "baselineMainSha": "256ed8956297e7b0c96cb702321bd5326f244b7c",
+      "pr": 81,
+      "physical": "DEFERRED_NOT_RUN"
     },
     "previousStage": {
       "stage": "MAIN_GAME_ADVENTURE_ENTRY_FIX",
