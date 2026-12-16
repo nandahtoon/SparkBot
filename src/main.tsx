@@ -18,6 +18,7 @@ const previewParam =
     : null;
 const previewHash = typeof window !== 'undefined' ? window.location.hash : '';
 
+const isL1Preview = previewParam === 'l1' || previewHash === '#l1-preview';
 const isL25Preview = previewParam === 'l25' || previewHash === '#l25-preview';
 const isL5Preview =
   previewParam === 'l5' ||
@@ -25,6 +26,16 @@ const isL5Preview =
   previewHash === '#l5-preview' ||
   previewHash === '#p2-preview';
 const isL22Preview = previewParam === 'l22' || previewHash === '#l22-preview';
+const isHomePreview = previewParam === 'home' || previewHash === '#home-preview';
+
+const LazyLevel1Preview = isL1Preview
+  ? React.lazy(() =>
+      import('./components/Level1FirstSparkPreview').then((mod) => {
+        dismissSplashScreen({ minVisibleMs: 0 });
+        return { default: mod.Level1FirstSparkPreview };
+      })
+    )
+  : null;
 
 const LazyLevel25Preview = isL25Preview
   ? React.lazy(() =>
@@ -47,15 +58,32 @@ const LazyPriority2Preview =
       )
     : null;
 
+const LazyHomeBasePreview = isHomePreview
+  ? React.lazy(() =>
+      import('./components/HomeBasePreview').then((mod) => {
+        dismissSplashScreen({ minVisibleMs: 0 });
+        return { default: mod.HomeBasePreview };
+      })
+    )
+  : null;
+
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
-    {LazyLevel25Preview ? (
+    {LazyLevel1Preview ? (
+      <Suspense fallback={null}>
+        <LazyLevel1Preview />
+      </Suspense>
+    ) : LazyLevel25Preview ? (
       <Suspense fallback={null}>
         <LazyLevel25Preview />
       </Suspense>
     ) : LazyPriority2Preview ? (
       <Suspense fallback={null}>
         <LazyPriority2Preview />
+      </Suspense>
+    ) : LazyHomeBasePreview ? (
+      <Suspense fallback={null}>
+        <LazyHomeBasePreview />
       </Suspense>
     ) : (
       <App />
