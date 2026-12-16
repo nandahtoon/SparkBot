@@ -121,3 +121,36 @@ test('ocean destination cards render distinct landmarks and do not advertise cod
  const html=renderToStaticMarkup(React.createElement(AdventureMap,{save,currentLevelId:22,onSelectLevel:()=>{},muted:true}));
  assert.match(html,/data-zone="reef"/);assert.match(html,/3D Aqua Research/);assert.doesNotMatch(html,/Actual mission track preview|3 Survey Decks|Use WAIT at the marked survey decks/);
 });
+
+test('journey and mission list chapter illustrations and visual mission icons render cleanly for all 24 levels',async()=>{
+ const React=(await import('react')).default;
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const {ChapterArtBackdrop,MissionVisualIcon,MiniTrackDots}=await import('../components/ChapterVisuals');
+ const {AdventureMap}=await import('../components/AdventureMap');
+ const modalsSrc=fs.readFileSync('src/components/Modals.tsx','utf8');
+
+ for(const id of [1,2,3,4,5,6] as const){
+  const artHtml=renderToStaticMarkup(React.createElement(ChapterArtBackdrop,{chapterId:id}));
+  assert.match(artHtml,new RegExp(`data-chapter-art="${id}"`));
+  assert.match(artHtml,/<svg/,'Chapter '+id+' should render authentic in-game SVG art');
+  assert.doesNotMatch(artHtml,/\.jpg|\.png/,'Chapter '+id+' should not use unrelated raster files');
+ }
+
+ const journeyHtml=renderToStaticMarkup(React.createElement(AdventureMap,{save,currentLevelId:1,onSelectLevel:()=>{},muted:true}));
+ assert.match(journeyHtml,/data-chapter-art="1"/);
+ assert.match(journeyHtml,/data-chapter-art="6"/);
+ assert.doesNotMatch(journeyHtml,/Story Core \(1–8 · Sequential\)/);
+
+ assert.match(modalsSrc,/data-testid="mission-list-visual-grid"/);
+ assert.match(modalsSrc,/MissionVisualIcon/);
+ assert.doesNotMatch(modalsSrc,/Mission 8 Core · 9–12 Open Play/);
+
+ for(let id=1;id<=24;id++){
+  const lvl=getLevelById(id)!;
+  const iconHtml=renderToStaticMarkup(React.createElement(MissionVisualIcon,{level:lvl}));
+  const dotsHtml=renderToStaticMarkup(React.createElement(MiniTrackDots,{level:lvl}));
+  assert.match(iconHtml,/<svg/,'Mission '+id+' should render a visual SVG icon');
+  assert.ok(dotsHtml.length>0,'Mission '+id+' should render micro visual indicator');
+ }
+});
+

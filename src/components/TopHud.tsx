@@ -113,6 +113,8 @@ export const TopHud: React.FC<TopHudProps> = ({
           : 3;
 
   const showTimerControl = mode !== 'ACTION_RUN_3D' && mode !== 'PLANET_ADVENTURE_3D';
+  const showStageStrip = mode !== 'ACTION_RUN_3D' && mode !== 'PLANET_ADVENTURE_3D';
+  const showCenterCluster = showStageStrip || Boolean(missionVoiceText) || showTimerControl;
   const liveTier = computeLiveTimerTier(elapsedMs, timeTargets);
   const timerTierClass =
     liveTier === 'gold'
@@ -215,15 +217,17 @@ export const TopHud: React.FC<TopHudProps> = ({
           </button>
         </div>
 
-        {/* Center: 4-Stage Visual Icons + Icon-First Challenge Timer */}
+        {/* Center: 4-Stage Visual Icons + Icon-First Challenge Timer (hidden during free-roam Action Dash / Planet Adventure) */}
+        {showCenterCluster && (
         <div className="pointer-events-auto order-3 flex w-full items-center justify-center gap-1.5 md:order-2 md:w-auto">
           {missionVoiceText && <CharacterVoiceButton id={`mission_voice_${levelId}`} text={missionVoiceText} muted={muted} label="Listen to mission"/>}
+          {showStageStrip && (
           <div className="flex h-9 items-center gap-1 rounded-2xl border border-slate-700/90 bg-slate-900/92 px-1.5 shadow-md md:h-10">
             <button
               id="toBuildBtn"
               type="button"
               onClick={() => onSwitchPhase('BUILD_3D')}
-              disabled={mode === 'SIMULATING' || mode === 'ACTION_RUN_3D' || mode === 'PLANET_ADVENTURE_3D'}
+              disabled={mode === 'SIMULATING'}
               aria-label="3D Build Workshop"
               className={`flex h-7 w-7 items-center justify-center rounded-xl transition-transform md:h-8 md:w-8 ${
                 activeStage === 0
@@ -236,7 +240,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             <button
               type="button"
               onClick={() => canCode && onSwitchPhase('CODE_3D')}
-              disabled={!canCode || mode === 'SIMULATING' || mode === 'ACTION_RUN_3D' || mode === 'PLANET_ADVENTURE_3D'}
+              disabled={!canCode || mode === 'SIMULATING'}
               aria-label="3D Code Track"
               className={`flex h-7 w-7 items-center justify-center rounded-xl transition-transform md:h-8 md:w-8 ${
                 activeStage === 1
@@ -263,6 +267,7 @@ export const TopHud: React.FC<TopHudProps> = ({
               <Zap className="h-3.5 w-3.5 md:h-4 md:w-4" />
             </div>
           </div>
+          )}
 
           <OfflineIndicator compact />
           {showTimerControl && (
@@ -313,9 +318,11 @@ export const TopHud: React.FC<TopHudProps> = ({
             </button>
           )}
         </div>
+        )}
 
         {/* Top-Right: 3D Ghost Preview, Reset (sm+), Sound, Settings (sm+), Pause */}
         <div className="pointer-events-auto order-2 flex shrink-0 items-center gap-1.5 md:order-3">
+          {!showCenterCluster && <OfflineIndicator compact />}
           {(mode === 'BUILD_3D' || mode === 'CODE_3D' || mode === 'CIRCUIT_3D') && (
             <button
               type="button"

@@ -62,6 +62,46 @@ export function tideGuide(s: TideSurveyState, p: TidePosition) {
   };
 }
 
+export const TIDE_COLLIDERS = [
+  ...TIDE_SAMPLES.map((s) => ({ id: s.id, x: s.x, z: s.z, radius: 0.82 })),
+  { id: 'dock_console', x: TIDE_DOCK.x, z: TIDE_DOCK.z + 1.55, radius: 0.72 }
+] as const;
+
+export function isPointBlockedInTide(x: number, z: number, botRadius = 0.62): boolean {
+  if (Math.abs(x) > 15.2 || z < -32.5 || z > 6.2) return true;
+  for (const col of TIDE_COLLIDERS) {
+    if (Math.hypot(x - col.x, z - col.z) < col.radius + botRadius) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function resolveTideMove(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  botRadius = 0.62
+): { x: number; z: number } {
+  if (!isPointBlockedInTide(toX, toZ, botRadius)) return { x: toX, z: toZ };
+  if (!isPointBlockedInTide(toX, fromZ, botRadius)) return { x: toX, z: fromZ };
+  if (!isPointBlockedInTide(fromX, toZ, botRadius)) return { x: fromX, z: toZ };
+
+  const dx = toX - fromX;
+  const dz = toZ - fromZ;
+  const stepLen = Math.hypot(dx, dz);
+  if (stepLen > 1e-4) {
+    const baseAngle = Math.atan2(dz, dx);
+    for (const offset of [0.42, -0.42, 0.82, -0.82]) {
+      const tx = fromX + Math.cos(baseAngle + offset) * stepLen * 0.78;
+      const tz = fromZ + Math.sin(baseAngle + offset) * stepLen * 0.78;
+      if (!isPointBlockedInTide(tx, tz, botRadius)) return { x: tx, z: tz };
+    }
+  }
+  return { x: fromX, z: fromZ };
+}
+
 export function interactTide(s: TideSurveyState, p: TidePosition): TideSurveyState {
   if (s.uploaded || Math.abs(p.y ?? 0) > 0.9) return s;
 

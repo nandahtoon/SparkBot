@@ -29,6 +29,7 @@ import {
   normalizeBiomeAmbience,
   type BiomeAmbienceMap
 } from '../game/soundscape';
+import { SPEECH, useReadAloud } from '../game/readAloud';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsModalProps {
@@ -110,6 +111,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [showBiomeAmbience, setShowBiomeAmbience] = useState(false);
   const [previewingBiome, setPreviewingBiome] = useState<BiomeId | null>(null);
+  const speechState = useReadAloud();
+  const naturalVoices = visible && speechState.supported ? SPEECH.getNaturalVoices() : [];
 
   const stopPreview = useCallback(() => {
     setPreviewingBiome(null);
@@ -306,6 +309,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Play className="h-3.5 w-3.5 fill-emerald-300" />
               </button>
             </div>
+
+            {speechState.supported && naturalVoices.length > 0 && (
+              <div className="flex items-center gap-2 pt-1">
+                <Volume2 className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+                <select
+                  id="narratorVoiceSelect"
+                  aria-label="Narrator Voice"
+                  value={speechState.preferredVoiceURI ?? 'auto'}
+                  onChange={(e) => {
+                    SPEECH.setPreferredVoiceURI(e.target.value);
+                    onTestVoice();
+                  }}
+                  className="h-9 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-2.5 text-xs font-bold text-slate-100 focus:border-sky-400 focus:outline-none"
+                >
+                  <option value="auto">Auto (Friendly Peer)</option>
+                  {naturalVoices.slice(0, 12).map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {v.name.replace(/Microsoft |Google |Online \(Natural\) /gi, '').slice(0, 34)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
 

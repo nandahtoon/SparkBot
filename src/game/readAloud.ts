@@ -13,10 +13,14 @@ export interface ReadAloudState {
   enabled: boolean;
   speaking: boolean;
   activeId: string | null;
+  preferredVoiceURI: string | null;
+  voiceCount: number;
 }
 
 type Listener = () => void;
 export interface SpeechStyle { playful?: boolean; mood?:CharacterVoiceMood; characterId?: BotCharacterId; onFinished?: () => void; }
+
+const VOICE_PREF_KEY = 'sparkbot_voice_uri_v1';
 
 function hasSpeechSupport(): boolean {
   return (
@@ -31,21 +35,226 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-function pickKidFriendlyVoice(
-  voices: SpeechSynthesisVoice[],
+function readStoredVoiceURI(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const val = window.localStorage?.getItem(VOICE_PREF_KEY);
+    return val ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredVoiceURI(uri: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (uri) window.localStorage?.setItem(VOICE_PREF_KEY, uri);
+    else window.localStorage?.removeItem(VOICE_PREF_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const ROBOTIC_VOICE_NAMES = [
+  'espeak',
+  'fred',
+  'albert',
+  'bad news',
+  'bahh',
+  'bells',
+  'boing',
+  'bubbles',
+  'cellos',
+  'deranged',
+  'good news',
+  'hysterical',
+  'junior',
+  'pipe organ',
+  'trinoids',
+  'whisper',
+  'zarvox',
+  'superstar',
+  'ralph',
+  'kathy',
+  'princess',
+  'bruce',
+  'agnes',
+  'vicki',
+  'robot',
+  'compact',
+  'microsoft david',
+  'microsoft mark',
+  'microsoft zira',
+  'microsoft george',
+  'microsoft hazel'
+] as const;
+
+const NATURAL_HUMAN_VOICE_TIERS: readonly (readonly [string, number])[] = [
+  ['microsoft ana', 135],
+  ['microsoft maisie', 130],
+  ['online (natural)', 110],
+  ['natural', 96],
+  ['neural', 94],
+  ['wavenet', 90],
+  ['enhanced', 86],
+  ['premium', 84],
+  ['studio', 80],
+  ['google us english', 78],
+  ['aria', 74],
+  ['jenny', 72],
+  ['emma', 70],
+  ['ava', 70],
+  ['zoe', 68],
+  ['sonia', 66],
+  ['libby', 66],
+  ['chloe', 64],
+  ['samantha', 62],
+  ['karen', 58],
+  ['serena', 58],
+  ['google uk english female', 56],
+  ['ryan', 52],
+  ['guy', 52],
+  ['matthew', 48]
+];
+
+export function scoreHumanPeerVoice(
+  voice: Pick<SpeechSynthesisVoice, 'name' | 'lang' | 'localService' | 'default'>,
   characterId: BotCharacterId = 'sparkbot'
+): number {
+  const lower = (voice.name || '').toLowerCase();
+  let score = 0;
+
+  if (/^en(-|_|$)/i.test(voice.lang || '')) score += 25;
+  if (/^en[-_](us|gb|au|ca)$/i.test(voice.lang || '')) score += 10;
+
+  if (ROBOTIC_VOICE_NAMES.some((bad) => lower.includes(bad))) {
+    score -= 1000;
+  }
+
+  for (const [needle, bonus] of NATURAL_HUMAN_VOICE_TIERS) {
+    if (lower.includes(needle)) {
+      score += bonus;
+      break;
+    }
+  }
+
+  const charKeywords = getCharacterVocalProfile(characterId).voiceKeywords;
+  const kwIndex = charKeywords.findIndex((needle) => lower.includes(needle));
+  if (kwIndex >= 0 && score > -500) {
+    score += Math.max(12, 42 - kwIndex * 5);
+  }
+
+  // Only treat localService as a tiny tiebreaker so harsh built-in OS synths never outrank natural voices
+  if (voice.localService && score > -500) score += 4;
+  if (voice.default && score > -500) score += 2;
+
+  return score;
+}
+
+export function pickKidFriendlyVoice(
+  voices: SpeechSynthesisVoice[],
+  characterId: BotCharacterId = 'sparkbot',
+  preferredVoiceURI: string | null = null
 ): SpeechSynthesisVoice | null {
   if (!Array.isArray(voices) || voices.length === 0) return null;
+  if (preferredVoiceURI) {
+    const explicit = voices.find((v) => v.voiceURI === preferredVoiceURI || v.name === preferredVoiceURI);
+    if (explicit) return explicit;
+  }
   const english = voices.filter((v) => /^en(-|_|$)/i.test(v.lang));
   const pool = english.length > 0 ? english : voices;
-  const charKeywords = getCharacterVocalProfile(characterId).voiceKeywords;
-  const fallbackKeywords = ['samantha', 'karen', 'victoria', 'aria', 'jenny', 'natural', 'google us english'];
-  const preferredNames = [...charKeywords, ...fallbackKeywords];
-  for (const needle of preferredNames) {
-    const found = pool.find((v) => v.name.toLowerCase().includes(needle));
-    if (found) return found;
+  let best: SpeechSynthesisVoice | null = null;
+  let bestScore = -Infinity;
+  for (const candidate of pool) {
+    const score = scoreHumanPeerVoice(candidate, characterId);
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
   }
-  return pool[0] || null;
+  return best || pool[0] || null;
+}
+
+export function listNaturalHumanVoices(
+  voices: SpeechSynthesisVoice[],
+  characterId: BotCharacterId = 'sparkbot'
+): SpeechSynthesisVoice[] {
+  if (!Array.isArray(voices) || voices.length === 0) return [];
+  const english = voices.filter((v) => /^en(-|_|$)/i.test(v.lang));
+  const pool = english.length > 0 ? english : voices;
+  const nonRobotic = pool.filter((v) => scoreHumanPeerVoice(v, characterId) > -500);
+  const candidates = nonRobotic.length > 0 ? nonRobotic : pool;
+  return [...candidates].sort(
+    (a, b) => scoreHumanPeerVoice(b, characterId) - scoreHumanPeerVoice(a, characterId)
+  );
+}
+
+/**
+ * Normalizes UI symbols and stiff robotic phrasing into warm,
+ * spoken child-playmate English before handing text to SpeechSynthesis.
+ */
+export function formatForNaturalPeerSpeech(rawText: string): string {
+  return String(rawText || '')
+    .replace(/[➔→]/g, ' to ')
+    .replace(/×\s*(\d+)/g, ' $1 times')
+    .replace(/\+(\d+)/g, '$1')
+    .replace(/\s*·\s*/g, ', ')
+    .replace(/\s*—\s*/g, ', ')
+    .replace(/\bprogram SparkBot to\b/gi, 'help me')
+    .replace(/\bso SparkBot can\b/gi, 'so I can')
+    .replace(/\bAttach Standard Wheels\b/gi, 'Put on Standard Wheels')
+    .replace(/\bEquip Monster Treads\b/gi, 'Put on Monster Treads')
+    .replace(/\bUse WAIT at\b/gi, 'Tap the clock at')
+    .replace(/\breach the station\b/gi, 'make it to the finish')
+    .replace(/\bLet us\b/g, "Let's")
+    .replace(/\blet us\b/g, "let's")
+    .replace(/\bWe are\b/g, "We're")
+    .replace(/\bwe are\b/g, "we're")
+    .replace(/\bYou are\b/g, "You're")
+    .replace(/\byou are\b/g, "you're")
+    .replace(/\bI am\b/g, "I'm")
+    .replace(/\bdo not\b/g, "don't")
+    .replace(/\bDo not\b/g, "Don't")
+    .replace(/\bcannot\b/g, "can't")
+    .replace(/\bCannot\b/g, "Can't")
+    .replace(/\bwill not\b/g, "won't")
+    .replace(/\bWill not\b/g, "Won't")
+    .replace(/[^\S\r\n]+/g, ' ')
+    .trim()
+    .slice(0, 420);
+}
+
+/**
+ * Combines short adjacent clauses into fluent ~200-char conversational utterances
+ * so browser neural TTS renders natural cross-sentence intonation without mechanical restarts.
+ */
+function buildFluentUtteranceChunks(
+  clauses: Array<{ text: string; rate: number; pitch: number; pauseMs: number }>,
+  maxChunkChars = 210
+): Array<{ text: string; rate: number; pitch: number; pauseMs: number }> {
+  if (clauses.length <= 1) return clauses;
+  const fullText = clauses.map((c) => c.text).join(' ');
+  if (fullText.length <= maxChunkChars) {
+    return [
+      {
+        text: fullText,
+        rate: clauses[0].rate,
+        pitch: clauses[0].pitch,
+        pauseMs: 0
+      }
+    ];
+  }
+  const merged: Array<{ text: string; rate: number; pitch: number; pauseMs: number }> = [];
+  for (const clause of clauses) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.text.length + 1 + clause.text.length <= maxChunkChars) {
+      prev.text = `${prev.text} ${clause.text}`;
+      prev.pauseMs = clause.pauseMs;
+    } else {
+      merged.push({ ...clause });
+    }
+  }
+  return merged;
 }
 
 class ReadAloudController {
@@ -53,11 +262,14 @@ class ReadAloudController {
   private muted = false;
   private voiceVolume = 0.85;
   private characterId: BotCharacterId = 'sparkbot';
+  private preferredVoiceURI: string | null = readStoredVoiceURI();
   private speaking = false;
   private utteranceGeneration = 0;
   private activeId: string | null = null;
   private clauseTimer: number | null = null;
   private watchdogTimer: number | null = null;
+  private cachedVoices: SpeechSynthesisVoice[] = [];
+  private voicesBound = false;
   private listeners = new Set<Listener>();
   private snapshot: ReadAloudState;
 
@@ -66,8 +278,37 @@ class ReadAloudController {
       supported: hasSpeechSupport(),
       enabled: this.enabled,
       speaking: this.speaking,
-      activeId: this.activeId
+      activeId: this.activeId,
+      preferredVoiceURI: this.preferredVoiceURI,
+      voiceCount: 0
     };
+    if (hasSpeechSupport()) {
+      this.refreshVoices();
+    }
+  }
+
+  private refreshVoices(): SpeechSynthesisVoice[] {
+    if (!hasSpeechSupport()) return [];
+    const synth = window.speechSynthesis;
+    if (!this.voicesBound) {
+      this.voicesBound = true;
+      try {
+        synth.addEventListener?.('voiceschanged', () => {
+          const next = synth.getVoices();
+          if (Array.isArray(next) && next.length > 0) {
+            this.cachedVoices = next;
+            this.emit();
+          }
+        });
+      } catch {
+        // ignore voiceschanged registration errors
+      }
+    }
+    const live = synth.getVoices();
+    if (Array.isArray(live) && live.length > 0) {
+      this.cachedVoices = live;
+    }
+    return this.cachedVoices;
   }
 
   private clearTimers(): void {
@@ -87,7 +328,9 @@ class ReadAloudController {
       supported: hasSpeechSupport(),
       enabled: this.enabled,
       speaking: this.speaking,
-      activeId: this.activeId
+      activeId: this.activeId,
+      preferredVoiceURI: this.preferredVoiceURI,
+      voiceCount: this.cachedVoices.length
     };
     this.listeners.forEach((cb) => {
       try {
@@ -113,6 +356,21 @@ class ReadAloudController {
     return hasSpeechSupport();
   }
 
+  getNaturalVoices(): SpeechSynthesisVoice[] {
+    return listNaturalHumanVoices(this.refreshVoices(), this.characterId);
+  }
+
+  getPreferredVoiceURI(): string | null {
+    return this.preferredVoiceURI;
+  }
+
+  setPreferredVoiceURI(uri: string | null): void {
+    const cleaned = uri && uri !== 'auto' ? uri : null;
+    this.preferredVoiceURI = cleaned;
+    writeStoredVoiceURI(cleaned);
+    this.emit();
+  }
+
   setCharacter(charId: BotCharacterId): void {
     this.characterId = charId;
   }
@@ -124,6 +382,7 @@ class ReadAloudController {
     if (!boolNext) {
       this.stop();
     } else {
+      this.refreshVoices();
       this.emit();
     }
   }
@@ -137,11 +396,7 @@ class ReadAloudController {
   }
 
   speak(rawText: string, id = 'default', style: SpeechStyle = {}): boolean {
-    const cleaned = String(rawText || '')
-      .replace(/[➔→]/g, ' to ')
-      .replace(/[^\S\r\n]+/g, ' ')
-      .trim()
-      .slice(0, 420);
+    const cleaned = formatForNaturalPeerSpeech(rawText);
 
     if (!cleaned || this.muted || this.voiceVolume <= 0.01 || !hasSpeechSupport()) {
       return false;
@@ -154,16 +409,18 @@ class ReadAloudController {
       synth.cancel();
 
       const activeChar = style.characterId ?? this.characterId;
-      const voices=synth.getVoices();
-      const localEnglish=voices.filter(v=>v.localService && /^en(-|_|$)/i.test(v.lang));
-      const voice = pickKidFriendlyVoice(style.playful && localEnglish.length ? localEnglish : voices, activeChar);
+      const voices = this.refreshVoices();
+      const naturalEnglish = voices.filter((v) => /^en(-|_|$)/i.test(v.lang));
+      const voicePool = naturalEnglish.length ? naturalEnglish : voices;
+      const voice = pickKidFriendlyVoice(voicePool, activeChar, this.preferredVoiceURI);
       const resolvedMood = style.mood ?? voiceMoodFor(id);
       const profile = characterVoiceStyle(id, resolvedMood);
-      const baseRate = style.playful ? profile.rate : 0.94;
-      const basePitch = style.playful ? profile.pitch : 1.05;
-      const clauses = style.playful
+      const baseRate = style.playful ? profile.rate : style.playful === false ? 0.96 : profile.rate;
+      const basePitch = style.playful ? profile.pitch : style.playful === false ? 1.04 : profile.pitch;
+      const rawClauses = style.playful !== false
         ? segmentExpressiveClauses(cleaned, baseRate, basePitch, activeChar, resolvedMood)
         : [{ text: cleaned, rate: baseRate, pitch: basePitch, pauseMs: 0 }];
+      const clauses = buildFluentUtteranceChunks(rawClauses);
 
       this.speaking = true;
       this.activeId = id;
@@ -188,14 +445,14 @@ class ReadAloudController {
         }
         const utter = new SpeechSynthesisUtterance(clause.text);
         if (voice) utter.voice = voice;
-        if (style.playful) utter.lang = voice && /^en(-|_|$)/i.test(voice.lang) ? voice.lang : 'en-US';
+        utter.lang = voice && /^en(-|_|$)/i.test(voice.lang) ? voice.lang : 'en-US';
         utter.rate = clause.rate;
         utter.pitch = clause.pitch;
         utter.volume = this.voiceVolume;
 
         let settled = false;
         const wordCount = Math.max(1, clause.text.split(/\s+/).length);
-        const watchdogMs = Math.max(2800, wordCount * 760);
+        const watchdogMs = Math.max(3200, wordCount * 760);
 
         const advance = (finishedOk: boolean) => {
           if (settled) return;
@@ -210,7 +467,11 @@ class ReadAloudController {
             clearIfActive(true);
             return;
           }
-          this.clauseTimer = window.setTimeout(() => speakClause(index + 1), clause.pauseMs);
+          if (clause.pauseMs <= 25) {
+            speakClause(index + 1);
+          } else {
+            this.clauseTimer = window.setTimeout(() => speakClause(index + 1), clause.pauseMs);
+          }
         };
 
         this.watchdogTimer = window.setTimeout(() => advance(true), watchdogMs);

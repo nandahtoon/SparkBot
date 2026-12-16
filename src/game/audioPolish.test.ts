@@ -18,6 +18,7 @@ import {
  type WallEPhraseId
 } from './robotVoice';
 import {chapterIntroVoice,missionVoice,retryVoice,victoryVoice} from './characterGuidance';
+import {formatForNaturalPeerSpeech,listNaturalHumanVoices,pickKidFriendlyVoice,scoreHumanPeerVoice} from './readAloud';
 import {getLevelById} from './levels';
 import {BOT_CHARACTER_ORDER} from './customization';
 
@@ -25,7 +26,7 @@ test('expressive voices have bounded mood-specific rate and pitch',()=>{
  assert.equal(characterVoiceStyle('victory_voice'),CHARACTER_VOICE_STYLES.celebrate);
  assert.equal(characterVoiceStyle('hint_code_1'),CHARACTER_VOICE_STYLES.helpful);
  assert.equal(characterVoiceStyle('predict_21','encourage'),CHARACTER_VOICE_STYLES.encourage);
- for(const p of Object.values(CHARACTER_VOICE_STYLES)){assert.ok(p.rate>=.8&&p.rate<=1);assert.ok(p.pitch>=1&&p.pitch<=1.3);}
+ for(const p of Object.values(CHARACTER_VOICE_STYLES)){assert.ok(p.rate>=.8&&p.rate<=1);assert.ok(p.pitch>=1&&p.pitch<=1.15);}
 });
 test('eight original scores and ambient textures are deterministic, finite and loop-safe',()=>{
  const scenes:Soundscape[]=['workshop','canyon','dunes','glade','citadel','energy','ocean','arcade'];
@@ -47,6 +48,7 @@ test('speech priority and scene continuity preserve controls',()=>{
  assert.match(a,/if\(this.bedDucked\)return/);
  assert.match(a,/cancelScheduledValues\(ctx.currentTime\);gain.gain.setTargetAtTime/);
  assert.match(app,/return \(\)=>document.removeEventListener\('visibilitychange',sync\)/);
+ assert.match(app,/SPEECH\.setCharacter\(activeCharacter\)/);
 });
 
 test('phase-locked active stems and world intensity mapping are deterministic and bounded',()=>{
@@ -109,13 +111,13 @@ test('expanded emotional WALL-E phrases, character timbres, and drone chirps sta
  assert.equal(pickCountdownResponse().phrase,'countdown');
 });
 
-test('expressive TTS clause segmentation and narrative lines preserve kid-friendly bounds',()=>{
- const clauses=segmentExpressiveClauses('Great job! Ready for the next mission? Let us roll.',0.9,1.1,'nova','celebrate');
+test('expressive TTS clause segmentation and narrative lines preserve human peer-playmate bounds',()=>{
+ const clauses=segmentExpressiveClauses('Great job! Ready for the next mission? Let us roll.',0.95,1.04,'nova','celebrate');
  assert.equal(clauses.length,3);
  assert.ok(clauses[1].pitch>clauses[0].pitch);
  for(const c of clauses){
-  assert.ok(c.rate>=.75&&c.rate<=1.12);
-  assert.ok(c.pitch>=.85&&c.pitch<=1.42);
+  assert.ok(c.rate>=.88&&c.rate<=1.06);
+  assert.ok(c.pitch>=.96&&c.pitch<=1.16);
  }
  const lvl=getLevelById(1)!;
  assert.ok(missionVoice(lvl,'sprout').includes('Sprout'));
@@ -123,3 +125,33 @@ test('expressive TTS clause segmentation and narrative lines preserve kid-friend
  assert.ok(retryVoice('Add a jump block.',2,'robobuddy').includes('RoboBuddy'));
  assert.ok(victoryVoice('All crystals collected!',true,'learnbot',3).includes('Three shiny stars!'));
 });
+
+test('human peer voice selector rejects robotic voices and formats conversational speech',()=>{
+ const fakeVoices=[
+  {name:'Fred',lang:'en-US',localService:true,default:true,voiceURI:'Fred'},
+  {name:'eSpeak English',lang:'en-US',localService:true,default:false,voiceURI:'espeak'},
+  {name:'Microsoft David - English (United States)',lang:'en-US',localService:true,default:false,voiceURI:'david'},
+  {name:'Google US English',lang:'en-US',localService:false,default:false,voiceURI:'google-us'},
+  {name:'Microsoft Ana Online (Natural) - English (United States)',lang:'en-US',localService:false,default:false,voiceURI:'ana'}
+ ] as SpeechSynthesisVoice[];
+ const chosen=pickKidFriendlyVoice(fakeVoices,'sparkbot');
+ assert.equal(chosen?.name,'Microsoft Ana Online (Natural) - English (United States)');
+ assert.ok(scoreHumanPeerVoice(fakeVoices[0],'robobuddy')<0);
+ assert.ok(scoreHumanPeerVoice(fakeVoices[3],'robobuddy')>50);
+
+ const buddyChosen=pickKidFriendlyVoice([fakeVoices[0],fakeVoices[3]],'robobuddy');
+ assert.equal(buddyChosen?.name,'Google US English');
+
+ const naturalOnly=listNaturalHumanVoices(fakeVoices,'sparkbot');
+ assert.equal(naturalOnly.length,2);
+ assert.equal(naturalOnly[0].voiceURI,'ana');
+ assert.equal(pickKidFriendlyVoice(fakeVoices,'sparkbot','google-us')?.voiceURI,'google-us');
+
+ const naturalText=formatForNaturalPeerSpeech('Let us move ×3 ➔ gate — We are ready! program SparkBot to win.');
+ assert.ok(naturalText.includes("Let's"));
+ assert.ok(naturalText.includes("We're"));
+ assert.ok(naturalText.includes('3 times'));
+ assert.ok(naturalText.includes(' to '));
+ assert.ok(naturalText.includes('help me win'));
+});
+

@@ -268,12 +268,19 @@ export function createRescueScene(
   const home = station(RESCUE_SITES.return, 0x34d399);
 
   // Tool Crate + Citadel Supply Kiosk behind it (collider at -6.9, -2.4)
-  const crate = new THREE.Mesh(track(new RoundedBoxGeometry(1.24, 0.68, 0.84, 2, 0.08)), yellow);
-  crate.position.y = 0.42;
+  const crateGroup = new THREE.Group();
+  crateGroup.position.set(-1.05, 0, -0.2);
+  tool.g.add(crateGroup);
+  const crate = new THREE.Mesh(track(new RoundedBoxGeometry(1.24, 0.66, 0.84, 2, 0.08)), yellow);
+  crate.position.y = 0.38;
   crate.castShadow = !isSoftwareGl;
-  tool.g.add(crate);
-  box(tool.g, 0.48, 0.22, 0.24, dark, 0, 0.84, 0);
-  box(tool.g, 0.26, 0.1, 0.88, amberGlow, 0, 0.48, 0);
+  crateGroup.add(crate);
+  box(crateGroup, 1.3, 0.14, 0.9, deckTrim, 0, 0.68, 0); // metallic upper lid frame
+  box(crateGroup, 0.5, 0.2, 0.2, dark, 0, 0.84, 0); // carry handle
+  box(crateGroup, 0.28, 0.12, 0.92, amberGlow, -0.34, 0.44, 0);
+  box(crateGroup, 0.28, 0.12, 0.92, amberGlow, 0.34, 0.44, 0);
+  // Power wrench emblem & spare energy cell mounted on lid
+  box(crateGroup, 0.62, 0.1, 0.14, cyanGlow, 0, 0.78, 0.22);
 
   const kiosk = new THREE.Group();
   kiosk.position.set(-6.9, 0, -2.4);
@@ -287,11 +294,20 @@ export function createRescueScene(
   group.add(kiosk);
 
   // Broken Relay Console + Tall Relay Tower with Rotating Parabolic Dish behind it (collider at 5, -8.95)
-  const relayConsole = new THREE.Mesh(track(new RoundedBoxGeometry(1.06, 1.48, 0.82, 2, 0.08)), dark);
-  relayConsole.position.y = 0.74;
+  const relayConsoleGroup = new THREE.Group();
+  relayConsoleGroup.position.set(0, 0, -1.15);
+  relay.g.add(relayConsoleGroup);
+  const relayPlinth = box(relayConsoleGroup, 1.28, 0.18, 1.02, deckTrim, 0, 0.09, 0, true);
+  relayPlinth.castShadow = !isSoftwareGl;
+  const relayConsole = new THREE.Mesh(track(new RoundedBoxGeometry(1.04, 1.48, 0.82, 2, 0.08)), dark);
+  relayConsole.position.y = 0.84;
   relayConsole.castShadow = !isSoftwareGl;
-  relay.g.add(relayConsole);
-  const lamp = box(relay.g, 0.74, 0.46, 0.12, redGlow, 0, 1.18, 0.44);
+  relayConsoleGroup.add(relayConsole);
+  for (const fy of [0.55, 0.82, 1.09]) {
+    box(relayConsoleGroup, 1.14, 0.08, 0.68, deckTrim, 0, fy, 0);
+  }
+  const lamp = box(relayConsoleGroup, 0.74, 0.46, 0.12, redGlow, 0, 1.24, 0.44);
+  box(relayConsoleGroup, 0.18, 0.42, 0.18, deckTrim, 0.34, 1.76, -0.15);
 
   const tower = new THREE.Group();
   tower.position.set(5, 0, -8.95);
@@ -300,22 +316,24 @@ export function createRescueScene(
   towerCore.position.y = 1.68;
   towerCore.castShadow = !isSoftwareGl;
   tower.add(towerCore);
-  box(tower, 1.02, 0.16, 1.02, redGlow, 0, 2.4, 0);
-  const towerStatusRing = box(tower, 1.02, 0.16, 1.02, redGlow, 0, 2.4, 0);
+  const towerStatusRing = box(tower, 1.06, 0.18, 1.06, redGlow, 0, 2.4, 0);
 
   const dishPivot = new THREE.Group();
   dishPivot.position.set(0, 3.3, 0);
   box(dishPivot, 0.24, 0.48, 0.24, deckTrim, 0, 0.22, 0);
   const dishBowl = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(0.82, 0.25, 0.36, 14)),
+    track(new THREE.CylinderGeometry(0.84, 0.26, 0.36, 14)),
     deckTrim
   );
   dishBowl.rotation.x = Math.PI / 2.6;
   dishBowl.position.set(0, 0.58, 0.22);
+  const dishRim = new THREE.Mesh(track(new THREE.TorusGeometry(0.82, 0.05, 6, 18)), cyanGlow);
+  dishRim.rotation.x = Math.PI / 2.6 + Math.PI / 2;
+  dishRim.position.set(0, 0.64, 0.38);
   const dishHorn = new THREE.Mesh(track(new THREE.CylinderGeometry(0.06, 0.12, 0.55, 8)), cyanGlow);
   dishHorn.rotation.x = Math.PI / 2.6;
   dishHorn.position.set(0, 0.72, 0.52);
-  dishPivot.add(dishBowl, dishHorn);
+  dishPivot.add(dishBowl, dishRim, dishHorn);
   tower.add(dishPivot);
   group.add(tower);
 
@@ -325,15 +343,24 @@ export function createRescueScene(
   const lostBody = new THREE.Mesh(track(new RoundedBoxGeometry(0.84, 0.66, 0.64, 2, 0.12)), white);
   lostBody.position.y = 0.48;
   lostBody.castShadow = !isSoftwareGl;
+  const lostPack = new THREE.Mesh(track(new RoundedBoxGeometry(0.56, 0.42, 0.24, 2, 0.06)), blue);
+  lostPack.position.set(0, 0.52, -0.36);
   const lostHead = new THREE.Mesh(track(new RoundedBoxGeometry(0.64, 0.46, 0.54, 2, 0.1)), yellow);
   lostHead.position.y = 1.02;
   lostHead.castShadow = !isSoftwareGl;
+  const visorFrame = new THREE.Mesh(track(new RoundedBoxGeometry(0.56, 0.24, 0.1, 2, 0.04)), dark);
+  visorFrame.position.set(0, 1.04, 0.26);
   const lostAntenna = new THREE.Mesh(track(new THREE.SphereGeometry(0.11, 10, 8)), cyanGlow);
-  lostAntenna.position.y = 1.38;
-  bot.add(lostBody, lostHead, lostAntenna);
+  lostAntenna.position.y = 1.44;
+  box(bot, 0.06, 0.22, 0.06, deckTrim, 0, 1.32, 0);
+  bot.add(lostBody, lostPack, lostHead, visorFrame, lostAntenna);
   for (const x of [-0.19, 0.19]) {
-    box(bot, 0.14, 0.16, 0.08, blue, x, 1.04, 0.3);
-    box(bot, 0.24, 0.3, 0.54, dark, x * 2, 0.18, 0);
+    box(bot, 0.14, 0.14, 0.08, cyanGlow, x, 1.04, 0.31);
+    box(bot, 0.24, 0.3, 0.56, dark, x * 2, 0.18, 0);
+    const hub = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.1, 0.28, 8)), blue);
+    hub.rotation.z = Math.PI / 2;
+    hub.position.set(x * 2, 0.18, 0);
+    bot.add(hub);
   }
 
   const rescuePod = new THREE.Group();
@@ -348,11 +375,20 @@ export function createRescueScene(
   box(rescuePod, 0.16, 1.7, 0.16, violetGlow, 0.58, 1.2, 0.36);
   group.add(rescuePod);
 
-  // Home Extraction Pad + Vertical Extraction Beacon Beam
+  // Home Extraction Pad + Vertical Extraction Beacon Beam + Corner Pylons
   const homePad = new THREE.Mesh(track(new THREE.CylinderGeometry(1.25, 1.42, 0.18, 8)), green);
   homePad.position.y = 0.09;
   const homeInner = new THREE.Mesh(track(new THREE.CylinderGeometry(0.75, 0.85, 0.08, 8)), greenGlow);
   homeInner.position.y = 0.2;
+  const homeRim = new THREE.Mesh(track(new THREE.TorusGeometry(1.12, 0.06, 6, 16)), greenGlow);
+  homeRim.rotation.x = Math.PI / 2;
+  homeRim.position.y = 0.2;
+  for (const a of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) {
+    const px = Math.cos(a) * 1.28;
+    const pz = Math.sin(a) * 1.28;
+    box(home.g, 0.18, 0.52, 0.18, deckTrim, px, 0.34, pz);
+    box(home.g, 0.12, 0.14, 0.12, greenGlow, px, 0.65, pz);
+  }
   const homeBeamMat = track(
     new THREE.MeshBasicMaterial({
       color: 0x34d399,
@@ -367,7 +403,7 @@ export function createRescueScene(
     homeBeamMat
   );
   homeBeam.position.y = 9.2;
-  home.g.add(homePad, homeInner, homeBeam);
+  home.g.add(homePad, homeInner, homeRim, homeBeam);
 
   // Orbiting Citadel Security Drone above the courtyard
   const sentryGroup = new THREE.Group();

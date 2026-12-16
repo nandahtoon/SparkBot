@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Compass,
   Flame,
   Gamepad2,
   Gem,
@@ -15,6 +16,7 @@ import {
   KeyRound,
   LayoutGrid,
   Lock,
+  Map as MapIcon,
   Play,
   Puzzle,
   RotateCcw,
@@ -48,7 +50,8 @@ import {
   STORY_CHAPTERS,
   STREAK_SHIELD_MAX,
   type AcademyPillarId,
-  type StemFactCardDef
+  type StemFactCardDef,
+  type StoryChapterId
 } from '../game/educationStrategy';
 import { SPEECH, useReadAloud } from '../game/readAloud';
 import { CharacterVoiceButton } from './CharacterVoiceButton';
@@ -56,6 +59,14 @@ import { CharacterPortrait } from './CharacterPortrait';
 import { JourneyCard } from './JourneyCard';
 import { AdventureMap } from './AdventureMap';
 import { RescueAdventure } from './RescueAdventure';
+import {
+  CHAPTER_ART_META,
+  ChapterArtBackdrop,
+  ChapterEmblemIcon,
+  MiniTrackDots,
+  MissionVisualIcon
+} from './ChapterVisuals';
+import { requiresSpatialExpedition } from '../game/energyExpedition';
 import { getJourneyPreview, type JourneyPreview } from '../game/journey';
 import { victoryVoice } from '../game/characterGuidance';
 import { getMissionLearningGoal, type MissionLearningGoal } from '../game/missionCurriculum';
@@ -755,9 +766,36 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
           </section>
         )}
 
-        {/* Story Campaign — overview by default; full original cards remain available. */}
+        {/* Story Campaign — overview by default; illustrated icon-first mission cards in Mission List. */}
         {mapTab==='story'&&<>
-          <div className="flex items-center justify-between gap-2"><span className="text-sm font-black text-white">{detailedMap?'Mission list':'Journey'}</span><button type="button" aria-pressed={detailedMap} onClick={()=>setDetailedMap(v=>!v)} className="min-h-11 rounded-xl border border-slate-600 bg-slate-800 px-3 text-xs font-bold text-sky-100">{detailedMap?'Journey':'Mission List'}</button></div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-sm font-black text-white">
+              {detailedMap ? (
+                <LayoutGrid className="h-4 w-4 text-sky-300" aria-hidden="true" />
+              ) : (
+                <MapIcon className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+              )}
+              {detailedMap ? 'Mission list' : 'Journey'}
+            </span>
+            <button
+              type="button"
+              aria-pressed={detailedMap}
+              onClick={()=>setDetailedMap(v=>!v)}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-3 text-xs font-bold text-sky-100 hover:border-sky-400"
+            >
+              {detailedMap ? (
+                <>
+                  <MapIcon className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                  <span>Journey</span>
+                </>
+              ) : (
+                <>
+                  <LayoutGrid className="h-4 w-4 text-sky-300" aria-hidden="true" />
+                  <span>Mission List</span>
+                </>
+              )}
+            </button>
+          </div>
           {!detailedMap&&<AdventureMap save={save} currentLevelId={currentLevelId} onSelectLevel={onSelectLevel} muted={save.muted}/>}
         </>}
         {mapTab==='story' && <details className="rounded-xl border border-slate-700 p-2"><summary className="cursor-pointer text-xs font-bold text-slate-200">Extra practice</summary><div className="mt-2 space-y-2">
@@ -782,57 +820,119 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
         )}
         </div></details>}
         {mapTab === 'story' && detailedMap && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3.5" data-testid="mission-list-visual-grid">
           {STORY_CHAPTERS.map((chapter) => {
+            const chapterId = chapter.id as StoryChapterId;
+            const art = CHAPTER_ART_META[chapterId];
             const chapterSpeechId = `chapter_${chapter.id}`;
             const isSpeakingChapter = speech.speaking && speech.activeId === chapterSpeechId;
+            const chapterStars = chapter.levelIds.reduce((sum, lvlId) => {
+              const lvl = allLevelsById.get(lvlId);
+              if (!lvl) return sum;
+              if (lvl.isBonus) {
+                const rec = save.bonusStars[lvl.id];
+                return sum + (typeof rec === 'object' ? rec.stars : typeof rec === 'number' ? rec : 0);
+              }
+              return sum + (save.stars[lvl.id] || 0);
+            }, 0);
+            const maxChapterStars = chapter.levelIds.length * 3;
+            const chapterModeAria =
+              chapter.id <= 2
+                ? 'Story Core sequential levels'
+                : chapter.id === 3
+                  ? 'Level 8 sequential, Levels 9 to 12 open anytime'
+                  : 'Open play, all levels unlocked';
+
             return (
               <section
                 key={chapter.id}
                 data-story-chapter={chapter.id}
-                aria-label={chapter.title}
-                className="flex flex-col gap-2.5 rounded-2xl border border-slate-800 bg-slate-950/75 p-3"
+                aria-label={`${chapter.title}, ${chapterModeAria}`}
+                className="flex flex-col gap-2.5 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/85 p-3"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-black leading-snug text-white">{chapter.title}</h3>
-                    <p className="text-[11px] font-bold text-slate-300">
-                      {chapter.id <= 2 ? 'Story Core · Sequential' : chapter.id === 3 ? 'Mission 8 Core · 9–12 Open Play' : 'Open Play · All Unlocked'}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center">
-                    {speech.supported && (
-                      <button
-                        type="button"
-                        data-listen-chapter={chapter.id}
-                        onClick={() =>
-                          SPEECH.toggleSpeak(
-                            `${chapter.title}. ${chapter.briefingLines.join(' ')}`,
-                            chapterSpeechId
-                          )
-                        }
-                        aria-label={
-                          isSpeakingChapter
-                            ? `Stop reading ${chapter.title}`
-                            : `Listen to ${chapter.title}`
-                        }
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-transform active:scale-95 ${
-                          isSpeakingChapter
-                            ? 'border-rose-400 bg-rose-500/20 text-rose-100'
-                            : 'border-slate-700 bg-slate-900 text-sky-200 hover:border-sky-400'
-                        }`}
+                {/* Illustrated Chapter Header */}
+                <div className="relative overflow-hidden rounded-2xl border border-slate-700/80">
+                  <ChapterArtBackdrop chapterId={chapterId} alt={art.shortName} className="h-20 w-full sm:h-24" />
+                  <div className="absolute inset-0 flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 backdrop-blur-xs ${art.badgeClass}`}
                       >
-                        {isSpeakingChapter ? (
-                          <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                        ) : (
-                          <Volume2 className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-                    )}
+                        <ChapterEmblemIcon chapterId={chapterId} className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-black leading-snug text-white drop-shadow sm:text-base">
+                          {chapter.title}
+                        </h3>
+                        <div className="mt-0.5 flex items-center gap-2 text-[11px] font-black">
+                          <span
+                            aria-label={chapterModeAria}
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-950/80 px-2 py-0.5 text-sky-200"
+                          >
+                            {chapter.id <= 2 ? (
+                              <>
+                                <Lock className="h-3 w-3 text-sky-300" aria-hidden="true" />
+                                <span>{chapter.levelIds[0]}–{chapter.levelIds[chapter.levelIds.length - 1]}</span>
+                              </>
+                            ) : chapter.id === 3 ? (
+                              <>
+                                <Lock className="h-3 w-3 text-sky-300" aria-hidden="true" />
+                                <span>8</span>
+                                <span aria-hidden="true">·</span>
+                                <Sparkles className="h-3 w-3 text-emerald-300" aria-hidden="true" />
+                                <span>9–12</span>
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="h-3 w-3 text-emerald-300" aria-hidden="true" />
+                                <span>Open</span>
+                              </>
+                            )}
+                          </span>
+                          <span className="tabular inline-flex items-center gap-1 rounded-lg bg-slate-950/80 px-2 py-0.5 text-amber-300">
+                            <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
+                            {chapterStars}/{maxChapterStars}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center">
+                      {speech.supported && (
+                        <button
+                          type="button"
+                          data-listen-chapter={chapter.id}
+                          onClick={() =>
+                            SPEECH.toggleSpeak(
+                              `Let's check out ${chapter.title}! ${chapter.briefingLines.join(' ')}`,
+                              chapterSpeechId,
+                              { playful: true, mood: 'curious' }
+                            )
+                          }
+                          aria-label={
+                            isSpeakingChapter
+                              ? `Stop reading ${chapter.title}`
+                              : `Listen to ${chapter.title}`
+                          }
+                          className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-transform active:scale-95 ${
+                            isSpeakingChapter
+                              ? 'border-rose-400 bg-rose-500/20 text-rose-100'
+                              : 'border-slate-600/90 bg-slate-950/85 text-sky-200 hover:border-sky-400'
+                          }`}
+                        >
+                          {isSpeakingChapter ? (
+                            <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                          ) : (
+                            <Volume2 className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                {/* Kid-Friendly Icon-First Mission Cards */}
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {chapter.levelIds.map((lvlId) => {
                     const lvl = allLevelsById.get(lvlId);
                     if (!lvl) return null;
@@ -849,6 +949,8 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
                     const bStar = isBonus && typeof rec === 'object' ? rec.bonusStar : false;
                     const active = currentLevelId === lvl.id;
                     const isBoss = Boolean(lvl.isBoss);
+                    const isSpatial = requiresSpatialExpedition(lvl);
+                    const goalSkill = getMissionLearningGoal(lvl)?.skill;
 
                     return (
                       <button
@@ -857,56 +959,87 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
                         disabled={!unlocked}
                         onClick={() => onSelectLevel(lvl.id)}
                         aria-label={
-                          isBoss
-                            ? `Boss Level ${lvl.id} ${lvl.name}`
-                            : isBonus
-                              ? `Bonus Level ${lvl.id}`
-                              : `Level ${lvl.id}`
+                          `${isBoss ? 'Boss ' : isBonus ? 'Bonus ' : ''}Level ${lvl.id} ${lvl.name}${goalSkill ? `, ${goalSkill}` : ''}${unlocked ? `, ${st} of 3 stars` : ', locked'}`
                         }
-                        className={`relative flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-2 transition-transform active:scale-95 ${
+                        className={`relative flex min-h-32 flex-col items-center justify-between gap-1.5 rounded-2xl border-2 px-2 py-2.5 transition-transform active:scale-95 ${
                           active
-                            ? 'border-amber-300 bg-amber-400/20'
+                            ? 'border-amber-300 bg-amber-400/20 shadow-lg shadow-amber-950/40'
                             : isBoss
                               ? 'border-amber-400/85 bg-gradient-to-b from-amber-950/75 to-slate-900 hover:border-amber-300'
                               : isBonus
-                                ? 'border-violet-500/70 bg-slate-800 hover:border-violet-300'
+                                ? 'border-violet-500/70 bg-slate-900/95 hover:border-violet-300'
                                 : unlocked
-                                  ? 'border-sky-400/70 bg-slate-800 hover:border-sky-300'
+                                  ? 'border-sky-400/70 bg-slate-900/95 hover:border-sky-300'
                                   : 'border-slate-800 bg-slate-950 opacity-50'
                         }`}
                       >
-                        {bStar && <Award className="absolute right-1.5 top-1.5 h-4 w-4 text-amber-300" />}
-                        {isBoss && !bStar && (
-                          <Shield className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-                        )}
-                        {unlocked ? (
-                          <span
-                            className={`tabular text-xl font-black leading-none ${
-                              isBoss
-                                ? 'text-amber-300'
-                                : isBonus
-                                  ? 'text-violet-200'
-                                  : 'text-white'
-                            }`}
-                          >
-                            {isBoss ? `BOSS` : lvl.id}
-                          </span>
-                        ) : (
-                          <Lock className="h-5 w-5 text-slate-500" />
-                        )}
-                        <span className="max-w-full truncate text-[10px] font-bold text-slate-300">
-                          {lvl.name}
-                        </span>
-                        <span className="max-w-full text-center text-[10px] leading-tight text-sky-200">{getMissionLearningGoal(lvl)?.skill}</span>
-                        <div className="flex gap-0.5">
-                          {[1, 2, 3].map((s) => (
-                            <Star
-                              key={s}
-                              className={`h-3 w-3 ${
-                                s <= st ? 'fill-amber-400 text-amber-400' : 'text-slate-600'
+                        {/* Top Number / Boss + Status Badges */}
+                        <div className="flex w-full items-center justify-between gap-1">
+                          {unlocked ? (
+                            <span
+                              className={`tabular rounded-lg px-1.5 py-0.5 text-sm font-black leading-none ${
+                                isBoss
+                                  ? 'bg-amber-400/20 text-amber-300'
+                                  : isBonus
+                                    ? 'bg-violet-500/20 text-violet-200'
+                                    : 'bg-sky-500/20 text-white'
                               }`}
-                            />
-                          ))}
+                            >
+                              {isBoss ? 'BOSS' : lvl.id}
+                            </span>
+                          ) : (
+                            <span className="tabular inline-flex items-center gap-0.5 text-xs font-black text-slate-500">
+                              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                              {lvl.id}
+                            </span>
+                          )}
+
+                          <div className="flex items-center gap-1">
+                            {isSpatial && unlocked && (
+                              <Compass className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                            )}
+                            {bStar && <Award className="h-4 w-4 text-amber-300" aria-hidden="true" />}
+                            {isBoss && !bStar && (
+                              <Shield className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Center Visual Icon Badge */}
+                        <div
+                          className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${
+                            !unlocked
+                              ? 'border-slate-800 bg-slate-900/70'
+                              : isBoss
+                                ? 'border-amber-400/60 bg-amber-950/60'
+                                : isSpatial
+                                  ? 'border-emerald-400/50 bg-emerald-950/50'
+                                  : 'border-sky-400/40 bg-slate-950/90'
+                          }`}
+                        >
+                          {unlocked ? (
+                            <MissionVisualIcon level={lvl} size="md" />
+                          ) : (
+                            <Lock className="h-5 w-5 text-slate-500" aria-hidden="true" />
+                          )}
+                        </div>
+
+                        {/* Micro Track / 3D Dots + Short Title + Stars */}
+                        <div className="flex w-full flex-col items-center gap-1">
+                          <MiniTrackDots level={lvl} />
+                          <span className="max-w-full truncate text-[11px] font-black text-white">
+                            {lvl.name}
+                          </span>
+                          <div className="flex gap-0.5">
+                            {[1, 2, 3].map((s) => (
+                              <Star
+                                key={s}
+                                className={`h-3.5 w-3.5 ${
+                                  s <= st ? 'fill-amber-400 text-amber-400' : 'text-slate-700'
+                                }`}
+                              />
+                            ))}
+                          </div>
                         </div>
                       </button>
                     );

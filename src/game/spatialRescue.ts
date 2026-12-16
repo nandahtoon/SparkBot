@@ -93,16 +93,18 @@ export function getRescueTerrainTilt(
   const rx = Math.cos(yaw);
   const rz = -Math.sin(yaw);
 
-  const hFront = getRescueGroundY(x + fx * sample, z + fz * sample);
-  const hBack = getRescueGroundY(x - fx * sample, z - fz * sample);
-  const hRight = getRescueGroundY(x + rx * sample, z + rz * sample);
-  const hLeft = getRescueGroundY(x - rx * sample, z - rz * sample);
+  const hCenter = getRescueGroundY(x, z);
+  const clampCont = (h: number) => (Math.abs(h - hCenter) <= 0.35 ? h : hCenter);
+  const hFront = clampCont(getRescueGroundY(x + fx * sample, z + fz * sample));
+  const hBack = clampCont(getRescueGroundY(x - fx * sample, z - fz * sample));
+  const hRight = clampCont(getRescueGroundY(x + rx * sample, z + rz * sample));
+  const hLeft = clampCont(getRescueGroundY(x - rx * sample, z - rz * sample));
 
   const rawPitch = Math.atan2(hFront - hBack, sample * 2);
-  const rawRoll = -Math.atan2(hRight - hLeft, sample * 2);
+  const rawRoll = hRight === hLeft ? 0 : -Math.atan2(hRight - hLeft, sample * 2);
   return {
-    pitch: Math.max(-0.24, Math.min(0.24, rawPitch)),
-    roll: Math.max(-0.22, Math.min(0.22, rawRoll))
+    pitch: Math.max(-0.24, Math.min(0.24, rawPitch)) || 0,
+    roll: Math.max(-0.22, Math.min(0.22, rawRoll)) || 0
   };
 }
 
@@ -115,6 +117,89 @@ export function isPointBlockedInRescue(x: number, z: number, botRadius = 0.52): 
   return false;
 }
 
+const clampRange = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+
+export function getRescueTerracePenetration(
+  x: number,
+  z: number,
+  currentY: number,
+  botRadius = 0.52
+): number {
+  // Include 0.06m margin so SparkBot clears the 0.05m glowing platform trim bezel cleanly.
+  const clearanceRadius = botRadius + 0.06;
+  let maxPen = 0;
+
+  for (const p of RESCUE_PLATFORMS) {
+    if (p.height <= currentY + 0.45) continue;
+    const cx = clampRange(x, p.minX, p.maxX);
+    const cz = clampRange(z, p.minZ, p.maxZ);
+    const dist = Math.hypot(x - cx, z - cz);
+    if (dist < clearanceRadius) {
+      const pen =
+        dist === 0
+          ? clearanceRadius + Math.min(x - p.minX, p.maxX - x, z - p.minZ, p.maxZ - z)
+          : clearanceRadius - dist;
+      if (pen > maxPen) maxPen = pen;
+    }
+  }
+
+  for (const r of RESCUE_RAMPS) {
+    const cx = clampRange(x, r.minX, r.maxX);
+    const cz = clampRange(z, r.minZ, r.maxZ);
+    const dist = Math.hypot(x - cx, z - cz);
+    if (dist < clearanceRadius) {
+      const coord = r.axis === 'z' ? cz : cx;
+      const span = r.highCoord - r.lowCoord;
+      const t = span !== 0 ? clampRange((coord - r.lowCoord) / span, 0, 1) : 0;
+      const rampY = t * r.height;
+      if (rampY > currentY + 0.45) {
+        const pen = dist === 0 ? clearanceRadius : clearanceRadius - dist;
+        if (pen > maxPen) maxPen = pen;
+      }
+    }
+  }
+
+  return maxPen;
+}
+
+export function depenetrateRescuePosition(
+  x: number,
+  z: number,
+  currentY: number,
+  botRadius = 0.62
+): { x: number; z: number } {
+  let rx = x;
+  let rz = z;
+  const clearanceRadius = botRadius + 0.06;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const col of RESCUE_COLLIDERS) {
+      const dx = rx - col.x;
+      const dz = rz - col.z;
+      const dist = Math.hypot(dx, dz);
+      const minDist = col.radius + botRadius;
+      if (dist > 1e-5 && dist < minDist) {
+        const push = minDist - dist + 0.008;
+        rx += (dx / dist) * push;
+        rz += (dz / dist) * push;
+      }
+    }
+    for (const p of RESCUE_PLATFORMS) {
+      if (p.height <= currentY + 0.45) continue;
+      const cx = clampRange(rx, p.minX, p.maxX);
+      const cz = clampRange(rz, p.minZ, p.maxZ);
+      const dx = rx - cx;
+      const dz = rz - cz;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 1e-5 && dist < clearanceRadius) {
+        const push = clearanceRadius - dist + 0.008;
+        rx += (dx / dist) * push;
+        rz += (dz / dist) * push;
+      }
+    }
+  }
+  return { x: rx, z: rz };
+}
+
 export function resolveRescueMove(
   fromX: number,
   fromZ: number,
@@ -123,11 +208,29 @@ export function resolveRescueMove(
   currentY: number,
   botRadius = 0.52
 ): { x: number; z: number } {
-  const canMove = (tx: number, tz: number) =>
-    !isPointBlockedInRescue(tx, tz, botRadius) && getRescueGroundY(tx, tz) <= currentY + 0.45;
+  const startTerracePen = getRescueTerracePenetration(fromX, fromZ, currentY, botRadius);
+  const canMove = (tx: number, tz: number) => {
+    if (isPointBlockedInRescue(tx, tz, botRadius) || getRescueGroundY(tx, tz) > currentY + 0.45) {
+      return false;
+    }
+    const pen = getRescueTerracePenetration(tx, tz, currentY, botRadius);
+    return pen === 0 || (startTerracePen > 0 && pen < startTerracePen - 1e-4);
+  };
   if (canMove(toX, toZ)) return { x: toX, z: toZ };
   if (canMove(toX, fromZ)) return { x: toX, z: fromZ };
   if (canMove(fromX, toZ)) return { x: fromX, z: toZ };
+
+  const dx = toX - fromX;
+  const dz = toZ - fromZ;
+  const stepLen = Math.hypot(dx, dz);
+  if (stepLen > 1e-4) {
+    const baseAngle = Math.atan2(dz, dx);
+    for (const offset of [0.45, -0.45, 0.85, -0.85]) {
+      const tx = fromX + Math.cos(baseAngle + offset) * stepLen * 0.75;
+      const tz = fromZ + Math.sin(baseAngle + offset) * stepLen * 0.75;
+      if (canMove(tx, tz)) return { x: tx, z: tz };
+    }
+  }
   return { x: fromX, z: fromZ };
 }
 

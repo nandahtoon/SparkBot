@@ -55,7 +55,7 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
   const spokenClue = hint
     ? isGentleRetry
       ? retryVoice(hint.clue, consecutiveFails, activeCharacter)
-      : `Let’s try this! ${hint.clue}`
+      : `Hey, let's try this together! ${hint.clue}`
     : '';
   const speechMood = isGentleRetry ? 'encourage' : 'helpful';
   useEffect(() => {

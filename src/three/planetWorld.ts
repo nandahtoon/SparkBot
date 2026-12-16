@@ -8,6 +8,7 @@ import {
   PLANET_CORES,
   PLANET_CRYSTAL_BARRIERS,
   PLANET_EXIT_GATE,
+  PLANET_FLORA,
   PLANET_PLATEAUS,
   PLANET_RAMPS,
   PLANET_SPAWN,
@@ -379,23 +380,12 @@ export function buildAlienPlanetWorld(
       roughness: 0.24
     })
   );
-  const floraPositions: Array<[number, number, number]> = [
-    [-7.5, -4.5, 1.0],
-    [-16.2, -11.5, 1.2],
-    [-5.5, -18.5, 0.95],
-    [6.5, -5.5, 1.1],
-    [16.2, -13.0, 1.25],
-    [9.0, 4.0, 0.9],
-    [-8.5, 4.2, 1.05],
-    [6.5, -28.0, 1.15],
-    [-6.5, -28.5, 1.15]
-  ];
   const floraCaps: THREE.Mesh[] = [];
-  for (const [fx, fz, scale] of floraPositions) {
-    const gy = getPlanetGroundY(fx, fz);
+  for (const flora of PLANET_FLORA) {
+    const gy = getPlanetGroundY(flora.x, flora.z);
     const g = new THREE.Group();
-    g.position.set(fx, gy, fz);
-    g.scale.setScalar(scale);
+    g.position.set(flora.x, gy, flora.z);
+    g.scale.setScalar(flora.scale);
     const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.14, 0.92, 8)), stemMat);
     stem.position.y = 0.46;
     const cap = new THREE.Mesh(track(new THREE.ConeGeometry(0.48, 0.36, 10)), capMat);
@@ -426,20 +416,30 @@ export function buildAlienPlanetWorld(
       opacity: 0.45
     })
   );
+  const barrierPlinthMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.55,
+      metalness: 0.48
+    })
+  );
   const barrierGeo = track(new THREE.OctahedronGeometry(0.55, 0));
+  const barrierPlinthGeo = track(new THREE.CylinderGeometry(0.72, 0.94, 0.22, 6));
   const barriers: PlanetBarrierHandle[] = PLANET_CRYSTAL_BARRIERS.map((b) => {
     const group = new THREE.Group();
     group.position.set(b.x, b.y, b.z);
+    const plinth = new THREE.Mesh(barrierPlinthGeo, barrierPlinthMat);
+    plinth.position.y = 0.11;
     const fissureRing = new THREE.Mesh(
       track(new THREE.TorusGeometry(0.95, 0.05, 8, 24)),
       barrierBaseRingMat
     );
     fissureRing.rotation.x = Math.PI / 2;
     fissureRing.position.y = 0.04;
-    group.add(fissureRing);
+    group.add(plinth, fissureRing);
     [-0.56, 0, 0.56].forEach((ox, idx) => {
       const shard = new THREE.Mesh(barrierGeo, barrierCrystalMat);
-      shard.position.set(ox, idx === 1 ? 0.96 : 0.68, idx === 1 ? 0 : idx === 0 ? 0.18 : -0.18);
+      shard.position.set(ox, idx === 1 ? 0.98 : 0.7, idx === 1 ? 0 : idx === 0 ? 0.18 : -0.18);
       shard.scale.set(0.76, idx === 1 ? 1.75 : 1.28, 0.76);
       shard.rotation.y = idx * 0.7;
       shard.rotation.z = ox * -0.14;
@@ -450,7 +450,7 @@ export function buildAlienPlanetWorld(
   });
 
   // 6. Floating Energy Cores (Main Quest Collectibles)
-  const coreGeo = track(new THREE.OctahedronGeometry(0.42, 0));
+  const coreGeo = track(new THREE.OctahedronGeometry(0.4, 0));
   const coreMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x22d3ee,
@@ -461,12 +461,21 @@ export function buildAlienPlanetWorld(
     })
   );
   const coreRingGeo = track(new THREE.TorusGeometry(0.64, 0.055, 8, 24));
+  const coreCapGeo = track(new THREE.CylinderGeometry(0.14, 0.22, 0.16, 6));
   const coreRingMat = track(
     new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: 0xf59e0b,
       emissiveIntensity: 0.85,
-      roughness: 0.2
+      roughness: 0.2,
+      metalness: 0.65
+    })
+  );
+  const coreCapMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.32,
+      metalness: 0.8
     })
   );
 
@@ -475,12 +484,18 @@ export function buildAlienPlanetWorld(
     const group = new THREE.Group();
     group.position.set(c.x, baseY, c.z);
     const crystal = new THREE.Mesh(coreGeo, coreMat);
+    crystal.scale.set(0.95, 1.25, 0.95);
+    const capTop = new THREE.Mesh(coreCapGeo, coreCapMat);
+    capTop.position.y = 0.46;
+    const capBot = new THREE.Mesh(coreCapGeo, coreCapMat);
+    capBot.rotation.x = Math.PI;
+    capBot.position.y = -0.46;
     const ring = new THREE.Mesh(coreRingGeo, coreRingMat);
     ring.rotation.x = Math.PI / 3;
     const outerRing = new THREE.Mesh(coreRingGeo, coreMat);
     outerRing.scale.setScalar(1.22);
     outerRing.rotation.y = Math.PI / 4;
-    group.add(crystal, ring, outerRing);
+    group.add(crystal, capTop, capBot, ring, outerRing);
     planetGroup.add(group);
     return {
       id: c.id,
@@ -494,8 +509,10 @@ export function buildAlienPlanetWorld(
     };
   });
 
-  // 7. Floating Golden Scrap Bolts
+  // 7. Floating Golden Scrap Bolts (multi-part hex nut with recessed bronze socket & collar ring)
   const boltGeo = track(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 6));
+  const boltSocketGeo = track(new THREE.CylinderGeometry(0.13, 0.13, 0.18, 6));
+  const boltCollarGeo = track(new THREE.TorusGeometry(0.32, 0.032, 6, 12));
   const boltMat = track(
     new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
@@ -505,11 +522,22 @@ export function buildAlienPlanetWorld(
       metalness: 0.82
     })
   );
+  const boltSocketMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x451a03,
+      roughness: 0.45,
+      metalness: 0.65
+    })
+  );
   const bolts: PlanetBoltHandle[] = PLANET_BOLTS.map((b) => {
     const baseY = getPlanetGroundY(b.x, b.z) + b.hoverOffset;
     const mesh = new THREE.Mesh(boltGeo, boltMat);
     mesh.position.set(b.x, baseY, b.z);
     mesh.rotation.x = Math.PI / 2;
+    const socket = new THREE.Mesh(boltSocketGeo, boltSocketMat);
+    const collar = new THREE.Mesh(boltCollarGeo, boltMat);
+    collar.rotation.x = Math.PI / 2;
+    mesh.add(socket, collar);
     planetGroup.add(mesh);
     return {
       id: b.id,
@@ -531,6 +559,9 @@ export function buildAlienPlanetWorld(
 
   const gatePillarMat = track(
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.78 })
+  );
+  const gateButtressMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.68 })
   );
   const exitRingMat = track(
     new THREE.MeshStandardMaterial({
@@ -558,17 +589,25 @@ export function buildAlienPlanetWorld(
     })
   );
 
-  const plinth = new THREE.Mesh(track(new RoundedBoxGeometry(5.2, 0.24, 2.2, 2, 0.06)), gatePillarMat);
-  plinth.position.set(0, 0.12, 0);
+  const plinth = new THREE.Mesh(track(new RoundedBoxGeometry(5.4, 0.28, 2.35, 2, 0.06)), gatePillarMat);
+  plinth.position.set(0, 0.14, 0);
   gateGroup.add(plinth);
   const pillarGeo = track(new RoundedBoxGeometry(0.62, 3.85, 0.62, 2, 0.08));
+  const buttressGeo = track(new THREE.BoxGeometry(0.32, 1.85, 1.05));
+  const bollardGeo = track(new THREE.CylinderGeometry(0.18, 0.22, 0.56, 8));
   [-2.08, 2.08].forEach((px) => {
     const pMesh = new THREE.Mesh(pillarGeo, gatePillarMat);
     pMesh.position.set(px, 1.95, 0);
-    gateGroup.add(pMesh);
+    const buttress = new THREE.Mesh(buttressGeo, gateButtressMat);
+    buttress.position.set(px + (px < 0 ? -0.34 : 0.34), 0.95, 0);
+    const bollard = new THREE.Mesh(bollardGeo, exitRingMat);
+    bollard.position.set(px, 0.52, 0.92);
+    const capCrystal = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.24, 0)), exitRingMat);
+    capCrystal.position.set(px, 4.35, 0);
+    gateGroup.add(pMesh, buttress, bollard, capCrystal);
   });
   const archTop = new THREE.Mesh(
-    track(new RoundedBoxGeometry(4.8, 0.58, 0.72, 2, 0.08)),
+    track(new RoundedBoxGeometry(4.95, 0.6, 0.78, 2, 0.08)),
     gatePillarMat
   );
   archTop.position.set(0, 3.95, 0);
@@ -584,25 +623,42 @@ export function buildAlienPlanetWorld(
   gateGroup.add(archTop, gateRing, exitPortalMesh, exitBeaconMesh);
   planetGroup.add(gateGroup);
 
-  // Three static, low-cost guardian pads; active marker is taller and brighter.
-  const stormRingGeo=track(new THREE.TorusGeometry(0.92,0.09,8,24));
-  const stormBeaconGeo=track(new THREE.CylinderGeometry(0.13,0.34,1.4,12));
-  const stormActiveMat=track(new THREE.MeshBasicMaterial({color:0x67e8f9}));
-  const stormDoneMat=track(new THREE.MeshBasicMaterial({color:0x34d399}));
-  const stormIdleMat=track(new THREE.MeshBasicMaterial({color:0x64748b}));
-  const stormPads=STORM_STABILIZERS.map((site,i)=>{
-    const group=new THREE.Group();group.name='storm-stabilizer-'+i;
-    group.position.set(site.x,getPlanetGroundY(site.x,site.z)+0.08,site.z);
-    const ring=new THREE.Mesh(stormRingGeo,stormIdleMat);ring.rotation.x=-Math.PI/2;
-    const beacon=new THREE.Mesh(stormBeaconGeo,stormActiveMat);beacon.position.y=0.72;
-    group.add(ring,beacon);group.visible=false;planetGroup.add(group);
-    return {group,ring,beacon};
+  // Three static, low-cost guardian stabilizer pads with radial fins; active marker is taller and brighter.
+  const stormRingGeo = track(new THREE.TorusGeometry(0.92, 0.09, 8, 24));
+  const stormBeaconGeo = track(new THREE.CylinderGeometry(0.13, 0.34, 1.4, 8));
+  const stormFinGeo = track(new THREE.BoxGeometry(0.12, 0.45, 0.36));
+  const stormTipGeo = track(new THREE.OctahedronGeometry(0.22, 0));
+  const stormActiveMat = track(new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
+  const stormDoneMat = track(new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+  const stormIdleMat = track(new THREE.MeshBasicMaterial({ color: 0x64748b }));
+  const stormPads = STORM_STABILIZERS.map((site, i) => {
+    const group = new THREE.Group();
+    group.name = 'storm-stabilizer-' + i;
+    group.position.set(site.x, getPlanetGroundY(site.x, site.z) + 0.08, site.z);
+    const ring = new THREE.Mesh(stormRingGeo, stormIdleMat);
+    ring.rotation.x = -Math.PI / 2;
+    const beacon = new THREE.Mesh(stormBeaconGeo, stormActiveMat);
+    beacon.position.y = 0.72;
+    const tip = new THREE.Mesh(stormTipGeo, stormActiveMat);
+    tip.position.y = 0.88;
+    beacon.add(tip);
+    group.add(ring, beacon);
+    for (let f = 0; f < 3; f++) {
+      const a = (f * Math.PI * 2) / 3;
+      const fin = new THREE.Mesh(stormFinGeo, gateButtressMat);
+      fin.position.set(Math.sin(a) * 0.72, 0.22, Math.cos(a) * 0.72);
+      fin.rotation.y = a;
+      group.add(fin);
+    }
+    group.visible = false;
+    planetGroup.add(group);
+    return { group, ring, beacon };
   });
-  const setStormStage=(stage:number|null)=>{
-    stormPads.forEach(({group,ring,beacon},i)=>{
-      group.visible=stage!==null&&stage<stormPads.length;
-      ring.material=stage===null?stormIdleMat:i<stage?stormDoneMat:i===stage?stormActiveMat:stormIdleMat;
-      beacon.visible=stage===i;
+  const setStormStage = (stage: number | null) => {
+    stormPads.forEach(({ group, ring, beacon }, i) => {
+      group.visible = stage !== null && stage < stormPads.length;
+      ring.material = stage === null ? stormIdleMat : i < stage ? stormDoneMat : i === stage ? stormActiveMat : stormIdleMat;
+      beacon.visible = stage === i;
     });
   };
 

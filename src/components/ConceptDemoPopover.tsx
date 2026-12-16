@@ -483,7 +483,7 @@ export const ConceptDemoPopover: React.FC<ConceptDemoPopoverProps> = ({
             {speech.supported && (
               <button
                 type="button"
-                onClick={() => SPEECH.toggleSpeak(`${info.title}. ${info.why}`, speechId)}
+                onClick={() => SPEECH.toggleSpeak(`Here's how ${info.title} works! ${info.why}`, speechId, { playful: true, mood: 'helpful' })}
                 aria-label={isSpeaking ? 'Stop audio' : 'Listen'}
                 className={`flex h-11 w-11 items-center justify-center rounded-2xl border-2 transition-transform active:scale-95 ${
                   isSpeaking

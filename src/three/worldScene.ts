@@ -115,6 +115,7 @@ import {
   clampPlanetPosition,
   computePlanetObjectiveGuide,
   createInitialPlanetMetrics,
+  depenetratePlanetPosition,
   derivePlanetCapabilities,
   findLaserTargetBarrier,
   getBotForwardXZ,
@@ -125,12 +126,13 @@ import {
   isPointInPlanetBog,
   PLANET_EXIT_GATE,
   PLANET_SPAWN,
+  resolvePlanetMove,
   type PlanetAdventureMetrics
 } from '../game/planetAdventure';
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
 import type { SpatialMissionKind } from '../game/spatialMissionPolicy';
 import {createRescueScene, type RescueScene} from './rescueScene';
-import {interactRescue,rescueGuide,getRescueGroundY,getRescueTerrainTilt,isPointBlockedInRescue,resolveRescueMove} from '../game/spatialRescue';
+import {depenetrateRescuePosition,interactRescue,rescueGuide,getRescueGroundY,getRescueTerrainTilt,isPointBlockedInRescue,resolveRescueMove} from '../game/spatialRescue';
 import {
   getVillageGroundY,
   getVillageTerrainTilt,
@@ -146,8 +148,8 @@ import { createTideSurveyScene } from './tideSurveyScene';
 import { createAquaScene } from './aquaScene';
 import { createCurrentChannelScene } from './currentChannelScene';
 import { startCurrent,currentMove,currentGuide,deliverCurrent,currentComplete,currentSpeed } from '../game/spatialCurrent';
-import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaPropulsionSpeed,canAquaSurge,AQUA_SURGE_SECONDS,AQUA_SURGE_COOLDOWN,aquaComplete } from '../game/spatialAqua';
-import { startTideSurvey, tideGuide, interactTide } from '../game/spatialTideSurvey';
+import { startAqua,aquaGuide,interactAqua,changeAquaHeight,advanceAquaHeight,aquaBlocked,aquaPropulsionSpeed,canAquaSurge,AQUA_SURGE_SECONDS,AQUA_SURGE_COOLDOWN,aquaComplete,resolveAquaMove } from '../game/spatialAqua';
+import { startTideSurvey, tideGuide, interactTide, resolveTideMove } from '../game/spatialTideSurvey';
 import { advanceStorm, startStorm, stormComplete, stormGuide } from '../game/stormGuardian';
 import { resolvedVisualSpeed } from '../game/resolvedMotion';
 import { companionPresentation, createCompanionDroneRig, type CompanionDroneRig } from './companionDrone';
@@ -365,14 +367,14 @@ export class UnifiedWorldController {
 
   // Groups
   private trackGroup = new THREE.Group();
-  private crystalMeshes: Map<number, THREE.Mesh> = new Map();
+  private crystalMeshes: Map<number, THREE.Object3D> = new Map();
   private surveyMarkers = new Map<number, THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>>();
   private surveyedStations = new Set<number>();
   private dynamicHazardVisuals: Map<string, DynamicHazardVisual> = new Map();
   private bossRig: BossSentinelRig | null = null;
   private lastHazardTick = 0;
-  private gateLeftDoor: THREE.Mesh | null = null;
-  private gateRightDoor: THREE.Mesh | null = null;
+  private gateLeftDoor: THREE.Object3D | null = null;
+  private gateRightDoor: THREE.Object3D | null = null;
   private gateOpenAmt = 0;
 
   // 3D Circuit Board on Gate
@@ -1151,16 +1153,70 @@ export class UnifiedWorldController {
 
     const pylonMat = new THREE.MeshStandardMaterial({
       color: architecture.support,
-      roughness: 0.45,
+      roughness: 0.42,
+      metalness: 0.74
+    });
+    const trimSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.36,
+      metalness: 0.78
+    });
+    const amberAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.45,
+      roughness: 0.3,
+      metalness: 0.6
+    });
+    const launchGlowMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.95,
+      roughness: 0.22,
+      metalness: 0.2
+    });
+    const crystalPadMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.4,
       metalness: 0.72
     });
-    const pylonGeo = new THREE.CylinderGeometry(0.18, 0.34, 4.2, 8);
-    const crystalRingGeo = new THREE.TorusGeometry(0.62, 0.028, 8, 28);
+    const crystalEmitterMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const crystalCollarMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.4,
+      roughness: 0.25,
+      metalness: 0.82
+    });
+
+    // Shared geometries across tiles inside this trackGroup rebuild (disposed cleanly together)
+    const pylonShaftGeo = new THREE.CylinderGeometry(0.2, 0.32, 4.0, 8);
+    const pylonCollarGeo = new THREE.CylinderGeometry(0.46, 0.56, 0.34, 8);
+    const pylonCapGeo = new RoundedBoxGeometry(1.7, 0.24, 0.62, 2, 0.04);
+    const crystalCoreGeo = new THREE.OctahedronGeometry(0.36, 0);
+    const crystalCrownGeo = new THREE.OctahedronGeometry(0.24, 0);
+    const crystalBandGeo = new THREE.TorusGeometry(0.34, 0.042, 8, 18);
+    const crystalRingGeo = new THREE.TorusGeometry(0.6, 0.028, 8, 28);
+    const crystalPadGeo = new THREE.CylinderGeometry(0.46, 0.54, 0.08, 6);
+    const crystalPadDiscGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.09, 6);
     const crystalRingMat = new THREE.MeshBasicMaterial({
       color: 0xa5f3fc,
       transparent: true,
-      opacity: 0.75
+      opacity: 0.78
     });
+
+    const deckBracketGeo = new THREE.BoxGeometry(0.18, 0.28, 0.44);
+    const deckBoltGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.06, 6);
+    const launchBarGeo = new THREE.BoxGeometry(0.92, 0.03, 0.16);
+    const mudBubbleGeo = new THREE.SphereGeometry(0.22, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    const rampTreadGeo = new THREE.BoxGeometry(2.45, 0.035, 0.12);
+    const rampStrutGeo = new THREE.BoxGeometry(0.18, 0.62, 0.22);
+    const rampCapGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.18, 8);
+    const gapEdgeGeo = new THREE.BoxGeometry(3.2, 0.24, 0.36);
+    const gapEdgeMat = new THREE.MeshStandardMaterial({ map: this.tex.hazard, roughness: 0.5 });
+    const gapBeaconMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+    const gapBeaconGeo = new THREE.SphereGeometry(0.11, 8, 8);
+    const gapBraceGeo = new THREE.BoxGeometry(0.24, 0.34, 0.44);
 
     const track = level.track;
     // A miniature holographic route of the following mission, not traversable geometry.
@@ -1185,21 +1241,19 @@ export class UnifiedWorldController {
       const tz = TRACK_START_Z - i * TILE_SPACING;
 
       if (tile.type === 'gap') {
-        // Caution edges framing open chasm with glowing corner beacon nodes
-        const edgeGeo = new THREE.BoxGeometry(3.2, 0.24, 0.36);
-        const edgeMat = new THREE.MeshStandardMaterial({ map: this.tex.hazard, roughness: 0.5 });
-        const beaconMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-        const beaconGeo = new THREE.SphereGeometry(0.11, 8, 8);
-        const frontEdge = new THREE.Mesh(edgeGeo, edgeMat);
+        // Caution edges framing open chasm with steel bumper brackets and beacon domes
+        const frontEdge = new THREE.Mesh(gapEdgeGeo, gapEdgeMat);
         frontEdge.position.set(0, -0.14, tz + TILE_SPACING * 0.46);
-        const backEdge = new THREE.Mesh(edgeGeo, edgeMat);
+        const backEdge = new THREE.Mesh(gapEdgeGeo, gapEdgeMat);
         backEdge.position.set(0, -0.14, tz - TILE_SPACING * 0.46);
         this.trackGroup.add(frontEdge, backEdge);
         for (const bx of [-1.52, 1.52]) {
           for (const bz of [tz + TILE_SPACING * 0.46, tz - TILE_SPACING * 0.46]) {
-            const node = new THREE.Mesh(beaconGeo, beaconMat);
-            node.position.set(bx, 0.04, bz);
-            this.trackGroup.add(node);
+            const brace = new THREE.Mesh(gapBraceGeo, trimSteelMat);
+            brace.position.set(bx, -0.14, bz);
+            const node = new THREE.Mesh(gapBeaconGeo, gapBeaconMat);
+            node.position.set(bx, 0.08, bz);
+            this.trackGroup.add(brace, node);
           }
         }
         continue;
@@ -1212,10 +1266,22 @@ export class UnifiedWorldController {
         mudTop.position.set(0, -0.02, tz);
         this.trackGroup.add(basin, mudTop);
         [-1.48, 1.48].forEach((lx) => {
-          const lip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, TILE_SPACING - 0.3), pylonMat);
-          lip.position.set(lx, 0.01, tz);
+          const lip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, TILE_SPACING - 0.28), trimSteelMat);
+          lip.position.set(lx, 0.02, tz);
           this.trackGroup.add(lip);
+          for (const bz of [-0.95, 0.95]) {
+            const bolt = new THREE.Mesh(deckBoltGeo, amberAccentMat);
+            bolt.position.set(lx, 0.1, tz + bz);
+            this.trackGroup.add(bolt);
+          }
         });
+        // Viscous mud domes for unmistakable tactile silhouette
+        for (const [mx, mz, ms] of [[-0.65, -0.45, 1.0], [0.58, 0.32, 0.85], [-0.15, 0.72, 0.72]] as const) {
+          const bubble = new THREE.Mesh(mudBubbleGeo, mudMat);
+          bubble.position.set(mx, 0.03, tz + mz);
+          bubble.scale.set(ms, ms * 0.65, ms);
+          this.trackGroup.add(bubble);
+        }
       } else if (tile.type === 'ramp') {
         const base = new THREE.Mesh(new RoundedBoxGeometry(3.2, 0.36, TILE_SPACING - 0.18, 2, 0.06), normalMat);
         base.position.set(0, -0.18, tz);
@@ -1227,15 +1293,33 @@ export class UnifiedWorldController {
         wedge.rotation.x = RAMP_WEDGE_ROT_X;
         wedge.receiveShadow = true;
         this.trackGroup.add(base, wedge);
+        // Sculpted anti-slip metal tread bars + under-deck support struts (visual only, preserves ramp collision)
+        for (const tOff of [-0.9, -0.3, 0.3, 0.9]) {
+          const tread = new THREE.Mesh(rampTreadGeo, trimSteelMat);
+          tread.position.set(
+            0,
+            RAMP_WEDGE_CENTER_Y + 0.095 - Math.sin(RAMP_WEDGE_ROT_X) * tOff,
+            tz + Math.cos(RAMP_WEDGE_ROT_X) * tOff
+          );
+          tread.rotation.x = RAMP_WEDGE_ROT_X;
+          this.trackGroup.add(tread);
+        }
+        [-1.12, 1.12].forEach((sx) => {
+          const strut = new THREE.Mesh(rampStrutGeo, trimSteelMat);
+          strut.position.set(sx, RAMP_WEDGE_CENTER_Y * 0.55, tz - 0.72);
+          this.trackGroup.add(strut);
+        });
         [-1.46, 1.46].forEach((rx) => {
-          const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, RAMP_WEDGE_LENGTH * 0.92), railMat);
+          const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, RAMP_WEDGE_LENGTH * 0.92), railMat);
           rRail.position.set(rx, RAMP_WEDGE_CENTER_Y + 0.12, tz);
           rRail.rotation.x = RAMP_WEDGE_ROT_X;
-          this.trackGroup.add(rRail);
+          const cap = new THREE.Mesh(rampCapGeo, trimSteelMat);
+          cap.position.set(rx, 0.09, tz + TILE_SPACING * 0.4);
+          this.trackGroup.add(rRail, cap);
         });
       } else {
         const isGateTile = tile.type === 'gate';
-        const deckW = isGateTile ? GATE_DECK_WIDTH : ocean?oceanStyle.deckWidth:3.2;
+        const deckW = isGateTile ? GATE_DECK_WIDTH : ocean ? oceanStyle.deckWidth : 3.2;
         const deck = new THREE.Mesh(
           new RoundedBoxGeometry(deckW, 0.38, TILE_SPACING - 0.16, 2, 0.06),
           tile.type === 'start' ? startMat : normalMat
@@ -1243,69 +1327,135 @@ export class UnifiedWorldController {
         deck.position.set(0, -0.19, tz);
         deck.receiveShadow = true;
         this.trackGroup.add(deck);
-        if(ocean){
+        if (ocean) {
           // Pontoon flotation, plank seams, and bright side bumpers replace the industrial runway look.
-          const floatMat=new THREE.MeshStandardMaterial({color:0xe9b878,roughness:.9});
-          const trimMat=new THREE.MeshStandardMaterial({color:oceanStyle.trim,roughness:.7});
-          for(const x of [-deckW*.37,deckW*.37]){const pontoon=new THREE.Mesh(new RoundedBoxGeometry(.85,.75,TILE_SPACING-.24,2,.09),floatMat);pontoon.position.set(x,-3.05,tz);this.trackGroup.add(pontoon);const riser=new THREE.Mesh(new THREE.BoxGeometry(.38,2.3,.5),floatMat);riser.position.set(x,-1.57,tz);this.trackGroup.add(riser);}
-          for(const dz of [-.85,0,.85]){const seam=new THREE.Mesh(new THREE.BoxGeometry(deckW-.25,.014,.035),trimMat);seam.position.set(0,.009,tz+dz);this.trackGroup.add(seam);}
+          const floatMat = new THREE.MeshStandardMaterial({ color: 0xe9b878, roughness: 0.85, metalness: 0.1 });
+          const trimMat = new THREE.MeshStandardMaterial({ color: oceanStyle.trim, roughness: 0.65 });
+          for (const x of [-deckW * 0.37, deckW * 0.37]) {
+            const pontoon = new THREE.Mesh(new RoundedBoxGeometry(0.88, 0.75, TILE_SPACING - 0.24, 2, 0.1), floatMat);
+            pontoon.position.set(x, -3.05, tz);
+            const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.3, 8), trimSteelMat);
+            riser.position.set(x, -1.57, tz);
+            this.trackGroup.add(pontoon, riser);
+          }
+          for (const dz of [-0.85, 0, 0.85]) {
+            const seam = new THREE.Mesh(new THREE.BoxGeometry(deckW - 0.25, 0.014, 0.035), trimMat);
+            seam.position.set(0, 0.009, tz + dz);
+            this.trackGroup.add(seam);
+          }
+        } else {
+          // Engineered side bumper brackets + corner anchor bolts on runway tiles
+          const sideX = deckW * 0.5 + 0.03;
+          for (const bx of [-sideX, sideX]) {
+            const bracket = new THREE.Mesh(deckBracketGeo, trimSteelMat);
+            bracket.position.set(bx, -0.15, tz);
+            this.trackGroup.add(bracket);
+          }
+          if (tile.type === 'start') {
+            for (const cx of [-0.52, 0.52]) {
+              const chev = new THREE.Mesh(launchBarGeo, launchGlowMat);
+              chev.position.set(cx, 0.015, tz - 0.48);
+              chev.rotation.y = cx < 0 ? 0.52 : -0.52;
+              this.trackGroup.add(chev);
+            }
+          }
         }
 
         // Glowing side rails framing the runway or wider Gate Landing Bay
         const railOffsetX = deckW * 0.5 - 0.06;
         [-railOffsetX, railOffsetX].forEach((rx) => {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, TILE_SPACING - 0.3), railMat);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, TILE_SPACING - 0.3), railMat);
           rail.position.set(rx, 0.04, tz);
           this.trackGroup.add(rail);
         });
       }
 
-      // Sleek under-deck architectural support pylon every 2nd solid tile
+      // Stepped architectural support column every 2nd solid tile
       if (!ocean && (i % 2 === 0 || tile.type === 'gate')) {
-        const pylon = new THREE.Mesh(pylonGeo, pylonMat);
-        pylon.position.set(0, -2.42, tz);
-        this.trackGroup.add(pylon);
+        const pylonGroup = new THREE.Group();
+        pylonGroup.position.set(0, -0.4, tz);
+        const cap = new THREE.Mesh(pylonCapGeo, trimSteelMat);
+        cap.position.y = -0.12;
+        const shaft = new THREE.Mesh(pylonShaftGeo, pylonMat);
+        shaft.position.y = -2.1;
+        const collar = new THREE.Mesh(pylonCollarGeo, trimSteelMat);
+        collar.position.y = -0.82;
+        pylonGroup.add(cap, shaft, collar);
+        this.trackGroup.add(pylonGroup);
       }
 
       if (level.objective?.kind === 'survey' && level.objective.stations.includes(i)) {
         // Survey deck marker: geometry sits flat, outside the robot collision model.
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.73,0.88,24),new THREE.MeshBasicMaterial({color:0x22d3ee,side:THREE.DoubleSide}));
-        ring.rotation.x=-Math.PI/2;ring.position.set(0,0.035,tz);this.trackGroup.add(ring);this.surveyMarkers.set(i,ring);
-        // Match the WAIT clock symbol used in the coding palette and tile map.
-        const face=new THREE.Mesh(new THREE.CircleGeometry(.72,24),new THREE.MeshBasicMaterial({color:0x123b50}));face.position.z=-.006;ring.add(face);
-        const longHand=new THREE.Mesh(new THREE.BoxGeometry(.10,.48,.012),ring.material);longHand.position.set(0,.23,.008);ring.add(longHand);
-        const shortHand=new THREE.Mesh(new THREE.BoxGeometry(.34,.10,.012),ring.material);shortHand.position.set(.16,0,.008);ring.add(shortHand);
-        for(const x of [-1.27,1.27]){
-          const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.14,0.65,8),new THREE.MeshStandardMaterial({color:0x164e63}));
-          post.position.set(x,0.32,tz);this.trackGroup.add(post);
-          const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6),new THREE.MeshBasicMaterial({color:0x67e8f9}));
-          lamp.position.set(x,0.74,tz);this.trackGroup.add(lamp);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.73, 0.88, 24), new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(0, 0.035, tz);
+        this.trackGroup.add(ring);
+        this.surveyMarkers.set(i, ring);
+        const face = new THREE.Mesh(new THREE.CircleGeometry(0.72, 24), new THREE.MeshBasicMaterial({ color: 0x123b50 }));
+        face.position.z = -0.006;
+        ring.add(face);
+        const longHand = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.48, 0.012), ring.material);
+        longHand.position.set(0, 0.23, 0.008);
+        ring.add(longHand);
+        const shortHand = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.10, 0.012), ring.material);
+        shortHand.position.set(0.16, 0, 0.008);
+        ring.add(shortHand);
+        for (const x of [-1.27, 1.27]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 0.65, 8), trimSteelMat);
+          post.position.set(x, 0.32, tz);
+          const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), crystalEmitterMat);
+          lamp.position.set(x, 0.78, tz);
+          this.trackGroup.add(post, lamp);
         }
       }
+
       if (tile.crystal) {
-        const crystalBaseY = tile.type === 'ramp' ? 1.34 : 1.0;
-        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), crystalMat);
-        crystal.position.set(0, crystalBaseY, tz);
-        crystal.userData.baseY = crystalBaseY;
+        // Deck emitter pad beneath the floating collectible crystal pod
+        const padY = tile.type === 'ramp' ? 0.32 : 0.04;
+        const pad = new THREE.Mesh(crystalPadGeo, crystalPadMat);
+        pad.position.set(0, padY, tz);
+        const padDisc = new THREE.Mesh(crystalPadDiscGeo, crystalEmitterMat);
+        padDisc.position.set(0, padY + 0.01, tz);
+        this.trackGroup.add(pad, padDisc);
+
+        const crystalBaseY = tile.type === 'ramp' ? 1.34 : 1.02;
+        const crystalGroup = new THREE.Group();
+        crystalGroup.position.set(0, crystalBaseY, tz);
+        crystalGroup.userData.baseY = crystalBaseY;
+        const innerSpire = new THREE.Mesh(crystalCoreGeo, crystalMat);
+        innerSpire.scale.set(0.95, 1.32, 0.95);
+        const crossShard = new THREE.Mesh(crystalCrownGeo, crystalMat);
+        crossShard.rotation.y = Math.PI / 4;
+        crossShard.scale.set(1.18, 0.72, 1.18);
+        const band = new THREE.Mesh(crystalBandGeo, crystalCollarMat);
+        band.rotation.x = Math.PI / 2;
         const halo = new THREE.Mesh(crystalRingGeo, crystalRingMat);
-        halo.rotation.x = Math.PI / 2.6;
-        crystal.add(halo);
-        this.trackGroup.add(crystal);
-        this.crystalMeshes.set(i, crystal);
+        halo.rotation.x = Math.PI / 2.55;
+        crystalGroup.add(innerSpire, crossShard, band, halo);
+        this.trackGroup.add(crystalGroup);
+        this.crystalMeshes.set(i, crystalGroup);
       }
 
       if (tile.type === 'gate') {
         const gateZ = tz + GATE_WALL_Z_OFFSET;
-        const pillarMat = new THREE.MeshStandardMaterial({ color: architecture.destination, roughness: 0.4, metalness: 0.7 });
+        const pillarMat = new THREE.MeshStandardMaterial({ color: architecture.destination, roughness: 0.36, metalness: 0.74 });
         [-2.25, 2.25].forEach((gx) => {
+          const footing = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.34, 1.16, 2, 0.06), trimSteelMat);
+          footing.position.set(gx, 0.17, gateZ);
           const pillar = new THREE.Mesh(new RoundedBoxGeometry(0.65, 5.1, 0.85, 2, 0.08), pillarMat);
           pillar.position.set(gx, 2.45, gateZ);
           pillar.castShadow = !this.isSoftwareGl;
-          this.trackGroup.add(pillar);
+          const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.2, 1.05), trimSteelMat);
+          buttress.position.set(gx + (gx < 0 ? -0.34 : 0.34), 1.1, gateZ);
+          const capNode = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.28, 8), amberAccentMat);
+          capNode.position.set(gx, 5.6, gateZ);
+          this.trackGroup.add(footing, pillar, buttress, capNode);
         });
-        const lintel = new THREE.Mesh(new RoundedBoxGeometry(5.3, 0.65, 0.9, 2, 0.08), pillarMat);
+        const lintel = new THREE.Mesh(new RoundedBoxGeometry(5.4, 0.68, 0.96, 2, 0.08), pillarMat);
         lintel.position.set(0, 5.15, gateZ);
-        this.trackGroup.add(lintel);
+        const lintelTrim = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.14, 1.04), trimSteelMat);
+        lintelTrim.position.set(0, 5.42, gateZ);
+        this.trackGroup.add(lintel, lintelTrim);
 
         // Glowing emerald stop-line bar on the Gate Landing Bay in front of the closed doors
         const stopLineMat = new THREE.MeshStandardMaterial({
@@ -1325,17 +1475,36 @@ export class UnifiedWorldController {
           roughness: 0.4,
           metalness: 0.65
         });
-        this.gateLeftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.95, 4.6, 0.35), doorMat);
-        this.gateLeftDoor.position.set(-0.975, 2.3, gateZ);
-        this.gateRightDoor = new THREE.Mesh(new THREE.BoxGeometry(1.95, 4.6, 0.35), doorMat);
-        this.gateRightDoor.position.set(0.975, 2.3, gateZ);
+        const buildBlastDoor = (side: -1 | 1) => {
+          const doorGroup = new THREE.Group();
+          doorGroup.position.set(side * 0.975, 2.3, gateZ);
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(1.95, 4.6, 0.34), doorMat);
+          const seam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 4.62, 0.42), trimSteelMat);
+          seam.position.x = -side * 0.9;
+          doorGroup.add(panel, seam);
+          for (const ry of [-1.4, 0, 1.4]) {
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.14, 0.4), trimSteelMat);
+            rib.position.y = ry;
+            doorGroup.add(rib);
+          }
+          return doorGroup;
+        };
+        this.gateLeftDoor = buildBlastDoor(-1);
+        this.gateRightDoor = buildBlastDoor(1);
         this.trackGroup.add(this.gateLeftDoor, this.gateRightDoor);
-        if(!requiresMissionCircuit(level)){
-          this.gateLeftDoor.visible=false;this.gateRightDoor.visible=false;
-          const sign=new THREE.Mesh(new THREE.BoxGeometry(2.4,.44,.18),new THREE.MeshBasicMaterial({color:0x34d399}));sign.position.set(0,4.65,gateZ+.48);this.trackGroup.add(sign);
+        if (!requiresMissionCircuit(level)) {
+          this.gateLeftDoor.visible = false;
+          this.gateRightDoor.visible = false;
+          const sign = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.44, 0.18), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+          sign.position.set(0, 4.65, gateZ + 0.48);
+          this.trackGroup.add(sign);
         }
-        if(architecture.silhouette==='reef'){
-          for(const x of [-2.25,2.25]){const buoy=new THREE.Mesh(new THREE.CylinderGeometry(.45,.62,.8,10),new THREE.MeshStandardMaterial({color:0xf6aa53,roughness:.65}));buoy.position.set(x,.45,gateZ+.3);this.trackGroup.add(buoy);}
+        if (architecture.silhouette === 'reef') {
+          for (const x of [-2.25, 2.25]) {
+            const buoy = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 0.8, 10), new THREE.MeshStandardMaterial({ color: 0xf6aa53, roughness: 0.65 }));
+            buoy.position.set(x, 0.45, gateZ + 0.3);
+            this.trackGroup.add(buoy);
+          }
         }
 
         // Mount 3D Circuit Board elevated cleanly on the front face of the closed Gate doors
@@ -1350,13 +1519,13 @@ export class UnifiedWorldController {
 
           const armorMat = new THREE.MeshStandardMaterial({
             color: 0x334155,
-            roughness: 0.36,
-            metalness: 0.68
+            roughness: 0.34,
+            metalness: 0.72
           });
           const accentMat = new THREE.MeshStandardMaterial({
             color: 0x0f172a,
-            roughness: 0.48,
-            metalness: 0.55
+            roughness: 0.45,
+            metalness: 0.58
           });
           const visorMat = new THREE.MeshStandardMaterial({
             color: 0xfb7185,
@@ -1370,14 +1539,14 @@ export class UnifiedWorldController {
             emissive: 0x1e293b,
             emissiveIntensity: 0.25,
             roughness: 0.34,
-            metalness: 0.65
+            metalness: 0.68
           });
           const trimMat = new THREE.MeshStandardMaterial({
             color: 0xf59e0b,
             emissive: 0xd97706,
             emissiveIntensity: 0.45,
-            roughness: 0.32,
-            metalness: 0.5
+            roughness: 0.3,
+            metalness: 0.55
           });
 
           const coreGroup = new THREE.Group();
@@ -1388,11 +1557,19 @@ export class UnifiedWorldController {
           const crownRing = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.075, 8, 20), trimMat);
           crownRing.rotation.x = Math.PI / 2;
           crownRing.position.y = 0.54;
+          const crownSpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), visorMat);
+          crownSpire.position.y = 0.92;
           const visorEye = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), visorMat);
           visorEye.position.set(0, 0.04, 0.64);
           const visorBezel = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.055, 8, 18), accentMat);
           visorBezel.position.set(0, 0.04, 0.72);
-          coreGroup.add(bodyMesh, crownRing, visorEye, visorBezel);
+          coreGroup.add(bodyMesh, crownRing, crownSpire, visorEye, visorBezel);
+          for (const fx of [-0.92, 0.92]) {
+            const shoulderFin = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.92, 0.56, 2, 0.04), accentMat);
+            shoulderFin.position.set(fx, 0.18, -0.08);
+            shoulderFin.rotation.z = fx < 0 ? 0.22 : -0.22;
+            coreGroup.add(shoulderFin);
+          }
 
           const totalCores = Math.max(1, level.bossMeta?.coreCount ?? 3);
           const petals: THREE.Group[] = [];
@@ -1403,11 +1580,12 @@ export class UnifiedWorldController {
             const petalArm = new THREE.Group();
             petalArm.position.set(0, 0, 1.08);
             const shieldPlate = new THREE.Mesh(
-              new RoundedBoxGeometry(0.95, 0.72, 0.16, 2, 0.04),
+              new RoundedBoxGeometry(0.95, 0.74, 0.16, 2, 0.04),
               petalMat
             );
-            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.18), trimMat);
-            petalArm.add(shieldPlate, stripe);
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.1, 0.19), trimMat);
+            const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.82, 0.22), accentMat);
+            petalArm.add(shieldPlate, stripe, bracket);
             pivot.add(petalArm);
             bossGroup.add(pivot);
             petals.push(petalArm);
@@ -1431,23 +1609,23 @@ export class UnifiedWorldController {
     if (level.hazards && level.hazards.length > 0) {
       const hazPylonMat = new THREE.MeshStandardMaterial({
         color: 0x334155,
-        roughness: 0.42,
-        metalness: 0.68
+        roughness: 0.4,
+        metalness: 0.72
       });
       const hazCollarMat = new THREE.MeshStandardMaterial({
         color: 0xf59e0b,
-        roughness: 0.35,
-        metalness: 0.45
+        roughness: 0.32,
+        metalness: 0.5
       });
       const droneBodyMat = new THREE.MeshStandardMaterial({
         color: 0xe2e8f0,
-        roughness: 0.28,
-        metalness: 0.24
+        roughness: 0.26,
+        metalness: 0.28
       });
       const droneWingMat = new THREE.MeshStandardMaterial({
         color: 0x334155,
-        roughness: 0.4,
-        metalness: 0.65
+        roughness: 0.38,
+        metalness: 0.68
       });
       const droneVisorMat = new THREE.MeshStandardMaterial({
         color: 0xfb7185,
@@ -1471,7 +1649,7 @@ export class UnifiedWorldController {
           const capMats: THREE.MeshStandardMaterial[] = [];
           [-1.56, 1.56].forEach((px) => {
             const baseCollar = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.24, 0.28, 0.18, 12),
+              new THREE.CylinderGeometry(0.24, 0.3, 0.18, 8),
               hazCollarMat
             );
             baseCollar.position.set(px, 0.09, 0);
@@ -1480,6 +1658,8 @@ export class UnifiedWorldController {
               hazPylonMat
             );
             post.position.set(px, 0.92, 0);
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.15, 0.42), trimSteelMat);
+            fin.position.set(px + (px < 0 ? -0.14 : 0.14), 0.88, 0);
             const capMat = new THREE.MeshStandardMaterial({
               color: 0xfb7185,
               emissive: 0xe11d48,
@@ -1495,7 +1675,10 @@ export class UnifiedWorldController {
             );
             emitterCone.rotation.z = px < 0 ? -Math.PI / 2 : Math.PI / 2;
             emitterCone.position.set(px + (px < 0 ? 0.22 : -0.22), 0.96, 0);
-            barrierGroup.add(baseCollar, post, cap, emitterCone);
+            const lensCollar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 6, 14), trimSteelMat);
+            lensCollar.rotation.y = Math.PI / 2;
+            lensCollar.position.set(px + (px < 0 ? 0.18 : -0.18), 0.96, 0);
+            barrierGroup.add(baseCollar, post, fin, cap, emitterCone, lensCollar);
           });
           const thresholdStrip = new THREE.Mesh(
             new THREE.BoxGeometry(2.88, 0.03, 0.18),
@@ -1568,8 +1751,14 @@ export class UnifiedWorldController {
               droneWingMat
             );
             wing.position.set(wx, -0.02, 0);
-            podGroup.add(wing);
+            const thruster = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 6, 12), hazCollarMat);
+            thruster.rotation.x = Math.PI / 2;
+            thruster.position.set(wx, -0.1, 0);
+            podGroup.add(wing, thruster);
           });
+          const bellyRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 6, 14), trimSteelMat);
+          bellyRing.rotation.x = Math.PI / 2;
+          bellyRing.position.y = -0.28;
           const scanCone = new THREE.Mesh(
             new THREE.ConeGeometry(0.68, 1.05, 14, 1, true),
             new THREE.MeshBasicMaterial({
@@ -1590,7 +1779,7 @@ export class UnifiedWorldController {
           const bladeB = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.82), droneWingMat);
           rotorGroup.add(rotorRing, bladeA, bladeB);
 
-          podGroup.add(chassisPod, visorBand, scanCone, rotorGroup);
+          podGroup.add(chassisPod, visorBand, bellyRing, scanCone, rotorGroup);
           this.trackGroup.add(podGroup);
 
           this.dynamicHazardVisuals.set(haz.id, {
@@ -1654,35 +1843,55 @@ export class UnifiedWorldController {
     const boardW = 3.6;
     const cellSize = boardW / 5;
 
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.46, metalness: 0.75 });
     const frame = new THREE.Mesh(
       new RoundedBoxGeometry(boardW + 0.35, boardW + 0.35, 0.16, 2, 0.04),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.7 })
+      frameMat
     );
     frame.position.z = -0.08;
     this.circuitGroup.add(frame);
 
-    // Emitter gun on left row 2 with luminous aperture lens ring
+    const cornerGeo = new THREE.BoxGeometry(0.34, 0.34, 0.22);
+    const cornerMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.78 });
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const corner = new THREE.Mesh(cornerGeo, cornerMat);
+        corner.position.set(sx * (boardW * 0.5 + 0.06), sy * (boardW * 0.5 + 0.06), -0.04);
+        this.circuitGroup.add(corner);
+      }
+    }
+
+    // Emitter gun on left row 2 with cooling fins & luminous aperture lens ring
     const emitter = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.18, 0.35, 12),
+      new THREE.CylinderGeometry(0.14, 0.18, 0.38, 12),
       new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.5 })
     );
     emitter.rotation.z = Math.PI / 2;
     emitter.position.set(-boardW / 2 - 0.25, 0, 0.15);
+    const emitterShroud = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.18, 8), cornerMat);
+    emitterShroud.rotation.z = Math.PI / 2;
+    emitterShroud.position.set(-boardW / 2 - 0.32, 0, 0.15);
     const emitterAperture = new THREE.Mesh(
-      new THREE.TorusGeometry(0.14, 0.03, 8, 18),
+      new THREE.TorusGeometry(0.14, 0.032, 8, 18),
       new THREE.MeshBasicMaterial({ color: 0xa5f3fc })
     );
     emitterAperture.rotation.y = Math.PI / 2;
     emitterAperture.position.set(-boardW / 2 - 0.08, 0, 0.15);
-    this.circuitGroup.add(emitter, emitterAperture);
+    this.circuitGroup.add(emitter, emitterShroud, emitterAperture);
 
     const trace = traceCircuit(this.circuitGrid);
 
     const cellBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.45 });
-    const turretMountMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.72 });
-    const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.1, metalness: 0.95, emissive: 0x38bdf8, emissiveIntensity: 0.35 });
-    const splitterMat = new THREE.MeshPhysicalMaterial({ color: 0xa78bfa, roughness: 0.1, metalness: 0.3, clearcoat: 1.0, emissive: 0x7c3aed, emissiveIntensity: 0.5 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7, metalness: 0.5 });
+    const turretMountMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.34, metalness: 0.76 });
+    const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.08, metalness: 0.96, emissive: 0x38bdf8, emissiveIntensity: 0.35 });
+    const splitterMat = new THREE.MeshPhysicalMaterial({ color: 0xa78bfa, roughness: 0.08, metalness: 0.28, clearcoat: 1.0, emissive: 0x7c3aed, emissiveIntensity: 0.52 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.55 });
+    const coreSocketMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.75 });
+
+    const clipGeo = new THREE.BoxGeometry(0.12, 0.16, 0.28);
+    const finGeo = new THREE.BoxGeometry(cellSize * 0.62, 0.06, 0.08);
+    const coreBezelGeo = new THREE.TorusGeometry(cellSize * 0.28, 0.042, 8, 16);
+    const coreCrystalGeo = new THREE.OctahedronGeometry(cellSize * 0.22, 0);
 
     for (let r = 0; r < 5; r++) {
       const rowArr: THREE.Object3D[] = [];
@@ -1701,17 +1910,33 @@ export class UnifiedWorldController {
           holder.position.set(cx, cy, 0.18);
           holder.rotation.z = cell.rot === 0 ? Math.PI / 4 : -Math.PI / 4;
           const turretDisc = new THREE.Mesh(
-            new THREE.CylinderGeometry(cellSize * 0.3, cellSize * 0.34, 0.08, 16),
+            new THREE.CylinderGeometry(cellSize * 0.3, cellSize * 0.34, 0.08, 12),
             turretMountMat
           );
           turretDisc.rotation.x = Math.PI / 2;
           turretDisc.position.z = -0.07;
           const bar = new THREE.Mesh(
-            new RoundedBoxGeometry(cellSize * 0.74, 0.1, 0.24, 2, 0.02),
+            new RoundedBoxGeometry(cellSize * 0.72, 0.095, 0.24, 2, 0.02),
             cell.type === 'splitter' ? splitterMat : mirrorMat
           );
           bar.userData = { circuitRow: r, circuitCol: c };
           holder.add(turretDisc, bar);
+          // End retaining brackets make Mirror vs Splitter optics distinct and readable
+          for (const ex of [-cellSize * 0.34, cellSize * 0.34]) {
+            const clip = new THREE.Mesh(clipGeo, turretMountMat);
+            clip.position.set(ex, 0, 0);
+            clip.userData = { circuitRow: r, circuitCol: c };
+            holder.add(clip);
+          }
+          if (cell.type === 'mirror') {
+            const backing = new THREE.Mesh(
+              new THREE.BoxGeometry(cellSize * 0.64, 0.04, 0.2),
+              turretMountMat
+            );
+            backing.position.y = -0.045;
+            backing.userData = { circuitRow: r, circuitCol: c };
+            holder.add(backing);
+          }
           // Invisible generous click hitbox
           const hit = new THREE.Mesh(
             new THREE.BoxGeometry(cellSize * 0.92, cellSize * 0.92, 0.38),
@@ -1724,23 +1949,35 @@ export class UnifiedWorldController {
           rowArr.push(holder);
         } else if (cell.type === 'core') {
           const lit = Boolean(trace.litCores[`${r},${c}`]);
+          const coreSocket = new THREE.Group();
+          coreSocket.position.set(cx, cy, 0.16);
+          const bezel = new THREE.Mesh(coreBezelGeo, coreSocketMat);
           const orb = new THREE.Mesh(
-            new THREE.SphereGeometry(cellSize * 0.28, 16, 14),
+            coreCrystalGeo,
             new THREE.MeshStandardMaterial({
-              color: lit ? 0x34d399 : 0x334155,
+              color: lit ? 0x34d399 : 0x475569,
               emissive: lit ? 0x10b981 : 0x0f172a,
-              emissiveIntensity: lit ? 1.8 : 0.2,
-              roughness: 0.2
+              emissiveIntensity: lit ? 1.85 : 0.25,
+              roughness: 0.16,
+              metalness: 0.25
             })
           );
-          orb.position.set(cx, cy, 0.2);
-          this.circuitGroup.add(orb);
-          rowArr.push(orb);
+          orb.position.z = 0.06;
+          coreSocket.add(bezel, orb);
+          this.circuitGroup.add(coreSocket);
+          rowArr.push(coreSocket);
         } else if (cell.type === 'wall') {
-          const blk = new THREE.Mesh(new RoundedBoxGeometry(cellSize * 0.74, cellSize * 0.74, 0.26, 2, 0.03), wallMat);
-          blk.position.set(cx, cy, 0.16);
-          this.circuitGroup.add(blk);
-          rowArr.push(blk);
+          const wallGrp = new THREE.Group();
+          wallGrp.position.set(cx, cy, 0.16);
+          const blk = new THREE.Mesh(new RoundedBoxGeometry(cellSize * 0.74, cellSize * 0.74, 0.24, 2, 0.03), wallMat);
+          wallGrp.add(blk);
+          for (const fy of [-0.14, 0, 0.14]) {
+            const fin = new THREE.Mesh(finGeo, turretMountMat);
+            fin.position.set(0, fy, 0.14);
+            wallGrp.add(fin);
+          }
+          this.circuitGroup.add(wallGrp);
+          rowArr.push(wallGrp);
         } else {
           rowArr.push(pad);
         }
@@ -1857,24 +2094,57 @@ export class UnifiedWorldController {
       metalness: 0.88,
       roughness: 0.2
     });
+    const boltSocketMat = new THREE.MeshStandardMaterial({
+      color: 0x451a03,
+      metalness: 0.65,
+      roughness: 0.45
+    });
+    const frameSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      metalness: 0.75,
+      roughness: 0.38
+    });
     const barrierMat = new THREE.MeshStandardMaterial({ map: this.tex.hazard, roughness: 0.45 });
     const oilMat = new THREE.MeshStandardMaterial({ map: this.tex.mudTex, roughness: 0.14 });
+
+    const nutGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.16, 6);
+    const nutSocketGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.18, 6);
+    const nutRingGeo = new THREE.TorusGeometry(0.36, 0.03, 6, 12);
+    const barrierBeamGeo = new RoundedBoxGeometry(1.52, 0.38, 0.26, 2, 0.04);
+    const barrierLegGeo = new THREE.BoxGeometry(0.14, 0.88, 0.38);
+    const barrierBeaconGeo = new THREE.SphereGeometry(0.1, 8, 6);
+    const oilBaseGeo = new THREE.CylinderGeometry(0.84, 0.9, 0.07, 12);
+    const oilLobeGeo = new THREE.CylinderGeometry(0.45, 0.5, 0.08, 10);
 
     for (let i = 0; i < 22; i++) {
       const kind: RunnerEntity['kind'] = i < 14 ? 'bolt' : i < 19 ? 'barrier' : 'oil';
       const g = new THREE.Group();
       if (kind === 'bolt') {
-        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.18, 6), boltMat);
+        const nut = new THREE.Mesh(nutGeo, boltMat);
         nut.rotation.x = Math.PI / 2;
-        g.add(nut);
+        const socket = new THREE.Mesh(nutSocketGeo, boltSocketMat);
+        socket.rotation.x = Math.PI / 2;
+        const rim = new THREE.Mesh(nutRingGeo, boltMat);
+        g.add(nut, socket, rim);
       } else if (kind === 'barrier') {
-        const bar = new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.85, 0.45, 2, 0.05), barrierMat);
-        bar.position.y = 0.42;
-        g.add(bar);
+        const beamTop = new THREE.Mesh(barrierBeamGeo, barrierMat);
+        beamTop.position.y = 0.64;
+        const beamMid = new THREE.Mesh(barrierBeamGeo, barrierMat);
+        beamMid.position.y = 0.26;
+        g.add(beamTop, beamMid);
+        for (const lx of [-0.62, 0.62]) {
+          const leg = new THREE.Mesh(barrierLegGeo, frameSteelMat);
+          leg.position.set(lx, 0.44, 0);
+          const cap = new THREE.Mesh(barrierBeaconGeo, boltMat);
+          cap.position.set(lx, 0.92, 0);
+          g.add(leg, cap);
+        }
       } else {
-        const patch = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.08, 12), oilMat);
-        patch.position.y = 0.04;
-        g.add(patch);
+        const patch = new THREE.Mesh(oilBaseGeo, oilMat);
+        patch.position.y = 0.035;
+        const lobe = new THREE.Mesh(oilLobeGeo, oilMat);
+        lobe.position.set(0.48, 0.042, 0.32);
+        g.add(patch, lobe);
       }
       g.visible = false;
       this.runnerGroup.add(g);
@@ -3996,6 +4266,22 @@ export class UnifiedWorldController {
               SFX.chirpSad();
               this.cb.onActionFinish({ ...m });
             }
+          } else if (
+            ent.kind === 'oil' &&
+            m.surface === 'floor' &&
+            Math.abs(dz) < 0.85 &&
+            Math.abs(dx) < 0.95 &&
+            this.runnerBotY < 0.35
+          ) {
+            if (!info.hasTreads && m.turboTimer <= 0 && !m.shieldActive) {
+              const wobbleDir = dx >= 0 ? 1 : -1;
+              this.rig.injectImpact(0.38, 0.14, wobbleDir * 0.42);
+              this.cameraJuice.addImpulse(wobbleDir * 0.45, -0.25, 0, 0);
+              this.spawnSparks(ent.group.position.x, 0.18, ent.z, 0x38bdf8, 8);
+              SFX.jump();
+            }
+            this.respawnEntity(ent, this.botTrackZ - 54 - Math.random() * 40);
+            continue;
           }
 
           if (ent.z > this.botTrackZ + 12) {
@@ -4048,6 +4334,7 @@ export class UnifiedWorldController {
           ? getVillageGroundY(this.planetBotX, this.planetBotZ)
           : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         const airborne = this.planetBotY > groundHere + 0.14;
+        const wasGrounded = this.planetBotY <= groundHere + 0.08 && this.planetBotVy <= 0;
         const bogCheck = isVillage || isTide || isAqua || isCurrent || isRescue
           ? { inBog: false, bogId: null }
           : isPointInPlanetBog(this.planetBotX, this.planetBotZ);
@@ -4072,35 +4359,27 @@ export class UnifiedWorldController {
 
           const previous={x:this.planetBotX,z:this.planetBotZ};
           const canStepTo = (tx: number, tz: number): boolean => {
-            if(m.current)return currentMove(m.current,previous,{x:tx,z:tz},m.elapsedSeconds)!==null;
+            if(m.current){
+              if(Math.abs(tx)<1.68&&tz<-31.35)return false;
+              return currentMove(m.current,previous,{x:tx,z:tz},m.elapsedSeconds)!==null;
+            }
             if (isAqua) return !aquaBlocked(tx,tz);
             if (isTide) return true;
-            if (isRescue) return !isPointBlockedInRescue(tx,tz);
+            if (isRescue) return !isPointBlockedInRescue(tx,tz,0.62);
             if (isVillage) {
-              return !isPointBlockedInVillage(tx, tz, 0.52);
-            }
-            const targetGround = getPlanetGroundY(tx, tz);
-            if (targetGround > this.planetBotY + 0.48) return false;
-            if (pw) {
-              for (const bar of pw.barriers) {
-                if (!bar.active) continue;
-                const d = Math.hypot(tx - bar.x, tz - bar.z);
-                if (d < bar.radius + 0.52 && this.planetBotY < bar.y + 1.75) {
-                  return false;
-                }
-              }
+              return !isPointBlockedInVillage(tx, tz, 0.62);
             }
             return true;
           };
 
-          const candFull = clampPlanetPosition(this.planetBotX + stepX, this.planetBotZ + stepZ);
+          const candFull = clampPlanetPosition(this.planetBotX + stepX, this.planetBotZ + stepZ, pw ? 0.62 : 0);
           if (isVillage) {
             const moved = resolveVillageMove(
               this.planetBotX,
               this.planetBotZ,
               candFull.x,
               candFull.z,
-              0.52
+              0.62
             );
             this.planetBotX = moved.x;
             this.planetBotZ = moved.z;
@@ -4111,7 +4390,27 @@ export class UnifiedWorldController {
               candFull.x,
               candFull.z,
               this.planetBotY,
-              0.52
+              0.62
+            );
+            this.planetBotX = moved.x;
+            this.planetBotZ = moved.z;
+          } else if (isTide) {
+            const moved = resolveTideMove(this.planetBotX, this.planetBotZ, candFull.x, candFull.z, 0.62);
+            this.planetBotX = moved.x;
+            this.planetBotZ = moved.z;
+          } else if (isAqua) {
+            const moved = resolveAquaMove(this.planetBotX, this.planetBotZ, candFull.x, candFull.z);
+            this.planetBotX = moved.x;
+            this.planetBotZ = moved.z;
+          } else if (pw) {
+            const moved = resolvePlanetMove(
+              this.planetBotX,
+              this.planetBotZ,
+              candFull.x,
+              candFull.z,
+              this.planetBotY,
+              pw.barriers,
+              0.62
             );
             this.planetBotX = moved.x;
             this.planetBotZ = moved.z;
@@ -4179,7 +4478,15 @@ export class UnifiedWorldController {
         const groundNow = isRescue ? getRescueGroundY(this.planetBotX,this.planetBotZ) : isTide || isAqua || isCurrent ? 0 : isVillage
           ? getVillageGroundY(this.planetBotX, this.planetBotZ)
           : getPlanetGroundY(this.planetBotX, this.planetBotZ);
+        const groundDrop = this.planetBotY - groundNow;
         if(m.aqua){this.planetBotY=advanceAquaHeight(m.aqua,this.planetBotY,dt);this.planetBotVy=0;}
+        else if (wasGrounded && groundDrop >= -0.02 && groundDrop <= 0.28) {
+          // Hug continuous downward ramps and bridges smoothly instead of micro-bouncing
+          this.planetBotY = groundNow;
+          this.planetBotVy = 0;
+          this.planetJumpsUsed = 0;
+          m.doubleJumpReady = caps.hasThrusters;
+        }
         else if (this.planetBotY > groundNow || this.planetBotVy !== 0) {
           const prevVy = this.planetBotVy;
           this.planetBotY += this.planetBotVy * dt;
@@ -4189,6 +4496,15 @@ export class UnifiedWorldController {
             this.planetBotVy = 0;
             this.planetJumpsUsed = 0;
             m.doubleJumpReady = caps.hasThrusters;
+            if (pw) {
+              const safe = depenetratePlanetPosition(this.planetBotX, this.planetBotZ, this.planetBotY, pw.barriers, 0.62);
+              this.planetBotX = safe.x;
+              this.planetBotZ = safe.z;
+            } else if (isRescue) {
+              const safe = depenetrateRescuePosition(this.planetBotX, this.planetBotZ, this.planetBotY, 0.62);
+              this.planetBotX = safe.x;
+              this.planetBotZ = safe.z;
+            }
             if (prevVy < -3.2) {
               const strength = Math.min(1, Math.abs(prevVy) / 14);
               this.rig.injectImpact(0.8 * strength, 0.25 * strength, 0);

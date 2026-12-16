@@ -14,6 +14,7 @@ import {
   Navigation,
   Package,
   Play,
+  Sparkles,
   Star,
   Zap
 } from 'lucide-react';
@@ -28,8 +29,13 @@ import { getChapterJourneyMeta, getMissionPreviewMeta, getDestinationLandmark } 
 import { OceanDestinationArt } from './OceanDestinationArt';
 import type { StoryChapterId } from '../game/educationStrategy';
 import { CharacterVoiceButton } from './CharacterVoiceButton';
+import {
+  CHAPTER_ART_META,
+  ChapterArtBackdrop,
+  ChapterEmblemIcon,
+  MissionVisualIcon
+} from './ChapterVisuals';
 
-const landmarks = ['⚙️', '🏜️', '💎', '🏰', '⚡', '🌊'];
 const positions = [
   { x: 25, y: 17 },
   { x: 75, y: 17 },
@@ -68,8 +74,9 @@ export function AdventureMap({
   const completed = model.completedMissions;
   const next = model.chapters.flatMap((c) => c.missions).find((m) => m.id === model.recommendedMissionId);
 
+  const chapterId = chapter.id as StoryChapterId;
   const chapterMeta = getChapterJourneyMeta(
-    chapter.id as StoryChapterId,
+    chapterId,
     chapter.missions.map((m) => m.id),
     save
   );
@@ -102,7 +109,7 @@ export function AdventureMap({
     getMissionObjectiveLabel(level),
     missionMeta.spatialLabel ? `${missionMeta.spatialLabel}, start directly in the 3D world.` : '',
     !oceanSpatial && (laserCount > 0 || droneCount > 0) ? 'Watch for moving hazards along the route.' : '',
-    !oceanSpatial && missionMeta.surveyStations.length > 0 ? 'Use WAIT at the marked survey decks.' : ''
+    !oceanSpatial && missionMeta.surveyStations.length > 0 ? 'Use WAIT at the marked survey stations.' : ''
   ].filter(Boolean);
 
   return (
@@ -111,25 +118,36 @@ export function AdventureMap({
       aria-label="Adventure world map"
       className="space-y-2.5 rounded-2xl bg-slate-950 p-2.5 sm:p-3"
     >
-      {/* Top Progress Header */}
+      {/* Top Visual Progress Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex items-baseline gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-black tracking-tight text-white">Your Journey</h3>
-            <span className="tabular text-xs font-bold text-sky-200">
-              {completed}/{model.totalMissions} missions
+            <span className="tabular inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-xs font-black text-sky-200">
+              <Bot className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              {completed}/{model.totalMissions}
+            </span>
+            <span
+              className="inline-flex items-center gap-2 text-[11px] font-bold text-slate-300"
+              aria-label="Levels 1 to 8 unlock in order; Levels 9 to 24 are open anytime"
+            >
+              <span className="inline-flex items-center gap-0.5 text-sky-300">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                1–8
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-emerald-300">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                9–24
+              </span>
             </span>
           </div>
-          <p className="truncate text-[11px] font-medium text-slate-300">
-            Story Core (1–8 · Sequential) · Open Chapters (9–24 · Play Any)
-          </p>
         </div>
         <CharacterVoiceButton
           id="adventure_map_voice"
           text={
             next && completed < model.totalMissions
-              ? `Your next mission is ${next.name}. Story Core unlocks step by step, and Open Chapters 9 through 24 are ready anytime.`
-              : 'All worlds open! Choose any mission to explore or replay.'
+              ? `Hey, next up is ${next.name}! Chapters 1 to 8 unlock step by step, and worlds 9 to 24 are open anytime you wanna jump in!`
+              : 'Whoa, all the worlds are open! Pick any adventure you want to play!'
           }
           muted={muted}
         />
@@ -150,11 +168,11 @@ export function AdventureMap({
         />
       </div>
 
-      {/* Connected 6-Chapter Route */}
+      {/* Connected 6-Chapter Illustrated World Route */}
       <div
         data-testid="connected-chapter-journey"
         aria-label="Six connected chapter destinations"
-        className="relative isolate h-[312px] overflow-hidden rounded-2xl border border-sky-800/80 bg-gradient-to-br from-sky-950 via-slate-900 to-teal-950 sm:h-[336px]"
+        className="relative isolate h-[348px] overflow-hidden rounded-2xl border border-sky-800/80 bg-gradient-to-br from-sky-950 via-slate-900 to-teal-950 sm:h-[372px]"
       >
         <svg
           viewBox="0 0 100 100"
@@ -189,10 +207,12 @@ export function AdventureMap({
 
         {chapters.map((ch, i) => {
           const p = positions[i];
+          const chId = ch.id as StoryChapterId;
+          const art = CHAPTER_ART_META[chId];
           const done = ch.missions.filter((m) => m.stars > 0).length;
           const here = ch.missions.some((m) => m.id === current);
           const chMeta = getChapterJourneyMeta(
-            ch.id as StoryChapterId,
+            chId,
             ch.missions.map((m) => m.id),
             save
           );
@@ -206,8 +226,8 @@ export function AdventureMap({
               onClick={() => chooseChapter(ch.id)}
               aria-pressed={isSelected}
               aria-label={`Chapter ${ch.id}, ${ch.title}, ${chMeta.progressionLabel}, ${done} of ${ch.missions.length} complete${here ? ', next mission' : ''}`}
-              className={`absolute flex w-[42%] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 rounded-xl border-2 bg-slate-950/95 px-2 py-1.5 text-center transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-white sm:w-[40%] ${
-                isSelected ? 'shadow-lg shadow-sky-950/70' : ''
+              className={`group absolute flex h-[88px] w-[44%] -translate-x-1/2 -translate-y-1/2 flex-col justify-between overflow-hidden rounded-2xl border-2 bg-slate-950 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-white sm:h-[94px] sm:w-[41%] ${
+                isSelected ? 'ring-2 ring-white/80 shadow-xl shadow-sky-950/80' : ''
               }`}
               style={{
                 left: p.x + '%',
@@ -215,83 +235,100 @@ export function AdventureMap({
                 borderColor: isSelected ? ch.accent : allDone ? '#34d399' : '#475569'
               }}
             >
-              <div className="flex w-full items-center justify-center gap-1">
-                <span aria-hidden="true" className="text-base leading-none sm:text-lg">
-                  {landmarks[i]}
-                </span>
-                <span className="truncate text-[11px] font-black text-white">
-                  Ch.{ch.id} · {chMeta.shortTitle}
-                </span>
-              </div>
-              <span className="tabular flex items-center gap-1 text-[10px] font-bold text-slate-300">
+              <ChapterArtBackdrop
+                chapterId={chId}
+                alt={art.shortName}
+                className="pointer-events-none absolute inset-0"
+              />
+
+              {/* Top Badges: Chapter # + Progression Icon + Bot/Done */}
+              <div className="relative z-10 flex w-full items-center justify-between gap-1 px-2 pt-1.5">
                 <span
-                  className={
-                    chMeta.progressionKind === 'core' ? 'text-sky-300' : 'text-emerald-300'
-                  }
+                  className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[10px] font-black backdrop-blur-xs ${art.badgeClass}`}
                 >
-                  {chMeta.progressionLabel}
+                  <ChapterEmblemIcon chapterId={chId} className="h-3 w-3" />
+                  <span>{ch.id}</span>
                 </span>
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-0.5 font-black text-sky-100">
+                <span className="tabular inline-flex items-center gap-1 rounded-lg bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-black text-white">
+                  {chMeta.progressionKind === 'core' ? (
+                    <Lock className="h-2.5 w-2.5 text-sky-300" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-2.5 w-2.5 text-emerald-300" aria-hidden="true" />
+                  )}
                   {here && <Bot className="h-3 w-3 text-amber-300" aria-hidden="true" />}
-                  {done}/{ch.missions.length}
+                  <span>
+                    {done}/{ch.missions.length}
+                  </span>
                   {allDone && <Check className="h-3 w-3 text-emerald-300" aria-hidden="true" />}
                 </span>
-              </span>
+              </div>
+
+              {/* Bottom World Title */}
+              <div className="relative z-10 px-2 pb-1.5">
+                <span className="block truncate text-xs font-black text-white drop-shadow">
+                  {chMeta.shortTitle}
+                </span>
+              </div>
             </button>
           );
         })}
       </div>
 
-      {/* Active Chapter Stop Header */}
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-0.5">
-        <h4 className="min-w-0 truncate text-sm font-black text-white">{chapter.title}</h4>
-        <div className="tabular flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-slate-300">
-          <span
-            className={
-              chapterMeta.progressionKind === 'core' ? 'text-sky-300' : 'text-emerald-300'
-            }
-          >
-            {chapterMeta.progressionLabel}
-          </span>
-          {chapterMeta.factCardsTotal > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 text-emerald-200">
-                <BookOpen className="h-3 w-3" aria-hidden="true" />
-                {chapterMeta.factCardsEarned}/{chapterMeta.factCardsTotal} STEM
+      {/* Selected Chapter Visual Banner */}
+      <div className="relative overflow-hidden rounded-xl border border-slate-700/80">
+        <ChapterArtBackdrop chapterId={chapterId} className="h-14 w-full" />
+        <div className="absolute inset-0 flex items-center justify-between gap-2 px-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${CHAPTER_ART_META[chapterId].badgeClass}`}
+            >
+              <ChapterEmblemIcon chapterId={chapterId} className="h-4 w-4" />
+            </span>
+            <h4 className="min-w-0 truncate text-sm font-black text-white drop-shadow">
+              {chapter.title}
+            </h4>
+          </div>
+          <div className="tabular flex shrink-0 items-center gap-1.5 text-[11px] font-black">
+            {chapterMeta.factCardsTotal > 0 && (
+              <span
+                aria-label={`${chapterMeta.factCardsEarned} of ${chapterMeta.factCardsTotal} STEM cards`}
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-950/85 px-2 py-1 text-emerald-200"
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                {chapterMeta.factCardsEarned}/{chapterMeta.factCardsTotal}
               </span>
-            </>
-          )}
-          {chapterMeta.bonusStarsTotal > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 text-amber-200">
-                <Award className="h-3 w-3" aria-hidden="true" />
-                {chapterMeta.bonusStarsEarned}/{chapterMeta.bonusStarsTotal} Bonus
+            )}
+            {chapterMeta.bonusStarsTotal > 0 && (
+              <span
+                aria-label={`${chapterMeta.bonusStarsEarned} of ${chapterMeta.bonusStarsTotal} bonus stars`}
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-950/85 px-2 py-1 text-amber-200"
+              >
+                <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                {chapterMeta.bonusStarsEarned}/{chapterMeta.bonusStarsTotal}
               </span>
-            </>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Mission Stops */}
+      {/* Visual Mission Stops */}
       <div className="flex items-center gap-1" aria-label="Chapter mission stops">
         {chapter.missions.map((m, i) => {
-          const stopLevel = getLevelById(m.id);
-          const stopSpatial = stopLevel ? requiresSpatialExpedition(stopLevel) : false;
+          const stopLevel = getLevelById(m.id)!;
+          const stopSpatial = requiresSpatialExpedition(stopLevel);
+          const isSelectedStop = mission.id === m.id;
           return (
             <React.Fragment key={m.id}>
               {i > 0 && <span className="h-0.5 flex-1 bg-slate-700" aria-hidden="true" />}
               <button
                 type="button"
-                aria-pressed={mission.id === m.id}
+                aria-pressed={isSelectedStop}
                 aria-label={`Mission ${m.id}: ${m.name}, ${m.unlocked ? m.stars + ' stars' : 'locked'}${stopSpatial ? ', 3D adventure' : ''}`}
                 onClick={() => setSelectedMission(m.id)}
                 className={
-                  'tabular relative flex min-h-12 min-w-11 flex-col items-center justify-center rounded-xl border-2 px-1 text-xs font-black transition-colors duration-150 ' +
-                  (mission.id === m.id
-                    ? 'border-sky-300 bg-sky-900 text-white'
+                  'tabular relative flex min-h-14 min-w-12 flex-col items-center justify-center gap-0.5 rounded-xl border-2 px-1.5 py-1 text-xs font-black transition-colors duration-150 ' +
+                  (isSelectedStop
+                    ? 'border-sky-300 bg-sky-900/90 text-white shadow-md shadow-sky-950'
                     : 'border-slate-700 bg-slate-800/95 text-slate-200 hover:border-slate-500')
                 }
               >
@@ -303,88 +340,87 @@ export function AdventureMap({
                 )}
                 {!m.unlocked ? (
                   <Lock className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                ) : m.stars > 0 ? (
-                  <Check className="h-4 w-4 text-emerald-300" aria-hidden="true" />
-                ) : m.id === current ? (
-                  <Bot className="h-4 w-4 text-amber-300" aria-hidden="true" />
                 ) : (
-                  <Flag className="h-4 w-4 text-sky-200" aria-hidden="true" />
+                  <MissionVisualIcon level={stopLevel} size="sm" />
                 )}
-                {m.id}
+                <span className="flex items-center gap-0.5 leading-none">
+                  <span>{m.id}</span>
+                  {m.stars > 0 && (
+                    <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+                  )}
+                  {m.id === current && m.stars === 0 && (
+                    <Bot className="h-3 w-3 text-amber-300" aria-hidden="true" />
+                  )}
+                </span>
               </button>
             </React.Fragment>
           );
         })}
       </div>
 
-      {/* Selected Mission Preview */}
+      {/* Selected Mission Visual Preview */}
       <div
         data-testid="selected-mission-preview"
         className="space-y-2 rounded-xl border border-slate-700/90 bg-slate-900 p-2.5 sm:p-3"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <h4 className="truncate font-black text-white">
-              Level {mission.id} · {mission.name}
-            </h4>
-            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-sky-200">
-              <span>{world.name}</span>
-              <span aria-hidden="true">·</span>
-              <span>{getDestinationLandmark(level)}</span>
-              <span aria-hidden="true">·</span>
-              <span
-                className={
-                  missionMeta.progressionKind === 'core' ? 'text-sky-300' : 'text-emerald-300'
-                }
-              >
-                {missionMeta.progressionKind === 'core' ? 'Story Core' : 'Open Play'}
-              </span>
-              {missionMeta.spatialLabel && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-emerald-300">
-                    <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-sky-400/50 bg-slate-950/90">
+              <MissionVisualIcon level={level} size="md" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <h4 className="truncate font-black text-white">
+                Level {mission.id} · {mission.name}
+              </h4>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-sky-200">
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-1.5 py-0.5">
+                  <Flag className="h-3 w-3 text-sky-300" aria-hidden="true" />
+                  {world.name}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-1.5 py-0.5 text-slate-200">
+                  {getDestinationLandmark(level)}
+                </span>
+                {missionMeta.spatialLabel && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-950/80 px-1.5 py-0.5 text-emerald-300">
+                    <Compass className="h-3 w-3" aria-hidden="true" />
                     {missionMeta.spatialLabel}
                   </span>
-                </>
-              )}
-              {missionMeta.directDrive && !oceanSpatial && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
-                    <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-                    Direct Drive
+                )}
+                {missionMeta.directDrive && !oceanSpatial && (
+                  <span
+                    aria-label="Direct Drive"
+                    className="inline-flex items-center gap-1 rounded-md bg-cyan-950/80 px-1.5 py-0.5 text-cyan-200"
+                  >
+                    <Navigation className="h-3 w-3" aria-hidden="true" />
+                    3D Drive
                   </span>
-                </>
-              )}
-              {laserCount > 0 && !oceanSpatial && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-rose-300">
-                    <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                    {laserCount} Laser {laserCount === 1 ? 'Gate' : 'Gates'}
+                )}
+                {laserCount > 0 && !oceanSpatial && (
+                  <span
+                    aria-label={`${laserCount} laser gates`}
+                    className="inline-flex items-center gap-1 rounded-md bg-rose-950/80 px-1.5 py-0.5 text-rose-300"
+                  >
+                    <Zap className="h-3 w-3" aria-hidden="true" />×{laserCount}
                   </span>
-                </>
-              )}
-              {droneCount > 0 && !oceanSpatial && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-amber-300">
-                    <Bot className="h-3.5 w-3.5" aria-hidden="true" />
-                    {droneCount} Patrol {droneCount === 1 ? 'Drone' : 'Drones'}
+                )}
+                {droneCount > 0 && !oceanSpatial && (
+                  <span
+                    aria-label={`${droneCount} patrol drones`}
+                    className="inline-flex items-center gap-1 rounded-md bg-amber-950/80 px-1.5 py-0.5 text-amber-300"
+                  >
+                    <Bot className="h-3 w-3" aria-hidden="true" />×{droneCount}
                   </span>
-                </>
-              )}
-              {missionMeta.surveyStations.length > 0 && !oceanSpatial && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-cyan-300">
-                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                    {missionMeta.surveyStations.length} Survey Decks
+                )}
+                {missionMeta.surveyStations.length > 0 && !oceanSpatial && (
+                  <span
+                    aria-label={`${missionMeta.surveyStations.length} stations`}
+                    className="inline-flex items-center gap-1 rounded-md bg-cyan-950/80 px-1.5 py-0.5 text-cyan-300"
+                  >
+                    <Eye className="h-3 w-3" aria-hidden="true" />×{missionMeta.surveyStations.length}
                   </span>
-                </>
-              )}
-            </p>
+                )}
+              </div>
+            </div>
           </div>
           <CharacterVoiceButton
             id={'journey_goal_' + mission.id}
@@ -409,18 +445,17 @@ export function AdventureMap({
               ) : (
                 <Gem className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
               )}
-              <span className="min-w-0 break-words leading-snug">
-                {missionMeta.spatialLabel} · Explore directly in 3D world
-              </span>
+              <span className="min-w-0 break-words leading-snug">{missionMeta.spatialLabel}</span>
             </div>
-            <span className="tabular shrink-0 text-amber-300">
-              {missionMeta.firstClearBolts ? `+${missionMeta.firstClearBolts} Bolts` : 'Cleared'}
+            <span className="tabular inline-flex shrink-0 items-center gap-1 text-amber-300">
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              {missionMeta.firstClearBolts ? `+${missionMeta.firstClearBolts}` : '✓'}
             </span>
           </div>
         ) : (
           <div
             className="flex gap-0.5 overflow-x-auto py-0.5"
-            aria-label="Actual mission track preview"
+            aria-label="Mission track preview"
           >
             {level.track.map((tile, i) => {
               const hasLaser = laserTileSet.has(i);
@@ -483,47 +518,45 @@ export function AdventureMap({
           </div>
         )}
 
-        {/* Existing Rewards & Stars Summary (Zero-Pill) */}
+        {/* Visual Rewards & Stars Footer */}
         <div className="tabular flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span>
-              {requiresSpatialExpedition(level)
-                ? '3D adventure'
-                : `${level.track.length - 1} track steps`}{' '}
-              · {mission.stars}/3 stars
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
             {missionMeta.factCard && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span
-                  className={
-                    missionMeta.factCard.unlocked ? 'text-emerald-300' : 'text-sky-200'
-                  }
-                >
-                  STEM Card: {missionMeta.factCard.title}
-                  {missionMeta.factCard.unlocked ? ' ✓' : ''}
-                </span>
-              </>
+              <span
+                className={`inline-flex items-center gap-1 rounded-md bg-slate-800/90 px-2 py-0.5 font-bold ${
+                  missionMeta.factCard.unlocked ? 'text-emerald-300' : 'text-sky-200'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                {missionMeta.factCard.title}
+                {missionMeta.factCard.unlocked ? ' ✓' : ''}
+              </span>
             )}
-            {!missionMeta.factCard && typeof save.totalBolts === 'number' && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-amber-200">{save.totalBolts} Workshop Bolts</span>
-              </>
+            {typeof save.totalBolts === 'number' && (
+              <span
+                aria-label={`${save.totalBolts} Workshop Bolts`}
+                className="inline-flex items-center gap-1 rounded-md bg-slate-800/90 px-2 py-0.5 font-bold text-amber-200"
+              >
+                <Zap className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
+                {save.totalBolts}
+              </span>
             )}
           </div>
-          <span className="flex items-center gap-0.5" aria-hidden="true">
+          <span
+            className="flex items-center gap-0.5"
+            aria-label={`${mission.stars} of 3 stars`}
+          >
             {[1, 2, 3].map((n) => (
               <Star
                 key={n}
                 className={
-                  'h-3.5 w-3.5 ' +
+                  'h-4 w-4 ' +
                   (n <= mission.stars ? 'fill-amber-300 text-amber-300' : 'text-slate-600')
                 }
               />
             ))}
             {missionMeta.bonusStarEarned && (
-              <Award className="ml-0.5 h-3.5 w-3.5 text-amber-300" />
+              <Award className="ml-0.5 h-4 w-4 text-amber-300" aria-hidden="true" />
             )}
           </span>
         </div>
@@ -537,7 +570,7 @@ export function AdventureMap({
         >
           {mission.unlocked ? <Play className="h-5 w-5 fill-current" /> : <Lock className="h-5 w-5" />}
           {!mission.unlocked
-            ? `Locked · Complete Level ${Math.max(1, mission.id - 1)}`
+            ? `Locked · Level ${Math.max(1, mission.id - 1)}`
             : mission.stars > 0
               ? 'Replay Mission'
               : 'Start Mission'}

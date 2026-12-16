@@ -86,7 +86,7 @@ export const CHARACTER_VOCAL_PROFILES: Record<BotCharacterId, CharacterVocalProf
     vibratoDepthScale: 1.0,
     sparkleGain: 0.2,
     warmthCutoffHz: 4400,
-    voiceKeywords: ['samantha', 'karen', 'daniel', 'natural', 'google us english'],
+    voiceKeywords: ['ana', 'maisie', 'emma', 'ava', 'samantha', 'aria', 'google us english', 'natural'],
     ttsRateOffset: 0,
     ttsPitchOffset: 0
   },
@@ -98,9 +98,9 @@ export const CHARACTER_VOCAL_PROFILES: Record<BotCharacterId, CharacterVocalProf
     vibratoDepthScale: 1.05,
     sparkleGain: 0.25,
     warmthCutoffHz: 4800,
-    voiceKeywords: ['aria', 'jenny', 'libby', 'victoria', 'samantha'],
-    ttsRateOffset: 0.03,
-    ttsPitchOffset: 0.06
+    voiceKeywords: ['ana', 'maisie', 'jenny', 'aria', 'libby', 'samantha', 'natural'],
+    ttsRateOffset: 0.02,
+    ttsPitchOffset: 0.03
   },
   nova: {
     id: 'nova',
@@ -110,9 +110,9 @@ export const CHARACTER_VOCAL_PROFILES: Record<BotCharacterId, CharacterVocalProf
     vibratoDepthScale: 1.12,
     sparkleGain: 0.34,
     warmthCutoffHz: 5200,
-    voiceKeywords: ['victoria', 'serena', 'kate', 'aria', 'google uk english female'],
-    ttsRateOffset: -0.01,
-    ttsPitchOffset: 0.08
+    voiceKeywords: ['zoe', 'ava', 'serena', 'sonia', 'aria', 'google uk english female', 'natural'],
+    ttsRateOffset: 0,
+    ttsPitchOffset: 0.04
   },
   robobuddy: {
     id: 'robobuddy',
@@ -122,9 +122,9 @@ export const CHARACTER_VOCAL_PROFILES: Record<BotCharacterId, CharacterVocalProf
     vibratoDepthScale: 0.92,
     sparkleGain: 0.16,
     warmthCutoffHz: 3950,
-    voiceKeywords: ['alex', 'fred', 'daniel', 'guy', 'google us english'],
-    ttsRateOffset: -0.02,
-    ttsPitchOffset: -0.05
+    voiceKeywords: ['guy', 'ryan', 'daniel', 'matthew', 'google us english', 'natural'],
+    ttsRateOffset: -0.01,
+    ttsPitchOffset: -0.02
   },
   learnbot: {
     id: 'learnbot',
@@ -134,9 +134,9 @@ export const CHARACTER_VOCAL_PROFILES: Record<BotCharacterId, CharacterVocalProf
     vibratoDepthScale: 1.05,
     sparkleGain: 0.3,
     warmthCutoffHz: 5000,
-    voiceKeywords: ['jenny', 'samantha', 'karen', 'natural', 'aria'],
+    voiceKeywords: ['jenny', 'emma', 'samantha', 'karen', 'aria', 'natural'],
     ttsRateOffset: 0.01,
-    ttsPitchOffset: 0.05
+    ttsPitchOffset: 0.02
   },
   sparkpure: {
     id: 'sparkpure',
@@ -146,9 +146,9 @@ export const CHARACTER_VOCAL_PROFILES: Record<BotCharacterId, CharacterVocalProf
     vibratoDepthScale: 0.98,
     sparkleGain: 0.28,
     warmthCutoffHz: 4650,
-    voiceKeywords: ['samantha', 'aria', 'daniel', 'natural'],
+    voiceKeywords: ['samantha', 'aria', 'ava', 'ana', 'natural'],
     ttsRateOffset: 0.01,
-    ttsPitchOffset: 0.02
+    ttsPitchOffset: 0.01
   },
   sparkhero: {
     id: 'sparkhero',
@@ -158,9 +158,9 @@ export const CHARACTER_VOCAL_PROFILES: Record<BotCharacterId, CharacterVocalProf
     vibratoDepthScale: 1.08,
     sparkleGain: 0.32,
     warmthCutoffHz: 4950,
-    voiceKeywords: ['daniel', 'alex', 'samantha', 'google us english'],
-    ttsRateOffset: 0.02,
-    ttsPitchOffset: 0.04
+    voiceKeywords: ['ryan', 'daniel', 'guy', 'samantha', 'google us english', 'natural'],
+    ttsRateOffset: 0.01,
+    ttsPitchOffset: 0.02
   }
 };
 
@@ -172,9 +172,9 @@ export const DRONE_VOCAL_PROFILE: CharacterVocalProfile = {
   vibratoDepthScale: 0.85,
   sparkleGain: 0.36,
   warmthCutoffHz: 5600,
-  voiceKeywords: ['aria', 'jenny'],
-  ttsRateOffset: 0.04,
-  ttsPitchOffset: 0.1
+  voiceKeywords: ['ana', 'aria', 'jenny', 'natural'],
+  ttsRateOffset: 0.02,
+  ttsPitchOffset: 0.04
 };
 
 export function getCharacterVocalProfile(charId?: BotCharacterId | null): CharacterVocalProfile {

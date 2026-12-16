@@ -151,16 +151,18 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           ? 2
           : 3;
 
+  const splitCompassRowOnMobile = Boolean(campaignTitle) && !isArcadeCrater;
+
   return (
     <div
       data-testid="planet-adventure-hud"
-      className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2 pt-[max(3.6rem,calc(env(safe-area-inset-top)+3.25rem))] sm:px-4 sm:pt-14"
+      className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2 pt-[max(3.85rem,calc(env(safe-area-inset-top)+3.4rem))] sm:px-4 sm:pt-15"
     >
       <div className="flex flex-col items-center gap-1">
       {/* Compact Icon-First Top Expedition Bar */}
-      <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
+      <div className="flex max-w-full flex-wrap items-center justify-center gap-1 sm:gap-1.5">
         {campaignTitle && (
-          <div className="flex h-8 items-center gap-1.5 rounded-xl border border-emerald-400/70 bg-slate-950/92 px-2.5 text-[11px] font-black text-emerald-200 shadow-md sm:h-9">
+          <div className={`${splitCompassRowOnMobile ? 'max-sm:order-1 ' : ''}flex h-8 items-center gap-1.5 rounded-xl border border-emerald-400/70 bg-slate-950/92 px-2 text-[11px] font-black text-emerald-200 shadow-md sm:h-9 sm:px-2.5`}>
             <span className="truncate max-w-[140px] sm:max-w-none">
               {campaignTitle}{directEntry?'':' · 2/2'}
             </span>
@@ -210,7 +212,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           </div>
         )}
         {metrics.current && (
-          <div className="flex h-8 items-center gap-1.5 rounded-xl border border-cyan-400 bg-slate-900/94 px-2.5 text-xs font-black text-cyan-100 shadow-md sm:h-9">
+          <div className={`${splitCompassRowOnMobile ? 'max-sm:order-2 ' : ''}flex h-8 items-center gap-1.5 rounded-xl border border-cyan-400 bg-slate-900/94 px-2 text-xs font-black text-cyan-100 shadow-md sm:h-9 sm:px-2.5`}>
             <span>{metrics.current.crossed.length}/3</span>
             <span className="text-slate-500">·</span>
             <span className={metrics.currentOpen ? 'text-emerald-300' : 'text-amber-300'}>
@@ -226,7 +228,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
         {metrics.aqua && (
           <div
             aria-live="polite"
-            className="flex h-8 items-center gap-1.5 rounded-xl border border-cyan-400 bg-slate-900/94 px-2.5 text-xs font-black text-cyan-100 shadow-md sm:h-9"
+            className={`${splitCompassRowOnMobile ? 'max-sm:order-2 ' : ''}flex h-8 items-center gap-1.5 rounded-xl border border-cyan-400 bg-slate-900/94 px-2 text-xs font-black text-cyan-100 shadow-md sm:h-9 sm:px-2.5`}
           >
             <span>{metrics.aqua.active ? 'Aqua' : 'Rover'}</span>
             <span className="text-slate-500">·</span>
@@ -239,7 +241,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
         {metrics.tide && (
           <div
             aria-live="polite"
-            className="flex h-8 items-center gap-1 rounded-xl border border-cyan-400 bg-slate-900/94 px-2.5 text-xs font-black text-cyan-100 shadow-md sm:h-9"
+            className={`${splitCompassRowOnMobile ? 'max-sm:order-2 ' : ''}flex h-8 items-center gap-1 rounded-xl border border-cyan-400 bg-slate-900/94 px-2 text-xs font-black text-cyan-100 shadow-md sm:h-9 sm:px-2.5`}
           >
             <Gem className="h-3.5 w-3.5 text-cyan-300" />
             <span>{metrics.tide.scanned.length}/5</span>
@@ -249,7 +251,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
         {metrics.supply && (
           <div
             aria-live="polite"
-            className="flex h-8 items-center gap-1.5 rounded-xl border border-sky-400 bg-slate-900/94 px-2.5 text-xs font-black text-sky-100 shadow-md sm:h-9"
+            className={`${splitCompassRowOnMobile ? 'max-sm:order-2 ' : ''}flex h-8 items-center gap-1.5 rounded-xl border border-sky-400 bg-slate-900/94 px-2 text-xs font-black text-sky-100 shadow-md sm:h-9 sm:px-2.5`}
           >
             <Package className="h-3.5 w-3.5 text-sky-300" />
             <span>{metrics.supply.delivered.length}/2</span>
@@ -269,7 +271,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
         {metrics.rescuePhase && (
           <div
             aria-label={`Rescue step ${rescueStepIndex + 1} of 4`}
-            className="flex h-8 items-center gap-1 rounded-xl border border-violet-400/80 bg-slate-900/94 px-2 shadow-md sm:h-9"
+            className={`${splitCompassRowOnMobile ? 'max-sm:order-2 ' : ''}flex h-8 items-center gap-1 rounded-xl border border-violet-400/80 bg-slate-900/94 px-1.5 shadow-md sm:h-9 sm:px-2`}
           >
             {[0, 1, 2, 3].map((idx) => (
               <span
@@ -296,11 +298,13 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           </div>
         )}
 
+        {splitCompassRowOnMobile && <div className="basis-full sm:hidden max-sm:order-4" aria-hidden="true" />}
+
         <div
           data-testid="planet-waypoint-compass"
           aria-label={`${metrics.objectiveLabel} ${metrics.objectiveDistance} meters. ${journey.action}. ${journey.completed} of ${journey.total} objectives complete.`}
           title={metrics.objectiveLabel}
-          className="flex h-8 items-center gap-1.5 rounded-xl border-2 border-teal-400/80 bg-slate-900/94 px-2 text-xs font-black text-teal-200 shadow-md tabular-nums sm:h-9 sm:px-2.5"
+          className={`${splitCompassRowOnMobile ? 'max-sm:order-5 ' : ''}flex h-8 items-center gap-1.5 rounded-xl border-2 border-teal-400/80 bg-slate-900/94 px-2 text-xs font-black text-teal-200 shadow-md tabular-nums sm:h-9 sm:px-2.5`}
         >
           <Compass className="h-3.5 w-3.5 text-teal-300 sm:h-4 sm:w-4" />
           <span
@@ -324,7 +328,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
             aria-label="Ask companion for a hint"
             aria-expanded={hintOpen}
             onClick={() => setHintOpen(open => !open)}
-            className="pointer-events-auto flex h-8 min-w-8 items-center justify-center rounded-xl border border-violet-400/80 bg-slate-900/94 px-2 text-xs font-black text-violet-200 shadow-md sm:h-9"
+            className={`${splitCompassRowOnMobile ? 'max-sm:order-3 ' : ''}pointer-events-auto flex h-8 min-w-8 items-center justify-center rounded-xl border border-violet-400/80 bg-slate-900/94 px-2 text-xs font-black text-violet-200 shadow-md sm:h-9`}
           >
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -351,7 +355,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           data-testid="planet-exit-btn"
           onClick={onExit}
           aria-label={campaignTitle ? 'Switch to coding challenge' : 'Exit to Game Room'}
-          className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-xl border-2 border-slate-600 bg-slate-900/94 text-rose-300 shadow-md hover:border-rose-400 active:scale-95 sm:h-9 sm:w-9"
+          className={`${splitCompassRowOnMobile ? 'max-sm:order-3 ' : ''}pointer-events-auto flex h-8 w-8 items-center justify-center rounded-xl border-2 border-slate-600 bg-slate-900/94 text-rose-300 shadow-md hover:border-rose-400 active:scale-95 sm:h-9 sm:w-9`}
         >
           <LogOut className="h-4 w-4" />
         </button>

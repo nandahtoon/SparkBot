@@ -589,19 +589,32 @@ export function createSupplyScene(
   group.add(depotGroup);
 
   // Interactive Cargo Crates sitting on the Depot Plinth edge
+  const addCrateFrame = (crate: THREE.Group, trimMat: THREE.Material) => {
+    for (const cx of [-0.34, 0.34]) {
+      addBox(crate, 0.1, 0.66, 0.76, trimMat, cx, 0, 0);
+    }
+    addBox(crate, 0.34, 0.12, 0.12, trimMat, 0, 0.42, 0);
+  };
+
   const medCrate = new THREE.Group();
   medCrate.position.set(SUPPLY_DEPOT.x - 1.05, 0.34, SUPPLY_DEPOT.z + 1.35);
-  addBox(medCrate, 0.72, 0.62, 0.72, stuccoWhiteMat, 0, 0, 0, true);
+  const medHull = new THREE.Mesh(track(new RoundedBoxGeometry(0.72, 0.62, 0.72, 2, 0.06)), stuccoWhiteMat);
+  medHull.castShadow = !isSoftwareGl;
+  medCrate.add(medHull);
   addBox(medCrate, 0.78, 0.12, 0.78, clinicBlueMat, 0, 0.32, 0);
-  addBox(medCrate, 0.34, 0.1, 0.08, clinicBlueMat, 0, 0, -0.37);
-  addBox(medCrate, 0.1, 0.34, 0.08, clinicBlueMat, 0, 0, -0.37);
+  addCrateFrame(medCrate, steelMat);
+  addBox(medCrate, 0.34, 0.1, 0.08, clinicBlueMat, 0, 0, -0.38);
+  addBox(medCrate, 0.1, 0.34, 0.08, clinicBlueMat, 0, 0, -0.38);
   group.add(medCrate);
 
   const toolsCrate = new THREE.Group();
   toolsCrate.position.set(SUPPLY_DEPOT.x + 1.05, 0.34, SUPPLY_DEPOT.z + 1.35);
-  addBox(toolsCrate, 0.72, 0.62, 0.72, workshopAmberMat, 0, 0, 0, true);
+  const toolsHull = new THREE.Mesh(track(new RoundedBoxGeometry(0.72, 0.62, 0.72, 2, 0.06)), workshopAmberMat);
+  toolsHull.castShadow = !isSoftwareGl;
+  toolsCrate.add(toolsHull);
   addBox(toolsCrate, 0.78, 0.12, 0.78, steelMat, 0, 0.32, 0);
-  addBox(toolsCrate, 0.36, 0.11, 0.08, workshopGoldMat, 0, 0, -0.37);
+  addCrateFrame(toolsCrate, steelMat);
+  addBox(toolsCrate, 0.36, 0.11, 0.08, workshopGoldMat, 0, 0, -0.38);
   group.add(toolsCrate);
 
   // 5. Multi-Part West Clinic Building (centered at x: -14, z: -7.65)
@@ -822,7 +835,11 @@ export function createSupplyScene(
 
   // 9. Visible Carried Cargo Crate mounted behind SparkBot's rack
   const carriedGroup = new THREE.Group();
-  const carriedBody = addBox(carriedGroup, 0.66, 0.52, 0.66, clinicBlueMat, 0, 0, 0, true);
+  const carriedBody = new THREE.Mesh(track(new RoundedBoxGeometry(0.66, 0.52, 0.66, 2, 0.06)), clinicBlueMat);
+  carriedBody.castShadow = !isSoftwareGl;
+  carriedGroup.add(carriedBody);
+  addBox(carriedGroup, 0.72, 0.1, 0.72, steelMat, 0, 0.25, 0);
+  addBox(carriedGroup, 0.3, 0.09, 0.1, steelMat, 0, 0.34, 0);
   const carriedCrossH = addBox(carriedGroup, 0.32, 0.09, 0.7, stuccoWhiteMat, 0, 0, 0);
   const carriedCrossV = addBox(carriedGroup, 0.09, 0.32, 0.7, stuccoWhiteMat, 0, 0, 0);
   carriedGroup.visible = false;

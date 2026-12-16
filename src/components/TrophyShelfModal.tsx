@@ -331,8 +331,9 @@ export const TrophyShelfModal: React.FC<TrophyShelfModalProps> = ({
                         data-listen-fact={card.id}
                         onClick={() =>
                           SPEECH.toggleSpeak(
-                            `${card.title}. ${card.summary} Real world example: ${card.realWorldExample}`,
-                            speechId
+                            `Ooh, check out ${card.title}! ${card.summary} Cool part: ${card.realWorldExample}`,
+                            speechId,
+                            { playful: true, mood: 'curious' }
                           )
                         }
                         aria-label={

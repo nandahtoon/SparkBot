@@ -137,6 +137,42 @@ test('Level 13 terraces/ramps/sliding, Level 17 crater tilt/textures, and HUD er
  assert.match(worldSrc, /resolveRescueMove/);
  assert.match(worldSrc, /getPlanetTerrainTilt/);
 
- const hudSrc = fs.readFileSync('src/components/PlanetAdventureHud.tsx', 'utf8');
- assert.doesNotMatch(hudSrc, /backdrop-blur/);
+  const hudSrc = fs.readFileSync('src/components/PlanetAdventureHud.tsx', 'utf8');
+  assert.doesNotMatch(hudSrc, /backdrop-blur/);
 });
+
+test('Level 13 prevents platform wall clipping while preserving smooth ramp climbing and clean mobile HUD separation', () => {
+  const westPlat = RESCUE_PLATFORMS[0];
+  // Walking from courtyard (y = 0) into west_overlook's eastern wall stops outside botRadius + trim clearance
+  const blockedApproach = resolveRescueMove(-6.95, -14, -7.45, -14, 0, 0.52);
+  assert.ok(blockedApproach.x >= westPlat.maxX + 0.52, `Expected clearance outside west_overlook wall, got x=${blockedApproach.x}`);
+
+  // Walking diagonally against the platform wall slides cleanly along Z without penetrating X
+  const wallSlide = resolveRescueMove(-6.95, -14, -7.45, -14.25, 0, 0.52);
+  assert.equal(wallSlide.x, -6.95);
+  assert.ok(wallSlide.z < -14);
+
+  // Walking straight up west_ramp onto west_overlook climbs seamlessly without snagging
+  const westRamp = RESCUE_RAMPS[0];
+  let bx = (westRamp.minX + westRamp.maxX) * 0.5;
+  let bz = westRamp.lowCoord + 0.8;
+  for (let i = 0; i < 40; i++) {
+    const by = getRescueGroundY(bx, bz);
+    const next = resolveRescueMove(bx, bz, bx, bz - 0.16, by, 0.52);
+    bx = next.x;
+    bz = next.z;
+  }
+  assert.ok(bz < westPlat.maxZ - 0.5, `Expected SparkBot to climb ramp onto west_overlook, got z=${bz}`);
+  assert.equal(getRescueGroundY(bx, bz), westPlat.height);
+
+  // Side of ramp near the top (where ramp height > 0.45m) also prevents courtyard clipping
+  const rampSideApproach = resolveRescueMove(-7.55, -10.3, -7.95, -10.3, 0, 0.52);
+  assert.ok(rampSideApproach.x >= westRamp.maxX + 0.52);
+
+  // Mobile TopHud hides disabled 4-stage strip in free-roam Planet Adventure so it cannot overlap PlanetAdventureHud
+  const topHudSrc = fs.readFileSync('src/components/TopHud.tsx', 'utf8');
+  assert.match(topHudSrc, /showStageStrip = mode !== 'ACTION_RUN_3D' && mode !== 'PLANET_ADVENTURE_3D'/);
+  const planetHudSrc = fs.readFileSync('src/components/PlanetAdventureHud.tsx', 'utf8');
+  assert.match(planetHudSrc, /splitCompassRowOnMobile/);
+});
+

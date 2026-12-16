@@ -268,6 +268,38 @@ export const PLANET_BOLTS: PlanetBoltDef[] = [
   { id: 'b14', x: -4.2, z: -30.5, hoverOffset: 0.7 }
 ];
 
+export interface PlanetFloraDef {
+  id: string;
+  x: number;
+  z: number;
+  scale: number;
+  radius: number;
+}
+
+export interface PlanetPillarCollider {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export const PLANET_FLORA: readonly PlanetFloraDef[] = [
+  { id: 'flora_nw_ramp', x: -7.5, z: -4.5, scale: 1.0, radius: 0.44 },
+  { id: 'flora_west_cliff', x: -16.2, z: -11.5, scale: 1.2, radius: 0.52 },
+  { id: 'flora_mid_west', x: -5.5, z: -18.5, scale: 0.95, radius: 0.42 },
+  { id: 'flora_east_basin', x: 6.5, z: -5.5, scale: 1.1, radius: 0.48 },
+  { id: 'flora_east_mesa', x: 16.2, z: -13.0, scale: 1.25, radius: 0.54 },
+  { id: 'flora_se_ramp', x: 9.0, z: 4.0, scale: 0.9, radius: 0.4 },
+  { id: 'flora_sw_basin', x: -8.5, z: 4.2, scale: 1.05, radius: 0.46 },
+  { id: 'flora_sanctum_east', x: 6.5, z: -28.0, scale: 1.15, radius: 0.5 },
+  { id: 'flora_sanctum_west', x: -6.5, z: -28.5, scale: 1.15, radius: 0.5 }
+];
+
+export const PLANET_GATE_PILLARS: readonly PlanetPillarCollider[] = [
+  { id: 'gate_pillar_west', x: PLANET_EXIT_GATE.x - 2.18, z: PLANET_EXIT_GATE.z, radius: 0.62 },
+  { id: 'gate_pillar_east', x: PLANET_EXIT_GATE.x + 2.18, z: PLANET_EXIT_GATE.z, radius: 0.62 }
+];
+
 /**
  * Computes exact ground height at (x, z) across alien crater floor, ramps, and rocky plateaus.
  */
@@ -304,28 +336,267 @@ export function getPlanetTerrainTilt(
   const rx = Math.cos(yaw);
   const rz = -Math.sin(yaw);
 
-  const hFront = getPlanetGroundY(x + fx * sample, z + fz * sample);
-  const hBack = getPlanetGroundY(x - fx * sample, z - fz * sample);
-  const hRight = getPlanetGroundY(x + rx * sample, z + rz * sample);
-  const hLeft = getPlanetGroundY(x - rx * sample, z - rz * sample);
+  const hCenter = getPlanetGroundY(x, z);
+  const clampCont = (h: number) => (Math.abs(h - hCenter) <= 0.35 ? h : hCenter);
+  const hFront = clampCont(getPlanetGroundY(x + fx * sample, z + fz * sample));
+  const hBack = clampCont(getPlanetGroundY(x - fx * sample, z - fz * sample));
+  const hRight = clampCont(getPlanetGroundY(x + rx * sample, z + rz * sample));
+  const hLeft = clampCont(getPlanetGroundY(x - rx * sample, z - rz * sample));
 
-  // Ignore steep vertical cliff drops (> 0.65m over 0.9m) so chassis tilts smoothly on ramps only
   const diffPitch = hFront - hBack;
   const diffRoll = hRight - hLeft;
   const rawPitch = Math.abs(diffPitch) < 0.65 ? Math.atan2(diffPitch, sample * 2) : 0;
-  const rawRoll = Math.abs(diffRoll) < 0.65 ? -Math.atan2(diffRoll, sample * 2) : 0;
+  const rawRoll = Math.abs(diffRoll) < 0.65 && diffRoll !== 0 ? -Math.atan2(diffRoll, sample * 2) : 0;
 
   return {
-    pitch: Math.max(-0.28, Math.min(0.28, rawPitch)),
-    roll: Math.max(-0.24, Math.min(0.24, rawRoll))
+    pitch: Math.max(-0.28, Math.min(0.28, rawPitch)) || 0,
+    roll: Math.max(-0.24, Math.min(0.24, rawRoll)) || 0
   };
 }
 
-export function clampPlanetPosition(x: number, z: number): { x: number; z: number } {
+export function clampPlanetPosition(x: number, z: number, botRadius = 0): { x: number; z: number } {
+  const pad = Math.max(0, botRadius);
   return {
-    x: Math.max(PLANET_BOUNDS.minX, Math.min(PLANET_BOUNDS.maxX, x)),
-    z: Math.max(PLANET_BOUNDS.minZ, Math.min(PLANET_BOUNDS.maxZ, z))
+    x: Math.max(PLANET_BOUNDS.minX + pad, Math.min(PLANET_BOUNDS.maxX - pad, x)),
+    z: Math.max(PLANET_BOUNDS.minZ + pad, Math.min(PLANET_BOUNDS.maxZ - pad, z))
   };
+}
+
+const clampRangeVal = (v: number, min: number, max: number) => (v < min ? min : v > max ? max : v);
+
+/**
+ * Returns positive penetration depth if SparkBot overlaps any Crater plateau cliff/cap
+ * or tall ramp sidewall (where surface height rises > currentY + 0.45m).
+ */
+export function getPlanetTerracePenetration(
+  x: number,
+  z: number,
+  currentY: number,
+  botRadius = 0.62
+): number {
+  // Include 0.10m overhang margin so SparkBot chassis/wheels clear plateau caps (+0.07) and trim (+0.09).
+  const plateauClearance = botRadius + 0.1;
+  const rampClearance = botRadius + 0.04;
+  let maxPen = 0;
+
+  for (const p of PLANET_PLATEAUS) {
+    if (p.height <= currentY + 0.45) continue;
+    const cx = clampRangeVal(x, p.minX, p.maxX);
+    const cz = clampRangeVal(z, p.minZ, p.maxZ);
+    const dist = Math.hypot(x - cx, z - cz);
+    if (dist < plateauClearance) {
+      const pen =
+        dist === 0
+          ? plateauClearance + Math.min(x - p.minX, p.maxX - x, z - p.minZ, p.maxZ - z)
+          : plateauClearance - dist;
+      if (pen > maxPen) maxPen = pen;
+    }
+  }
+
+  for (const r of PLANET_RAMPS) {
+    const cx = clampRangeVal(x, r.minX, r.maxX);
+    const cz = clampRangeVal(z, r.minZ, r.maxZ);
+    const dist = Math.hypot(x - cx, z - cz);
+    if (dist < rampClearance) {
+      const coord = r.axis === 'z' ? cz : cx;
+      const span = r.highCoord - r.lowCoord;
+      const t = span !== 0 ? clampRangeVal((coord - r.lowCoord) / span, 0, 1) : 0;
+      const rampY = t * r.height;
+      if (rampY > currentY + 0.45) {
+        const pen = dist === 0 ? rampClearance : rampClearance - dist;
+        if (pen > maxPen) maxPen = pen;
+      }
+    }
+  }
+
+  return maxPen;
+}
+
+export function isPointBlockedInPlanet(
+  x: number,
+  z: number,
+  currentY: number,
+  barriers: ReadonlyArray<PlanetCrystalBarrier & { active: boolean }> = PLANET_CRYSTAL_BARRIERS.map((b) => ({
+    ...b,
+    active: true
+  })),
+  botRadius = 0.62
+): boolean {
+  for (const bar of barriers) {
+    if (!bar.active) continue;
+    if (currentY < bar.y + 1.85 && Math.hypot(x - bar.x, z - bar.z) < bar.radius + botRadius) {
+      return true;
+    }
+  }
+  for (const flora of PLANET_FLORA) {
+    const fy = getPlanetGroundY(flora.x, flora.z);
+    if (currentY < fy + 1.15 * flora.scale && Math.hypot(x - flora.x, z - flora.z) < flora.radius + botRadius * 0.9) {
+      return true;
+    }
+  }
+  const gateY = getPlanetGroundY(PLANET_EXIT_GATE.x, PLANET_EXIT_GATE.z);
+  for (const pillar of PLANET_GATE_PILLARS) {
+    if (currentY < gateY + 3.6 && Math.hypot(x - pillar.x, z - pillar.z) < pillar.radius + botRadius * 0.9) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function getPlanetPropPenetration(
+  x: number,
+  z: number,
+  currentY: number,
+  barriers: ReadonlyArray<PlanetCrystalBarrier & { active: boolean }>,
+  botRadius = 0.62
+): { maxPen: number; pushX: number; pushZ: number } {
+  let maxPen = 0;
+  let pushX = 0;
+  let pushZ = 0;
+
+  const checkCircle = (cx: number, cz: number, minDist: number) => {
+    const dx = x - cx;
+    const dz = z - cz;
+    const dist = Math.hypot(dx, dz);
+    if (dist < minDist) {
+      const pen = minDist - dist;
+      if (pen > maxPen) {
+        maxPen = pen;
+        const nx = dist > 1e-5 ? dx / dist : 0;
+        const nz = dist > 1e-5 ? dz / dist : 1;
+        pushX = nx * (pen + 0.01);
+        pushZ = nz * (pen + 0.01);
+      }
+    }
+  };
+
+  for (const bar of barriers) {
+    if (!bar.active || currentY >= bar.y + 1.85) continue;
+    checkCircle(bar.x, bar.z, bar.radius + botRadius);
+  }
+  for (const flora of PLANET_FLORA) {
+    const fy = getPlanetGroundY(flora.x, flora.z);
+    if (currentY >= fy + 1.15 * flora.scale) continue;
+    checkCircle(flora.x, flora.z, flora.radius + botRadius * 0.9);
+  }
+  const gateY = getPlanetGroundY(PLANET_EXIT_GATE.x, PLANET_EXIT_GATE.z);
+  for (const pillar of PLANET_GATE_PILLARS) {
+    if (currentY >= gateY + 3.6) continue;
+    checkCircle(pillar.x, pillar.z, pillar.radius + botRadius * 0.9);
+  }
+
+  return { maxPen, pushX, pushZ };
+}
+
+/**
+ * Nudges SparkBot cleanly outside any plateau/ramp sidewall or solid prop if landing from a jump
+ * leaves it slightly overlapping an obstacle margin.
+ */
+export function depenetratePlanetPosition(
+  x: number,
+  z: number,
+  currentY: number,
+  barriers: ReadonlyArray<PlanetCrystalBarrier & { active: boolean }> = [],
+  botRadius = 0.62
+): { x: number; z: number } {
+  let rx = x;
+  let rz = z;
+  const plateauClearance = botRadius + 0.1;
+  const rampClearance = botRadius + 0.04;
+
+  for (let pass = 0; pass < 2; pass++) {
+    const prop = getPlanetPropPenetration(rx, rz, currentY, barriers, botRadius);
+    if (prop.maxPen > 0) {
+      rx += prop.pushX;
+      rz += prop.pushZ;
+    }
+
+    for (const p of PLANET_PLATEAUS) {
+      if (p.height <= currentY + 0.45) continue;
+      const cx = clampRangeVal(rx, p.minX, p.maxX);
+      const cz = clampRangeVal(rz, p.minZ, p.maxZ);
+      const dx = rx - cx;
+      const dz = rz - cz;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 1e-5 && dist < plateauClearance) {
+        const push = plateauClearance - dist + 0.008;
+        rx += (dx / dist) * push;
+        rz += (dz / dist) * push;
+      }
+    }
+
+    for (const r of PLANET_RAMPS) {
+      const cx = clampRangeVal(rx, r.minX, r.maxX);
+      const cz = clampRangeVal(rz, r.minZ, r.maxZ);
+      const dx = rx - cx;
+      const dz = rz - cz;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 1e-5 && dist < rampClearance) {
+        const coord = r.axis === 'z' ? cz : cx;
+        const span = r.highCoord - r.lowCoord;
+        const t = span !== 0 ? clampRangeVal((coord - r.lowCoord) / span, 0, 1) : 0;
+        if (t * r.height > currentY + 0.45) {
+          const push = rampClearance - dist + 0.008;
+          rx += (dx / dist) * push;
+          rz += (dz / dist) * push;
+        }
+      }
+    }
+  }
+
+  return clampPlanetPosition(rx, rz, botRadius);
+}
+
+export function resolvePlanetMove(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  currentY: number,
+  barriers: ReadonlyArray<PlanetCrystalBarrier & { active: boolean }> = [],
+  botRadius = 0.62
+): { x: number; z: number } {
+  const clampedTo = clampPlanetPosition(toX, toZ, botRadius);
+  const startTerracePen = getPlanetTerracePenetration(fromX, fromZ, currentY, botRadius);
+  const startPropPen = getPlanetPropPenetration(fromX, fromZ, currentY, barriers, botRadius).maxPen;
+
+  const canMove = (tx: number, tz: number) => {
+    const groundAtTarget = getPlanetGroundY(tx, tz);
+    if (groundAtTarget > currentY + 0.48) return false;
+
+    const propPen = getPlanetPropPenetration(tx, tz, currentY, barriers, botRadius).maxPen;
+    if (propPen > 0 && !(startPropPen > 0 && propPen < startPropPen - 1e-4)) {
+      return false;
+    }
+
+    const terracePen = getPlanetTerracePenetration(tx, tz, currentY, botRadius);
+    return terracePen === 0 || (startTerracePen > 0 && terracePen < startTerracePen - 1e-4);
+  };
+
+  if (canMove(clampedTo.x, clampedTo.z)) return clampedTo;
+  const candX = clampPlanetPosition(clampedTo.x, fromZ, botRadius);
+  if (canMove(candX.x, candX.z)) return candX;
+  const candZ = clampPlanetPosition(fromX, clampedTo.z, botRadius);
+  if (canMove(candZ.x, candZ.z)) return candZ;
+
+  const dx = clampedTo.x - fromX;
+  const dz = clampedTo.z - fromZ;
+  const stepLen = Math.hypot(dx, dz);
+  if (stepLen > 1e-4) {
+    const baseAngle = Math.atan2(dz, dx);
+    for (const offset of [0.38, -0.38, 0.72, -0.72, 1.08, -1.08]) {
+      const tx = fromX + Math.cos(baseAngle + offset) * stepLen * 0.78;
+      const tz = fromZ + Math.sin(baseAngle + offset) * stepLen * 0.78;
+      const c = clampPlanetPosition(tx, tz, botRadius);
+      if (canMove(c.x, c.z)) return c;
+    }
+  }
+
+  // If standing slightly overlapped after a landing, apply gentle depenetration so SparkBot never sticks
+  if (startTerracePen > 0 || startPropPen > 0) {
+    return depenetratePlanetPosition(fromX, fromZ, currentY, barriers, botRadius);
+  }
+  return { x: fromX, z: fromZ };
 }
 
 export function isPointInPlanetBog(x: number, z: number): { inBog: boolean; bogId: string | null } {

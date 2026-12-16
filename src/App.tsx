@@ -1865,7 +1865,7 @@ export default function App() {
           ariaLabel:`Great route! Try wrapping repeating blocks in a LOOP to hit Par ${curLvl.parBlocks}.`
         });
         if(stateRef.current.save.readAloudEnabled&&!stateRef.current.save.muted){
-          SPEECH.speak(`Nice driving! Try wrapping repeating blocks in a LOOP to reach Par ${curLvl.parBlocks}.`);
+          SPEECH.speak(`Awesome driving! Wanna try putting those repeating blocks inside a LOOP to hit Par ${curLvl.parBlocks}?`,'drive_loop_tip',{playful:true,mood:'encourage',characterId:normalizeBotCharacter(stateRef.current.save.botCharacter)});
         }
       }
     }
@@ -3502,11 +3502,21 @@ export default function App() {
           ];
           const phrase = samplePhrases[voiceSampleIdxRef.current % samplePhrases.length];
           voiceSampleIdxRef.current++;
-          SFX.speakWallE(
-            phrase,
-            BOT_CHARACTERS[activeCharacter].voicePitch,
-            touchCounterRef.current++
-          );
+          if (!save.muted && SPEECH.isSupported()) {
+            const hero = BOT_CHARACTERS[activeCharacter].name;
+            SFX.cancelSpeech();
+            SPEECH.speak(
+              `Hey friend! I'm ${hero}, ready to build and explore together!`,
+              'settings_voice_test',
+              { playful: true, mood: 'friendly', characterId: activeCharacter }
+            );
+          } else {
+            SFX.speakWallE(
+              phrase,
+              BOT_CHARACTERS[activeCharacter].voicePitch,
+              touchCounterRef.current++
+            );
+          }
         }}
         onToggleSpeed={handleToggleSpeed}
         onToggleLowGraphics={handleToggleLowGraphics}

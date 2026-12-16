@@ -3,8 +3,8 @@ import { getCharacterVocalProfile } from './robotVoice';
 
 export type CharacterVoiceMood='friendly'|'curious'|'helpful'|'celebrate'|'encourage';
 export const CHARACTER_VOICE_STYLES:Record<CharacterVoiceMood,{rate:number;pitch:number}>={
- friendly:{rate:.88,pitch:1.18},curious:{rate:.85,pitch:1.23},helpful:{rate:.82,pitch:1.10},
- celebrate:{rate:.96,pitch:1.28},encourage:{rate:.84,pitch:1.12}
+ friendly:{rate:.96,pitch:1.04},curious:{rate:.95,pitch:1.06},helpful:{rate:.93,pitch:1.03},
+ celebrate:{rate:.99,pitch:1.09},encourage:{rate:.94,pitch:1.03}
 };
 export function voiceMoodFor(id:string):CharacterVoiceMood{
  if(id.startsWith('victory'))return 'celebrate';
@@ -23,12 +23,12 @@ export interface ExpressiveSpeechClause {
  pauseMs: number;
 }
 
-const clampRate = (v: number) => Math.max(0.76, Math.min(1.06, Math.round(v * 100) / 100));
-const clampPitch = (v: number) => Math.max(0.94, Math.min(1.34, Math.round(v * 100) / 100));
+const clampRate = (v: number) => Math.max(0.88, Math.min(1.06, Math.round(v * 100) / 100));
+const clampPitch = (v: number) => Math.max(0.96, Math.min(1.16, Math.round(v * 100) / 100));
 
 /**
- * Splits offline spoken narration into short natural clauses with subtle
- * pitch/rate contours so local SpeechSynthesis sounds expressive rather than flat.
+ * Splits spoken narration into natural conversational clauses with subtle
+ * human peer inflection and brief breath pauses instead of mechanical gaps.
  */
 export function segmentExpressiveClauses(
  rawText: string,
@@ -56,13 +56,13 @@ export function segmentExpressiveClauses(
   let pitch = basePitch + profile.ttsPitchOffset;
 
   if (isQuestion) {
-   pitch += 0.05;
-   rate -= 0.02;
+   pitch += 0.03;
+   rate -= 0.01;
   } else if (isExclaim) {
-   pitch += 0.04;
-   rate += 0.03;
+   pitch += 0.02;
+   rate += 0.02;
   } else if (isWarmEncourage && idx === parts.length - 1) {
-   rate -= 0.03;
+   rate -= 0.02;
    pitch += 0.01;
   }
 
@@ -70,7 +70,7 @@ export function segmentExpressiveClauses(
    text: part,
    rate: clampRate(rate),
    pitch: clampPitch(pitch),
-   pauseMs: isQuestion ? 140 : isExclaim ? 110 : 95
+   pauseMs: isQuestion ? 45 : isExclaim ? 25 : 15
   };
  });
 }

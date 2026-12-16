@@ -14,13 +14,13 @@ export function getPredictionPrompt(question:PredictQuizQuestion):string{
 export const SPOKEN_SHAPES=['circle','diamond','triangle'] as const;
 export function getPredictionSpeech(question:PredictQuizQuestion):string{
  const landing=question.kind==='landing_tile'||question.kind==='function_reuse';
- const intro=landing?'Beep beep! Where will I stop? Look at your code.':`Ready, explorer? ${question.prompt}`;
+ const intro=landing?"Beep beep! Hey, where do you think I'll stop? Take a peek at your blocks.":`Hey buddy! ${question.prompt}`;
  const choices=question.options.map((opt,i)=>{
   const shape=SPOKEN_SHAPES[i]??`choice ${i+1}`;
   const tile=/^tile_(\d+)$/.exec(opt.id);
-  return tile?`The ${shape}, tile ${tile[1]}.`:`The ${shape}. ${opt.label}.`;
+  return tile?`${shape}, tile ${tile[1]}.`:`${shape}, ${opt.label}.`;
  });
- return [intro,...choices,'Tap your guess! Or press play.'].join(' ');
+ return [intro,...choices,'Tap your guess, or hit play!'].join(' ');
 }
 export function getPredictionResultSpeech(question:PredictQuizQuestion,correct:boolean):string{
  const index=question.options.findIndex(opt=>opt.id===question.correctOptionId);
@@ -28,5 +28,5 @@ export function getPredictionResultSpeech(question:PredictQuizQuestion,correct:b
  const shape=SPOKEN_SHAPES[index];
  const tile=answer&&/^tile_(\d+)$/.exec(answer.id);
  const target=shape?`${shape}${tile?`, tile ${tile[1]}`:''}`:answer?.label??'highlighted choice';
- return correct?'Woo hoo! You got it! Press play.':`Good try, explorer! Look at the ${target}. Let's watch what happens.`;
+ return correct?'Woo hoo! You nailed it! Hit play!':`Good try, explorer! Peek at the ${target}, then let's watch what happens!`;
 }

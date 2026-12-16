@@ -38,7 +38,22 @@ export function advanceAquaHeight(s:AquaState,y:number,dt:number):number{
  const step=2.5*Math.max(0,Math.min(dt,.1));
  return y+Math.sign(target-y)*Math.min(Math.abs(target-y),step);
 }
-export const aquaBlocked=(x:number,z:number)=>AQUA_COLUMNS.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.55);
+export const aquaBlocked=(x:number,z:number)=>Math.abs(x)>15.6||z<-33.2||z>6.4||AQUA_COLUMNS.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.62);
+export function resolveAquaMove(fromX:number,fromZ:number,toX:number,toZ:number):{x:number;z:number}{
+ if(!aquaBlocked(toX,toZ))return {x:toX,z:toZ};
+ if(!aquaBlocked(toX,fromZ))return {x:toX,z:fromZ};
+ if(!aquaBlocked(fromX,toZ))return {x:fromX,z:toZ};
+ const dx=toX-fromX,dz=toZ-fromZ,stepLen=Math.hypot(dx,dz);
+ if(stepLen>1e-4){
+  const baseAngle=Math.atan2(dz,dx);
+  for(const offset of [0.42,-0.42,0.82,-0.82]){
+   const tx=fromX+Math.cos(baseAngle+offset)*stepLen*0.78;
+   const tz=fromZ+Math.sin(baseAngle+offset)*stepLen*0.78;
+   if(!aquaBlocked(tx,tz))return {x:tx,z:tz};
+  }
+ }
+ return {x:fromX,z:fromZ};
+}
 export function aquaCurrentMultiplier(z:number,moveX:number){
  return z<-8&&z>-19?1+Math.max(-1,Math.min(1,moveX))*.22:1;
 }
