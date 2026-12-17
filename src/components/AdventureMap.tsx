@@ -107,9 +107,9 @@ export function AdventureMap({
   const voiceCueParts = [
     level.brief,
     getMissionObjectiveLabel(level),
-    missionMeta.spatialLabel ? `${missionMeta.spatialLabel}, start directly in the 3D world.` : '',
-    !oceanSpatial && (laserCount > 0 || droneCount > 0) ? 'Watch for moving hazards along the route.' : '',
-    !oceanSpatial && missionMeta.surveyStations.length > 0 ? 'Use WAIT at the marked survey stations.' : ''
+    missionMeta.spatialLabel ? `${missionMeta.spatialLabel}, jump right into the 3D world!` : '',
+    !oceanSpatial && (laserCount > 0 || droneCount > 0) ? 'Keep an eye out for moving hazards ahead!' : '',
+    !oceanSpatial && missionMeta.surveyStations.length > 0 ? 'Pause with wait at each marked survey spot!' : ''
   ].filter(Boolean);
 
   return (

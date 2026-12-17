@@ -11,7 +11,9 @@ import { disposeObject3D } from './disposeUtils';
 import {
   createProceduralTextures,
   detectSoftwareGl,
-  isWebGLContextLost
+  getSharedTextureSet,
+  isWebGLContextLost,
+  scheduleAfterDraw
 } from './materials';
 import { createRobotRig, type BotMood } from './robotRig';
 import { createCompanionDroneRig } from './companionDrone';
@@ -175,10 +177,26 @@ export function createLevel1JunkyardPreviewScene(
   let viewWidth = Math.max(320, container.clientWidth || window.innerWidth);
   let viewHeight = Math.max(240, container.clientHeight || window.innerHeight);
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: !softwareGl,
-    powerPreference: 'high-performance'
-  });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: !softwareGl,
+      powerPreference: softwareGl ? 'low-power' : 'high-performance'
+    });
+  } catch {
+    onWebglFallback?.();
+    return {
+      setState: () => {},
+      notifyEquip: () => {},
+      notifyBlockAdded: () => {},
+      notifyStepMove: () => {},
+      notifyCrystalCollected: () => {},
+      notifyFailBump: () => {},
+      notifyVictory: () => {},
+      resetScene: () => {},
+      dispose: () => {}
+    };
+  }
   renderer.setPixelRatio(softwareGl ? 1 : Math.min(window.devicePixelRatio || 1, budget.maxPixelRatio));
   renderer.setSize(viewWidth, viewHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -449,8 +467,7 @@ export function createLevel1JunkyardPreviewScene(
         ? startDeckMat
         : tile.type === 'gate'
           ? gateDeckMat
-          : tileDeckMat.clone();
-    if (tile.type === 'normal') disposables.push(mat);
+          : tileDeckMat;
 
     const pad = new THREE.Mesh(padGeo, mat);
     pad.receiveShadow = true;
@@ -637,15 +654,15 @@ export function createLevel1JunkyardPreviewScene(
         lookZ: 0
       };
     }
-    const halfSpanWorld = 10.6;
+    const halfSpanWorld = isPortrait ? 10.8 : 10.6;
     const halfTan = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-    const camZ = THREE.MathUtils.clamp(halfSpanWorld / (halfTan * aspect), 21.8, 46.0);
+    const camZ = THREE.MathUtils.clamp(halfSpanWorld / (halfTan * aspect), 21.8, 66.0);
     return {
-      camX: isPortrait ? -0.4 : -2.2,
-      camY: (isPortrait ? 5.6 : 5.3) + camZ * 0.1,
+      camX: isPortrait ? 0 : -2.2,
+      camY: (isPortrait ? 5.8 : 5.3) + camZ * 0.1,
       camZ,
-      lookX: 0.2,
-      lookY: isPortrait ? -1.25 : -0.35,
+      lookX: isPortrait ? 0 : 0.2,
+      lookY: isPortrait ? -1.45 : -0.35,
       lookZ: -0.6
     };
   };
@@ -688,15 +705,27 @@ export function createLevel1JunkyardPreviewScene(
     camera.aspect = viewWidth / viewHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(viewWidth, viewHeight);
+    const fr = computeFraming(state.cameraPreset);
+    camera.position.set(fr.camX, fr.camY, fr.camZ);
+    _curLook.set(fr.lookX, fr.lookY, fr.lookZ);
+    camera.lookAt(_curLook);
   });
   ro.observe(container);
 
-  let rafId = 0;
+  let disposed = false;
+  let scheduledFrame: { cancel: () => void } | null = null;
   let prevTime = performance.now();
   let elapsed = 0;
 
+  const scheduleNextTick = () => {
+    if (disposed || isWebGLContextLost(renderer)) return;
+    scheduledFrame = scheduleAfterDraw(renderer, softwareGl, () => {
+      if (!disposed) tick(performance.now());
+    });
+  };
+
   const tick = (now: number) => {
-    if (isWebGLContextLost(renderer)) return;
+    if (disposed || isWebGLContextLost(renderer)) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
     prevTime = now;
     elapsed += dt;
@@ -803,10 +832,10 @@ export function createLevel1JunkyardPreviewScene(
     companion.update(dt, elapsed, robotRig.root.position, 'track');
     vfx.update(dt);
     renderer.render(scene, camera);
-    rafId = requestAnimationFrame(tick);
+    scheduleNextTick();
   };
 
-  rafId = requestAnimationFrame(tick);
+  tick(performance.now());
 
   return {
     setState: (patch) => {
@@ -867,7 +896,8 @@ export function createLevel1JunkyardPreviewScene(
       curBotX = tileWorldX(0);
     },
     dispose: () => {
-      cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduledFrame?.cancel();
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
@@ -876,6 +906,7 @@ export function createLevel1JunkyardPreviewScene(
       vfx.dispose();
       disposeObject3D(scene);
       for (const r of disposables) r.dispose();
+      for (const t of getSharedTextureSet(tex)) t.dispose();
       envTex.dispose();
       renderer.dispose();
       renderer.domElement.remove();

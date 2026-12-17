@@ -60,10 +60,10 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
   const speechMood = isGentleRetry ? 'encourage' : 'helpful';
   useEffect(() => {
     if (spokenClue && autoReadAloud && !muted && SPEECH.isSupported()) {
-      SFX.cancelSpeech();SPEECH.speak(spokenClue,hintSpeechId,{playful:true,mood:speechMood});
+      SFX.cancelSpeech();SPEECH.speak(spokenClue,hintSpeechId,{playful:true,mood:speechMood,characterId:activeCharacter});
     }
     return ()=>SPEECH.stopOwned(hintSpeechId);
-  }, [autoReadAloud, muted, spokenClue, hintSpeechId, speechMood]);
+  }, [autoReadAloud, muted, spokenClue, hintSpeechId, speechMood, activeCharacter]);
 
   if (!hint) return null;
 
@@ -118,7 +118,7 @@ export const AdaptiveHintBanner: React.FC<AdaptiveHintBannerProps> = ({
           <button
             id="hintReadAloudBtn"
             type="button"
-            onClick={() => {SFX.cancelSpeech();SPEECH.toggleSpeak(spokenClue,hintSpeechId,{playful:true,mood:speechMood});}}
+            onClick={() => {SFX.cancelSpeech();SPEECH.toggleSpeak(spokenClue,hintSpeechId,{playful:true,mood:speechMood,characterId:activeCharacter});}}
             aria-label={isSpeakingThisHint ? 'Stop reading hint aloud' : 'Read hint aloud'}
             className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-transform active:scale-95 ${
               isSpeakingThisHint

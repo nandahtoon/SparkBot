@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   createEmptyChassis,
   getLevelById,
@@ -10,7 +11,9 @@ import { disposeObject3D } from './disposeUtils';
 import {
   createProceduralTextures,
   detectSoftwareGl,
-  isWebGLContextLost
+  getSharedTextureSet,
+  isWebGLContextLost,
+  scheduleAfterDraw
 } from './materials';
 import { createRobotRig, type BotMood } from './robotRig';
 import { createCompanionDroneRig } from './companionDrone';
@@ -129,11 +132,26 @@ export function createLevel5CodePreviewScene(
   let viewWidth = Math.max(320, container.clientWidth || window.innerWidth);
   let viewHeight = Math.max(240, container.clientHeight || window.innerHeight);
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: !softwareGl,
-    powerPreference: 'high-performance'
-  });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, budget.maxPixelRatio));
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: !softwareGl,
+      powerPreference: softwareGl ? 'low-power' : 'high-performance'
+    });
+  } catch {
+    onWebglFallback?.();
+    return {
+      setState: () => {},
+      notifyBlockAdded: () => {},
+      notifyCrystalCollected: () => {},
+      notifyBoosterBlast: () => {},
+      notifyFailBump: () => {},
+      notifyVictory: () => {},
+      resetScene: () => {},
+      dispose: () => {}
+    };
+  }
+  renderer.setPixelRatio(softwareGl ? 1 : Math.min(window.devicePixelRatio || 1, budget.maxPixelRatio));
   renderer.setSize(viewWidth, viewHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -150,12 +168,13 @@ export function createLevel5CodePreviewScene(
 
   const camera = new THREE.PerspectiveCamera(39, viewWidth / viewHeight, 0.1, 320);
 
-  // Environment IBL
+  // Environment IBL via RoomEnvironment (disposed right after bake)
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0xbae6fd);
-  const envTex = pmrem.fromScene(envScene, 0.04).texture;
+  const roomEnv = new RoomEnvironment();
+  const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
   scene.environment = envTex;
+  roomEnv.dispose();
+  pmrem.dispose();
 
   // Sky Dome
   const skyTex = trackRes(createSkyTexture());
@@ -418,44 +437,57 @@ export function createLevel5CodePreviewScene(
   };
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
+  const _camTarget = new THREE.Vector3();
+  const _lookTarget = new THREE.Vector3();
+  const computeFraming = (collapsed: boolean) => {
+    const aspect = Math.max(0.45, viewWidth / viewHeight);
+    const isPortrait = aspect < 0.95;
+    const halfSpanWorld = isPortrait ? 12.2 : 12.1; // encloses Start bot (x=-9.1) and Gate arch/spire (x=+10.9)
+    const halfTanFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+    const camZ = THREE.MathUtils.clamp(
+      halfSpanWorld / (halfTanFov * aspect),
+      25.5,
+      74.0
+    );
+    const camX = isPortrait ? 0 : -2.6;
+    const camY = (collapsed ? 6.6 : isPortrait ? 7.6 : 6.8) + camZ * 0.09;
+    const lookX = isPortrait ? 0 : 0.2;
+    const lookY = collapsed ? 0.45 : isPortrait ? -2.75 : -1.35;
+    return { camX, camY, camZ, lookX, lookY };
+  };
+
+  const initFrame = computeFraming(initialState.dockCollapsed);
+  camera.position.set(initFrame.camX, initFrame.camY, initFrame.camZ);
+  const _curLook = new THREE.Vector3(initFrame.lookX, initFrame.lookY, 0);
+  camera.lookAt(_curLook);
+
   const ro = new ResizeObserver(() => {
     viewWidth = Math.max(320, container.clientWidth || window.innerWidth);
     viewHeight = Math.max(240, container.clientHeight || window.innerHeight);
     camera.aspect = viewWidth / viewHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(viewWidth, viewHeight);
+    const fr = computeFraming(state.dockCollapsed);
+    camera.position.set(fr.camX, fr.camY, fr.camZ);
+    _curLook.set(fr.lookX, fr.lookY, 0);
+    camera.lookAt(_curLook);
   });
   ro.observe(container);
 
-  const _camTarget = new THREE.Vector3();
-  const _lookTarget = new THREE.Vector3();
-  const computeFraming = (collapsed: boolean) => {
-    const aspect = Math.max(0.45, viewWidth / viewHeight);
-    const isPortrait = aspect < 0.95;
-    const halfSpanWorld = 12.1; // comfortably encloses Start bot (x=-9.1) and Gate arch/spire (x=+10.9)
-    const halfTanFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-    const camZ = THREE.MathUtils.clamp(
-      halfSpanWorld / (halfTanFov * aspect),
-      25.5,
-      62.0
-    );
-    const camX = isPortrait ? -0.4 : -2.6;
-    const camY = (collapsed ? 6.6 : isPortrait ? 7.4 : 6.8) + camZ * 0.09;
-    const lookY = collapsed ? 0.45 : isPortrait ? -2.4 : -1.35;
-    return { camX, camY, camZ, lookY };
-  };
-
-  const initFrame = computeFraming(initialState.dockCollapsed);
-  camera.position.set(initFrame.camX, initFrame.camY, initFrame.camZ);
-  const _curLook = new THREE.Vector3(0.2, initFrame.lookY, 0);
-  camera.lookAt(_curLook);
-
-  let rafId = 0;
+  let disposed = false;
+  let scheduledFrame: { cancel: () => void } | null = null;
   let prevTime = performance.now();
   let elapsed = 0;
 
+  const scheduleNextTick = () => {
+    if (disposed || isWebGLContextLost(renderer)) return;
+    scheduledFrame = scheduleAfterDraw(renderer, softwareGl, () => {
+      if (!disposed) tick(performance.now());
+    });
+  };
+
   const tick = (now: number) => {
-    if (isWebGLContextLost(renderer)) return;
+    if (disposed || isWebGLContextLost(renderer)) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
     prevTime = now;
     elapsed += dt;
@@ -524,7 +556,7 @@ export function createLevel5CodePreviewScene(
     // Aspect-aware camera framing keeping BOTH Start Robot and Gate clearly visible above dock
     const frame = computeFraming(state.dockCollapsed);
     _camTarget.set(frame.camX, frame.camY, frame.camZ);
-    _lookTarget.set(0.2, frame.lookY, 0);
+    _lookTarget.set(frame.lookX, frame.lookY, 0);
     camera.position.lerp(_camTarget, 1 - Math.exp(-5.5 * dt));
     _curLook.lerp(_lookTarget, 1 - Math.exp(-6.5 * dt));
     camera.lookAt(_curLook);
@@ -562,10 +594,10 @@ export function createLevel5CodePreviewScene(
     companion.update(dt, elapsed, robotRig.root.position, 'track');
     vfx.update(dt);
     renderer.render(scene, camera);
-    rafId = requestAnimationFrame(tick);
+    scheduleNextTick();
   };
 
-  rafId = requestAnimationFrame(tick);
+  tick(performance.now());
 
   return {
     setState: (patch) => {
@@ -621,7 +653,8 @@ export function createLevel5CodePreviewScene(
       curBotY = tileSurfaceY(0);
     },
     dispose: () => {
-      cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduledFrame?.cancel();
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
@@ -630,7 +663,7 @@ export function createLevel5CodePreviewScene(
       vfx.dispose();
       disposeObject3D(scene);
       for (const r of disposables) r.dispose();
-      pmrem.dispose();
+      for (const t of getSharedTextureSet(tex)) t.dispose();
       envTex.dispose();
       renderer.dispose();
       renderer.domElement.remove();

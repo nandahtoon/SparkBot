@@ -62,7 +62,7 @@ export const Level1FirstSparkPreview: React.FC = () => {
 
   const [characterId, setCharacterId] = useState<BotCharacterId>('sparkbot');
   const [cameraPreset, setCameraPreset] = useState<Level1CameraPreset>('overview');
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => SFX.muted);
   const [webglFallback, setWebglFallback] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [highlightGuide, setHighlightGuide] = useState(true);
@@ -126,7 +126,7 @@ export const Level1FirstSparkPreview: React.FC = () => {
       },
       () => setWebglFallback(true),
       () => {
-        if (!muted) SFX.travelChime();
+        if (!SFX.muted) SFX.travelChime();
       }
     );
     ctrlRef.current = ctrl;
@@ -463,8 +463,8 @@ export const Level1FirstSparkPreview: React.FC = () => {
             onClick={() => {
               const next = !muted;
               setMuted(next);
-              SFX.applySettings(next);
-              SPEECH.applySettings(next, 0.9);
+              SFX.setMuted(next);
+              SPEECH.applySettings(next, SFX.voiceVolume);
               if (!next) SFX.uiTick();
             }}
             aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
@@ -656,8 +656,8 @@ export const Level1FirstSparkPreview: React.FC = () => {
             </div>
 
             {/* Row 2: Visual 5-Slot Counting Path (1 → 2 → 3 → 4 → 5 → Beacon Gate) + Undo / Clear */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="no-scrollbar flex min-h-[54px] flex-1 items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-700/90 bg-slate-900/90 px-2.5 py-1.5">
+            <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+              <div className="no-scrollbar flex min-h-[52px] flex-1 items-center gap-1 overflow-x-auto rounded-xl border border-slate-700/90 bg-slate-900/90 px-1.5 py-1.5 sm:gap-1.5 sm:px-2.5">
                 {[0, 1, 2, 3, 4].map((slotIdx) => {
                   const blk = program[slotIdx];
                   const isActive = activeBlockIdx === slotIdx;
@@ -669,13 +669,13 @@ export const Level1FirstSparkPreview: React.FC = () => {
                         type="button"
                         onClick={() => handleRemoveBlock(slotIdx)}
                         aria-label={`Remove step ${slotIdx + 1}`}
-                        className={`relative flex h-11 min-h-[44px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl border-2 px-2 text-xs font-black ${
+                        className={`relative flex h-11 min-h-[44px] flex-1 min-w-[38px] max-w-[56px] shrink-0 items-center justify-center gap-0.5 rounded-xl border-2 px-1 text-xs font-black sm:min-w-[48px] sm:gap-1 sm:px-2 ${
                           isActive
                             ? 'border-amber-300 bg-amber-400 text-slate-950'
                             : 'border-sky-400 bg-sky-500/25 text-sky-100 hover:border-rose-400'
                         }`}
                       >
-                        <BlockIcon type="MOVE" className="h-4 w-4" />
+                        <BlockIcon type="MOVE" className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                         <span className="tabular-nums">{slotIdx + 1}</span>
                       </button>
                     );
@@ -686,7 +686,7 @@ export const Level1FirstSparkPreview: React.FC = () => {
                       type="button"
                       onClick={handleAddMove}
                       aria-label={`Empty step slot ${slotIdx + 1}`}
-                      className="flex h-11 min-h-[44px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl border border-dashed border-slate-600 bg-slate-950/60 px-2 text-xs font-bold text-slate-400 hover:border-sky-400 hover:text-sky-200"
+                      className="flex h-11 min-h-[44px] flex-1 min-w-[38px] max-w-[56px] shrink-0 items-center justify-center gap-0.5 rounded-xl border border-dashed border-slate-600 bg-slate-950/60 px-1 text-xs font-bold text-slate-400 hover:border-sky-400 hover:text-sky-200 sm:min-w-[48px] sm:gap-1 sm:px-2"
                     >
                       <span className="tabular-nums">{slotIdx + 1}</span>
                       {hasCrystal && (
@@ -702,26 +702,26 @@ export const Level1FirstSparkPreview: React.FC = () => {
                     type="button"
                     onClick={() => handleRemoveBlock(5 + extraIdx)}
                     aria-label={`Remove extra step ${6 + extraIdx}`}
-                    className="flex h-11 min-h-[44px] min-w-[48px] shrink-0 items-center justify-center rounded-xl border-2 border-amber-400/70 bg-amber-500/20 px-2 text-xs font-black text-amber-100"
+                    className="flex h-11 min-h-[44px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border-2 border-amber-400/70 bg-amber-500/20 px-1.5 text-xs font-black text-amber-100 sm:min-w-[48px] sm:px-2"
                   >
                     <BlockIcon type="MOVE" className="h-4 w-4" />
                   </button>
                 ))}
 
                 {/* Visual Destination Beacon Goal Chip */}
-                <span className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-2.5 text-xs font-black text-emerald-200">
+                <span className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-2 text-xs font-black text-emerald-200 sm:px-2.5">
                   <Flag className="h-4 w-4 text-emerald-300" aria-hidden="true" />
                   <span className="hidden sm:inline">Gate</span>
                 </span>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                 <button
                   type="button"
                   onClick={handleUndo}
                   disabled={history.length === 0 || pose.running}
                   aria-label="Undo Step"
-                  className="flex h-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 disabled:opacity-35"
+                  className="flex h-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 disabled:opacity-35 sm:h-12 sm:min-h-[48px] sm:min-w-[48px]"
                 >
                   <Undo2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -730,7 +730,7 @@ export const Level1FirstSparkPreview: React.FC = () => {
                   onClick={handleClear}
                   disabled={program.length === 0 || pose.running}
                   aria-label="Clear Steps"
-                  className="flex h-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-rose-300 disabled:opacity-35"
+                  className="flex h-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-rose-300 disabled:opacity-35 sm:h-12 sm:min-h-[48px] sm:min-w-[48px]"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>

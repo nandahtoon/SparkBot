@@ -289,6 +289,16 @@ class SoundEngine {
     }
   }
 
+  public setMuted(muted: boolean) {
+    this.applySettings(muted, {
+      sfxVolume: this.sfxVolume,
+      uiVolume: this.uiVolume,
+      voiceVolume: this.voiceVolume,
+      musicVolume: this.musicVolume,
+      ambienceVolume: this.ambienceVolume
+    });
+  }
+
   public getChannelGain(channel: AudioChannel): number {
     const raw =
       channel === 'ui'

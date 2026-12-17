@@ -25,6 +25,7 @@ export interface PlanetCoreHandle {
   active: boolean;
   group: THREE.Group;
   ring: THREE.Mesh;
+  groundMarker: THREE.Mesh;
 }
 
 export interface PlanetBoltHandle {
@@ -37,6 +38,7 @@ export interface PlanetBoltHandle {
   homeZ: number;
   active: boolean;
   mesh: THREE.Mesh;
+  groundMarker: THREE.Mesh;
 }
 
 export interface PlanetBarrierHandle extends PlanetCrystalBarrier {
@@ -479,8 +481,20 @@ export function buildAlienPlanetWorld(
     })
   );
 
+  const coreGroundGeo = track(new THREE.RingGeometry(0.42, 0.72, 24));
+  const coreGroundMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0x22d3ee,
+      transparent: true,
+      opacity: 0.44,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+
   const cores: PlanetCoreHandle[] = PLANET_CORES.map((c) => {
-    const baseY = getPlanetGroundY(c.x, c.z) + c.hoverOffset;
+    const gy = getPlanetGroundY(c.x, c.z);
+    const baseY = gy + c.hoverOffset;
     const group = new THREE.Group();
     group.position.set(c.x, baseY, c.z);
     const crystal = new THREE.Mesh(coreGeo, coreMat);
@@ -496,7 +510,10 @@ export function buildAlienPlanetWorld(
     outerRing.scale.setScalar(1.22);
     outerRing.rotation.y = Math.PI / 4;
     group.add(crystal, capTop, capBot, ring, outerRing);
-    planetGroup.add(group);
+    const groundMarker = new THREE.Mesh(coreGroundGeo, coreGroundMat);
+    groundMarker.rotation.x = -Math.PI / 2;
+    groundMarker.position.set(c.x, gy + 0.045, c.z);
+    planetGroup.add(group, groundMarker);
     return {
       id: c.id,
       name: c.name,
@@ -505,7 +522,8 @@ export function buildAlienPlanetWorld(
       z: c.z,
       active: true,
       group,
-      ring
+      ring,
+      groundMarker
     };
   });
 
@@ -529,8 +547,19 @@ export function buildAlienPlanetWorld(
       metalness: 0.65
     })
   );
+  const boltGroundGeo = track(new THREE.RingGeometry(0.24, 0.44, 18));
+  const boltGroundMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.38,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
   const bolts: PlanetBoltHandle[] = PLANET_BOLTS.map((b) => {
-    const baseY = getPlanetGroundY(b.x, b.z) + b.hoverOffset;
+    const gy = getPlanetGroundY(b.x, b.z);
+    const baseY = gy + b.hoverOffset;
     const mesh = new THREE.Mesh(boltGeo, boltMat);
     mesh.position.set(b.x, baseY, b.z);
     mesh.rotation.x = Math.PI / 2;
@@ -538,7 +567,10 @@ export function buildAlienPlanetWorld(
     const collar = new THREE.Mesh(boltCollarGeo, boltMat);
     collar.rotation.x = Math.PI / 2;
     mesh.add(socket, collar);
-    planetGroup.add(mesh);
+    const groundMarker = new THREE.Mesh(boltGroundGeo, boltGroundMat);
+    groundMarker.rotation.x = -Math.PI / 2;
+    groundMarker.position.set(b.x, gy + 0.04, b.z);
+    planetGroup.add(mesh, groundMarker);
     return {
       id: b.id,
       x: b.x,
@@ -548,7 +580,8 @@ export function buildAlienPlanetWorld(
       homeY: baseY,
       homeZ: b.z,
       active: true,
-      mesh
+      mesh,
+      groundMarker
     };
   });
 
@@ -716,6 +749,7 @@ export function buildAlienPlanetWorld(
     for (const c of cores) {
       c.active = true;
       c.group.visible = true;
+      c.groundMarker.visible = true;
       c.group.position.set(c.x, c.baseY, c.z);
     }
     for (const b of bolts) {
@@ -723,6 +757,7 @@ export function buildAlienPlanetWorld(
       b.x = b.homeX;
       b.z = b.homeZ;
       b.mesh.visible = true;
+      b.groundMarker.visible = true;
       b.mesh.position.set(b.homeX, b.homeY, b.homeZ);
     }
     for (const bar of barriers) {

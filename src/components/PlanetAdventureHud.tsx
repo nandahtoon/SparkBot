@@ -23,9 +23,10 @@ import { PLANET_EQUIPMENT_META, type PlanetAdventureMetrics } from '../game/plan
 import { PartIcon } from './Icons';
 import type { SupplyAction } from '../game/spatialSupply';
 import { rescueTarget } from '../game/spatialRescue';
-import { getAdventureJourney } from '../game/adventureJourney';
+import { formatCompactExpeditionTitle, getAdventureJourney } from '../game/adventureJourney';
 import { getCompanionHint } from '../game/companionAssist';
 import { STORM_STABILIZERS, STORM_HOLD_SECONDS } from '../game/stormGuardian';
+import { computeVirtualDpadVector } from '../game/planetPhysics';
 import { canAquaSurge } from '../game/spatialAqua';
 
 interface PlanetAdventureHudProps {
@@ -73,6 +74,8 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   onExit
 }) => {
   const heldDirsRef = useRef({ up: false, down: false, left: false, right: false });
+  const dpadGridRef = useRef<HTMLDivElement | null>(null);
+  const dpadSlideRef = useRef<{ id: number; startX: number; startY: number; active: boolean } | null>(null);
   const [hintOpen, setHintOpen] = useState(false);
   const lastHintRequest = useRef(companionHintRequest);
   useEffect(() => {
@@ -90,10 +93,64 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
     onMoveInput(forward, strafe);
   };
 
+  const resetAllDpad = () => {
+    heldDirsRef.current = { up: false, down: false, left: false, right: false };
+    dpadSlideRef.current = null;
+    onMoveInput(0, 0);
+  };
+
+  const applySlideInput = (clientX: number, clientY: number) => {
+    const el = dpadGridRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const vec = computeVirtualDpadVector(clientX - cx, clientY - cy, rect.width * 0.48, 8);
+    onMoveInput(vec.forward, vec.strafe);
+  };
+
+  const bindDpadContainer = {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      dpadSlideRef.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, active: false };
+      if (e.target === e.currentTarget) {
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore capture issues
+        }
+        dpadSlideRef.current.active = true;
+        applySlideInput(e.clientX, e.clientY);
+      }
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      const s = dpadSlideRef.current;
+      if (!s || s.id !== e.pointerId) return;
+      if (!s.active && Math.hypot(e.clientX - s.startX, e.clientY - s.startY) >= 8) {
+        s.active = true;
+        heldDirsRef.current = { up: false, down: false, left: false, right: false };
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore capture issues
+        }
+      }
+      if (s.active) {
+        applySlideInput(e.clientX, e.clientY);
+      }
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (dpadSlideRef.current?.id === e.pointerId) {
+        resetAllDpad();
+      }
+    },
+    onPointerCancel: () => resetAllDpad(),
+    onLostPointerCapture: () => resetAllDpad()
+  };
+
   const bindDir = (dir: 'up' | 'down' | 'left' | 'right') => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
-      e.currentTarget.setPointerCapture(e.pointerId);
       heldDirsRef.current[dir] = true;
       syncDpad();
     },
@@ -102,14 +159,10 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
       syncDpad();
     },
     onPointerLeave: () => {
-      if (heldDirsRef.current[dir]) {
+      if (!dpadSlideRef.current?.active && heldDirsRef.current[dir]) {
         heldDirsRef.current[dir] = false;
         syncDpad();
       }
-    },
-    onLostPointerCapture: () => {
-      heldDirsRef.current[dir] = false;
-      syncDpad();
     },
     onPointerCancel: () => {
       heldDirsRef.current[dir] = false;
@@ -152,19 +205,21 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           : 3;
 
   const splitCompassRowOnMobile = Boolean(campaignTitle) && !isArcadeCrater;
+  const compactTitle = formatCompactExpeditionTitle(campaignTitle);
 
   return (
     <div
       data-testid="planet-adventure-hud"
-      className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2 pt-[max(3.85rem,calc(env(safe-area-inset-top)+3.4rem))] sm:px-4 sm:pt-15"
+      className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2 pt-[max(3.55rem,calc(env(safe-area-inset-top)+3.1rem))] sm:px-4 sm:pt-15"
     >
       <div className="flex flex-col items-center gap-1">
       {/* Compact Icon-First Top Expedition Bar */}
       <div className="flex max-w-full flex-wrap items-center justify-center gap-1 sm:gap-1.5">
-        {campaignTitle && (
-          <div className={`${splitCompassRowOnMobile ? 'max-sm:order-1 ' : ''}flex h-8 items-center gap-1.5 rounded-xl border border-emerald-400/70 bg-slate-950/92 px-2 text-[11px] font-black text-emerald-200 shadow-md sm:h-9 sm:px-2.5`}>
-            <span className="truncate max-w-[140px] sm:max-w-none">
-              {campaignTitle}{directEntry?'':' · 2/2'}
+        {compactTitle.full && (
+          <div className={`${splitCompassRowOnMobile ? 'max-sm:order-1 ' : ''}flex h-7 items-center gap-1.5 rounded-xl border border-emerald-400/70 bg-slate-950/92 px-2 text-[11px] font-black text-emerald-200 shadow-md sm:h-9 sm:px-2.5`}>
+            <span className="sm:hidden whitespace-nowrap">{compactTitle.short}</span>
+            <span className="hidden sm:inline whitespace-nowrap">
+              {`${compactTitle.full}${directEntry?'':' · 2/2'}`}
             </span>
           </div>
         )}
@@ -386,7 +441,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
                     ? `${item.label}: ${item.powerName} (${item.keyHint})`
                     : `${item.label} not equipped in level`
                 }
-                className={`flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[10px] font-bold shadow transition-all ${
+                className={`${active ? 'flex' : 'hidden sm:flex'} items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[10px] font-bold shadow transition-all ${
                   active
                     ? inUseBog
                       ? 'border-emerald-300 bg-emerald-950/92 text-emerald-200'
@@ -518,8 +573,13 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
 
         {/* Touch & Action Controls (>= 48px Tactile Hitboxes) */}
         <div className="flex items-end justify-between gap-2">
-          {/* Directional Pad (3D Ground Steering) */}
-          <div className="pointer-events-auto grid shrink-0 touch-none select-none grid-cols-3 gap-1.5">
+          {/* Directional Pad (3D Ground Steering — tap or slide smoothly) */}
+          <div
+            ref={dpadGridRef}
+            data-testid="planet-dpad"
+            {...bindDpadContainer}
+            className="pointer-events-auto grid shrink-0 touch-none select-none grid-cols-3 gap-1.5"
+          >
             <div />
             <button
               type="button"

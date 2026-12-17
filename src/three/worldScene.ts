@@ -129,6 +129,13 @@ import {
   resolvePlanetMove,
   type PlanetAdventureMetrics
 } from '../game/planetAdventure';
+import {
+  PLANET_COYOTE_SECONDS,
+  resolvePlanetJumpAttempt,
+  shouldSnapPlanetDownRamp,
+  stepPlanetJumpTimers,
+  stepSmoothHorizontalVelocity
+} from '../game/planetPhysics';
 import { buildAlienPlanetWorld, type AlienPlanetWorldHandles } from './planetWorld';
 import type { SpatialMissionKind } from '../game/spatialMissionPolicy';
 import {createRescueScene, type RescueScene} from './rescueScene';
@@ -416,6 +423,7 @@ export class UnifiedWorldController {
   private runnerBotRoll = 0;
   private runnerJumpY = 0;
   private runnerJumpVy = 0;
+  private runnerJumpBufferTimer = 0;
   private runnerSpeed = 14;
   private runnerEndless = false;
   private runnerMetricTimer = 0;
@@ -436,10 +444,16 @@ export class UnifiedWorldController {
   private planetBotRoll = 0;
   private planetBotVy = 0;
   private planetJumpsUsed = 0;
+  private planetCoyoteTimer = 0;
+  private planetJumpBufferTimer = 0;
+  private planetVelX = 0;
+  private planetVelZ = 0;
   private planetMoveForward = 0;
   private planetMoveStrafe = 0;
   private planetCamLeadX = 0;
   private planetCamLeadZ = 0;
+  private planetCamYawOffset = 0;
+  private planetSwipeJumpConsumed = false;
   private planetLaserFlashTimer = 0;
   private planetMetricTimer = 0;
 
@@ -2179,6 +2193,7 @@ export class UnifiedWorldController {
     this.runnerBotRoll = 0;
     this.runnerJumpY = 0;
     this.runnerJumpVy = 0;
+    this.runnerJumpBufferTimer = 0;
     this.clearActionTrails();
     this.camBasePos.set(0, 3.6, startZ + 6.8);
     this.camera.position.copy(this.camBasePos);
@@ -2275,8 +2290,9 @@ export class UnifiedWorldController {
 
   public jumpActionDash() {
     if (this.mode !== 'ACTION_RUN_3D' || !this.runnerMetrics || this.runnerMetrics.finished) return;
-    if (this.runnerJumpY <= 0.05) {
+    if (this.runnerJumpY <= 0.08) {
       this.runnerJumpVy = 11.2;
+      this.runnerJumpBufferTimer = 0;
       SFX.jump();
       this.spawnActionTrailBurst(12, 1.35);
       this.rig.injectImpact(-0.65, -0.4, 0);
@@ -2290,6 +2306,8 @@ export class UnifiedWorldController {
         1.85,
         0.34
       );
+    } else {
+      this.runnerJumpBufferTimer = 0.14;
     }
   }
 
@@ -2351,8 +2369,8 @@ export class UnifiedWorldController {
     }else if(rescue){
       if(this.planetWorld){
         this.planetWorld.planetGroup.visible=false;
-        for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;}
-        for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;}
+        for(const core of this.planetWorld.cores){core.active=false;core.group.visible=false;core.groundMarker.visible=false;}
+        for(const bolt of this.planetWorld.bolts){bolt.active=false;bolt.mesh.visible=false;bolt.groundMarker.visible=false;}
       }
       if(!this.rescueScene){
         this.rescueScene=createRescueScene(this.isSoftwareGl);
@@ -2416,10 +2434,16 @@ export class UnifiedWorldController {
     this.planetBotRoll = 0;
     this.planetBotVy = 0;
     this.planetJumpsUsed = 0;
+    this.planetCoyoteTimer = PLANET_COYOTE_SECONDS;
+    this.planetJumpBufferTimer = 0;
+    this.planetVelX = 0;
+    this.planetVelZ = 0;
     this.planetMoveForward = 0;
     this.planetMoveStrafe = 0;
     this.planetCamLeadX = 0;
     this.planetCamLeadZ = 0;
+    this.planetCamYawOffset = 0;
+    this.planetSwipeJumpConsumed = false;
     this.planetLaserFlashTimer = 0;
     this.planetMetricTimer = 0;
     if(current)this.updateCurrentGuide();else if(aqua)this.updateAquaGuide();else if(tide)this.updateTideGuide();else if(supply)this.updateSupplyGuide();else if(rescue)this.updateRescueGuide();
@@ -2524,21 +2548,10 @@ export class UnifiedWorldController {
     this.planetMoveStrafe = THREE.MathUtils.clamp(strafe, -1, 1);
   }
 
-  public jumpPlanetAdventure() {
-    if (this.mode !== 'PLANET_ADVENTURE_3D' || !this.planetMetrics || this.planetMetrics.status !== 'playing') {
-      return;
-    }
-    if(this.planetMetrics.current)return;
-    if(this.planetMetrics.aqua){this.changePlanetAquaHeight(1);return;}
-    const groundY = this.planetMetrics.rescuePhase ? getRescueGroundY(this.planetBotX,this.planetBotZ) : this.planetMetrics.tide ? 0 : this.planetMetrics.supply
-      ? getVillageGroundY(this.planetBotX, this.planetBotZ)
-      : getPlanetGroundY(this.planetBotX, this.planetBotZ);
-    const grounded = this.planetBotY <= groundY + 0.08;
-    const caps = this.planetMetrics.capabilities;
-
-    if (grounded) {
-      this.planetBotVy = caps.hasThrusters ? 12.2 : 8.6;
-      this.planetJumpsUsed = 1;
+  private executePlanetJumpAction(action: 'primary' | 'double', hasThrusters: boolean) {
+    if (!this.planetMetrics) return;
+    if (action === 'primary') {
+      this.planetBotVy = hasThrusters ? 12.2 : 8.6;
       SFX.jump();
       this.rig.injectImpact(-0.6, -0.35, 0);
       this.cameraJuice.addImpulse(0, 0.7, 0, 1.2);
@@ -2546,7 +2559,7 @@ export class UnifiedWorldController {
         this.planetBotX,
         this.planetBotY + 0.05,
         this.planetBotZ,
-        caps.hasThrusters ? 0x38bdf8 : 0xfbbf24,
+        hasThrusters ? 0x38bdf8 : 0xfbbf24,
         0.38,
         1.75,
         0.36
@@ -2555,12 +2568,11 @@ export class UnifiedWorldController {
         this.planetBotX,
         this.planetBotY + 0.25,
         this.planetBotZ,
-        caps.hasThrusters ? 0x38bdf8 : 0xfbbf24,
+        hasThrusters ? 0x38bdf8 : 0xfbbf24,
         12
       );
-    } else if (caps.hasThrusters && this.planetJumpsUsed < 2) {
+    } else {
       this.planetBotVy = 11.4;
-      this.planetJumpsUsed = 2;
       this.planetMetrics.doubleJumpReady = false;
       SFX.boost();
       this.rig.injectImpact(-0.75, -0.45, 0);
@@ -2576,6 +2588,37 @@ export class UnifiedWorldController {
       );
       this.spawnSparks(this.planetBotX, this.planetBotY + 0.35, this.planetBotZ, 0x22d3ee, 16);
       this.cb.onPlanetMetrics?.({ ...this.planetMetrics });
+    }
+  }
+
+  public jumpPlanetAdventure() {
+    if (this.mode !== 'PLANET_ADVENTURE_3D' || !this.planetMetrics || this.planetMetrics.status !== 'playing') {
+      return;
+    }
+    if(this.planetMetrics.current)return;
+    if(this.planetMetrics.aqua){this.changePlanetAquaHeight(1);return;}
+    const groundY = this.planetMetrics.rescuePhase ? getRescueGroundY(this.planetBotX,this.planetBotZ) : this.planetMetrics.tide ? 0 : this.planetMetrics.supply
+      ? getVillageGroundY(this.planetBotX, this.planetBotZ)
+      : getPlanetGroundY(this.planetBotX, this.planetBotZ);
+    const grounded = this.planetBotY <= groundY + 0.1 && this.planetBotVy <= 0.05;
+    const caps = this.planetMetrics.capabilities;
+
+    const { action, nextState } = resolvePlanetJumpAttempt(
+      {
+        grounded,
+        coyoteTimer: this.planetCoyoteTimer,
+        jumpBufferTimer: this.planetJumpBufferTimer,
+        jumpsUsed: this.planetJumpsUsed
+      },
+      caps.hasThrusters,
+      false
+    );
+    this.planetJumpsUsed = nextState.jumpsUsed;
+    this.planetCoyoteTimer = nextState.coyoteTimer;
+    this.planetJumpBufferTimer = nextState.jumpBufferTimer;
+
+    if (action === 'primary' || action === 'double') {
+      this.executePlanetJumpAction(action, caps.hasThrusters);
     }
   }
 
@@ -3436,6 +3479,32 @@ export class UnifiedWorldController {
     if (
       this.pointerDownActive &&
       e.pointerId === this.pointerDownId &&
+      this.mode === 'PLANET_ADVENTURE_3D'
+    ) {
+      const dx = e.clientX - this.pointerLastX;
+      this.pointerLastX = e.clientX;
+      this.pointerLastY = e.clientY;
+      const sdx = e.clientX - this.pointerDownX;
+      const sdy = e.clientY - this.pointerDownY;
+      if (Math.hypot(sdx, sdy) >= 8) {
+        this.pointerDragged = true;
+      }
+      if (!this.planetSwipeJumpConsumed && sdy < -36 && Math.abs(sdy) > Math.abs(sdx) * 1.25) {
+        this.planetSwipeJumpConsumed = true;
+        this.jumpPlanetAdventure();
+      } else if (this.pointerDragged) {
+        this.planetCamYawOffset = THREE.MathUtils.clamp(
+          this.planetCamYawOffset - dx * 0.0055,
+          -0.58,
+          0.58
+        );
+      }
+      return;
+    }
+
+    if (
+      this.pointerDownActive &&
+      e.pointerId === this.pointerDownId &&
       (this.mode === 'BUILD_3D' || this.mode === 'PAINT_BOOTH')
     ) {
       const dx = e.clientX - this.pointerLastX;
@@ -3511,6 +3580,7 @@ export class UnifiedWorldController {
       this.pointerDragged = true;
       return;
     }
+    this.pointerDownLastReset();
     this.pointerDownActive = true;
     this.pointerDownId = e.pointerId;
     this.pointerDownX = e.clientX;
@@ -3519,7 +3589,12 @@ export class UnifiedWorldController {
     this.pointerLastY = e.clientY;
     this.pointerDragged = false;
     this.swipeConsumed = false;
+    this.planetSwipeJumpConsumed = false;
   };
+
+  private pointerDownLastReset() {
+    this.planetSwipeJumpConsumed = false;
+  }
 
   private handlePointerUp = (e: PointerEvent) => {
     this.activePointers.delete(e.pointerId);
@@ -3532,6 +3607,7 @@ export class UnifiedWorldController {
     this.pointerDownId = -1;
     this.pointerDragged = false;
     this.swipeConsumed = false;
+    this.planetSwipeJumpConsumed = false;
 
     if (wasDragged || !this.renderer) return;
 
@@ -3576,6 +3652,7 @@ export class UnifiedWorldController {
       this.mode === 'BUILD_3D' ||
       this.mode === 'PAINT_BOOTH' ||
       this.mode === 'CODE_3D' ||
+      this.mode === 'PLANET_ADVENTURE_3D' ||
       this.mode === 'VICTORY'
     ) {
       const botHits = this.raycaster.intersectObject(this.rig.visual, true);
@@ -4131,7 +4208,10 @@ export class UnifiedWorldController {
         if (m.turboTimer > 0) m.turboTimer = Math.max(0, m.turboTimer - rawDt);
         if (m.magnetTimer > 0) m.magnetTimer = Math.max(0, m.magnetTimer - rawDt);
 
-        // Gravity & Jump
+        // Gravity & Jump (with short jump input buffering on touchdown)
+        if (this.runnerJumpBufferTimer > 0) {
+          this.runnerJumpBufferTimer = Math.max(0, this.runnerJumpBufferTimer - rawDt);
+        }
         if (this.runnerJumpY > 0 || this.runnerJumpVy !== 0) {
           this.runnerJumpY += this.runnerJumpVy * dt;
           this.runnerJumpVy -= 28 * dt;
@@ -4149,6 +4229,9 @@ export class UnifiedWorldController {
               1.7,
               0.32
             );
+            if (this.runnerJumpBufferTimer > 0) {
+              this.jumpActionDash();
+            }
           }
         }
         isAirborne = this.runnerJumpY > 0.15;
@@ -4334,7 +4417,22 @@ export class UnifiedWorldController {
           ? getVillageGroundY(this.planetBotX, this.planetBotZ)
           : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         const airborne = this.planetBotY > groundHere + 0.14;
-        const wasGrounded = this.planetBotY <= groundHere + 0.08 && this.planetBotVy <= 0;
+        const wasGrounded = this.planetBotY <= groundHere + 0.1 && this.planetBotVy <= 0.05;
+        const steppedJumpTimers = stepPlanetJumpTimers(
+          {
+            grounded: wasGrounded,
+            coyoteTimer: this.planetCoyoteTimer,
+            jumpBufferTimer: this.planetJumpBufferTimer,
+            jumpsUsed: this.planetJumpsUsed
+          },
+          wasGrounded,
+          this.planetBotVy,
+          dt
+        );
+        this.planetCoyoteTimer = steppedJumpTimers.coyoteTimer;
+        this.planetJumpBufferTimer = steppedJumpTimers.jumpBufferTimer;
+        this.planetJumpsUsed = steppedJumpTimers.jumpsUsed;
+
         const bogCheck = isVillage || isTide || isAqua || isCurrent || isRescue
           ? { inBog: false, bogId: null }
           : isPointInPlanetBog(this.planetBotX, this.planetBotZ);
@@ -4344,16 +4442,35 @@ export class UnifiedWorldController {
         let moveX = this.planetMoveStrafe;
         let moveZ = -this.planetMoveForward;
         const moveMag = Math.hypot(moveX, moveZ);
-        if (moveMag > 0.01 && (!m.aqua || m.aqua.active)) {
-          moveX /= moveMag;
-          moveZ /= moveMag;
-          const baseSpeed =
-            (this.gentleSpeed ? 7.2 : 9.2) *
-            (caps.hasWheels ? 1.08 : 1.0) +
-            (m.boostActiveTimer > 0 ? 6.2 : 0);
-          const bogMult = getPlanetBogSpeedMultiplier(caps, bogCheck.inBog, airborne);
-          speed = m.current ? (this.gentleSpeed?4.8:6.2)*currentSpeed(this.planetBotZ,moveZ,m.elapsedSeconds) : m.aqua ? aquaPropulsionSpeed(this.planetBotZ,moveX,this.gentleSpeed,m.boostActiveTimer) : baseSpeed * bogMult;
+        const canSteer = !m.aqua || m.aqua.active;
+        if (moveMag > 0.01 && canSteer) {
+          moveX /= Math.max(1, moveMag);
+          moveZ /= Math.max(1, moveMag);
+        } else {
+          moveX = 0;
+          moveZ = 0;
+        }
+        const baseSpeed =
+          (this.gentleSpeed ? 7.2 : 9.2) *
+          (caps.hasWheels ? 1.08 : 1.0) +
+          (m.boostActiveTimer > 0 ? 6.2 : 0);
+        const bogMult = getPlanetBogSpeedMultiplier(caps, bogCheck.inBog, airborne);
+        const targetSpeed = m.current ? (this.gentleSpeed?4.8:6.2)*currentSpeed(this.planetBotZ,moveZ,m.elapsedSeconds) : m.aqua ? aquaPropulsionSpeed(this.planetBotZ,moveX,this.gentleSpeed,m.boostActiveTimer) : baseSpeed * bogMult;
+        const smoothedVel = stepSmoothHorizontalVelocity(
+          this.planetVelX,
+          this.planetVelZ,
+          moveX * targetSpeed,
+          moveZ * targetSpeed,
+          dt
+        );
+        this.planetVelX = smoothedVel.vx;
+        this.planetVelZ = smoothedVel.vz;
+        const velMag = Math.hypot(this.planetVelX, this.planetVelZ);
 
+        if (velMag > 0.02 && canSteer) {
+          moveX = this.planetVelX / velMag;
+          moveZ = this.planetVelZ / velMag;
+          speed = velMag;
           const stepX = moveX * speed * dt;
           const stepZ = moveZ * speed * dt;
 
@@ -4434,12 +4551,14 @@ export class UnifiedWorldController {
           // speed. Blocked input still turns the robot without walking in place.
           speed = resolvedVisualSpeed(previous.x,previous.z,this.planetBotX,this.planetBotZ,dt,speed);
           isMoving = speed > 0;
-          // Smooth yaw alignment toward movement direction
-          const targetYaw = Math.atan2(-moveX, -moveZ);
-          let yawDiff = targetYaw - this.planetBotYaw;
-          while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
-          while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-          this.planetBotYaw += yawDiff * (1 - Math.exp(-12 * dt));
+          // Smooth yaw alignment toward active steering vector
+          if (moveMag > 0.05) {
+            const steerYaw = Math.atan2(-this.planetMoveStrafe, this.planetMoveForward);
+            let yawDiff = steerYaw - this.planetBotYaw;
+            while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+            while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+            this.planetBotYaw += yawDiff * (1 - Math.exp(-13 * dt));
+          }
 
           // Grounded wheel/tread dust & bog splash puffs while moving
           if (isMoving && !airborne && !this.pathReducedMotion) {
@@ -4467,6 +4586,9 @@ export class UnifiedWorldController {
         }
 
         // Smooth velocity look-ahead camera offset (attenuated when reduced motion is active)
+        if (!this.pointerDownActive) {
+          this.planetCamYawOffset = THREE.MathUtils.damp(this.planetCamYawOffset, 0, 6.2, dt);
+        }
         const leadScale = this.pathReducedMotion ? 0 : m.boostActiveTimer > 0 ? 2.15 : 1.45;
         const { fx: fwdX, fz: fwdZ } = getBotForwardXZ(this.planetBotYaw);
         const goalLeadX = isMoving ? fwdX * leadScale : 0;
@@ -4479,15 +4601,16 @@ export class UnifiedWorldController {
           ? getVillageGroundY(this.planetBotX, this.planetBotZ)
           : getPlanetGroundY(this.planetBotX, this.planetBotZ);
         const groundDrop = this.planetBotY - groundNow;
+        let landedThisFrame = false;
         if(m.aqua){this.planetBotY=advanceAquaHeight(m.aqua,this.planetBotY,dt);this.planetBotVy=0;}
-        else if (wasGrounded && groundDrop >= -0.02 && groundDrop <= 0.28) {
+        else if (shouldSnapPlanetDownRamp(wasGrounded, groundDrop, this.planetBotVy)) {
           // Hug continuous downward ramps and bridges smoothly instead of micro-bouncing
           this.planetBotY = groundNow;
           this.planetBotVy = 0;
           this.planetJumpsUsed = 0;
           m.doubleJumpReady = caps.hasThrusters;
-        }
-        else if (this.planetBotY > groundNow || this.planetBotVy !== 0) {
+          landedThisFrame = true;
+        } else if (this.planetBotY > groundNow || this.planetBotVy !== 0) {
           const prevVy = this.planetBotVy;
           this.planetBotY += this.planetBotVy * dt;
           this.planetBotVy -= 26 * dt;
@@ -4496,6 +4619,7 @@ export class UnifiedWorldController {
             this.planetBotVy = 0;
             this.planetJumpsUsed = 0;
             m.doubleJumpReady = caps.hasThrusters;
+            landedThisFrame = true;
             if (pw) {
               const safe = depenetratePlanetPosition(this.planetBotX, this.planetBotZ, this.planetBotY, pw.barriers, 0.62);
               this.planetBotX = safe.x;
@@ -4524,6 +4648,25 @@ export class UnifiedWorldController {
           this.planetBotY = groundNow;
           this.planetJumpsUsed = 0;
           m.doubleJumpReady = caps.hasThrusters;
+          landedThisFrame = true;
+        }
+        if (landedThisFrame && this.planetJumpBufferTimer > 0 && !m.current && !m.aqua) {
+          const buffered = resolvePlanetJumpAttempt(
+            {
+              grounded: true,
+              coyoteTimer: PLANET_COYOTE_SECONDS,
+              jumpBufferTimer: this.planetJumpBufferTimer,
+              jumpsUsed: 0
+            },
+            caps.hasThrusters,
+            true
+          );
+          if (buffered.action === 'primary') {
+            this.planetJumpsUsed = buffered.nextState.jumpsUsed;
+            this.planetCoyoteTimer = buffered.nextState.coyoteTimer;
+            this.planetJumpBufferTimer = 0;
+            this.executePlanetJumpAction('primary', caps.hasThrusters);
+          }
         }
         isAirborne = this.planetBotY > groundNow + 0.14;
         tiltPitch = m.boostActiveTimer > 0 ? -0.14 : isMoving ? -0.06 : 0;
@@ -4622,6 +4765,7 @@ export class UnifiedWorldController {
             ) {
               core.active = false;
               core.group.visible = false;
+              core.groundMarker.visible = false;
               m.coresCollected += 1;
               this.spawnConfetti(core.group.position.x, core.group.position.y + 0.4, core.group.position.z, 22);
               SFX.crystal();
@@ -4655,6 +4799,7 @@ export class UnifiedWorldController {
             if (collectDist < 1.2 && Math.abs(this.planetBotY + 0.6 - bolt.mesh.position.y) < 1.8) {
               bolt.active = false;
               bolt.mesh.visible = false;
+              bolt.groundMarker.visible = false;
               m.boltsCollected += 1;
               this.spawnSparks(bolt.mesh.position.x, bolt.mesh.position.y, bolt.mesh.position.z, 0xfbbf24, 8);
               SFX.crystal();
@@ -4929,10 +5074,13 @@ export class UnifiedWorldController {
         this.botTrackZ - 7.5
       );
     } else if (this.mode === 'PLANET_ADVENTURE_3D') {
+      const orbitBackZ = 8.6 * framing.distanceScale;
+      const peekSin = Math.sin(this.planetCamYawOffset);
+      const peekCos = Math.cos(this.planetCamYawOffset);
       _camGoal.set(
-        this.planetBotX * 0.88 + this.planetCamLeadX * 0.35,
+        this.planetBotX * 0.88 + this.planetCamLeadX * 0.35 + peekSin * orbitBackZ,
         5.15 + this.planetBotY * 0.72,
-        this.planetBotZ + 8.6 * framing.distanceScale + this.planetCamLeadZ * 0.28
+        this.planetBotZ + peekCos * orbitBackZ + this.planetCamLeadZ * 0.28
       );
       _lookGoal.set(
         this.planetBotX + this.planetCamLeadX * 0.65,

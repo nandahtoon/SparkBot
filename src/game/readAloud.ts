@@ -197,6 +197,7 @@ export function formatForNaturalPeerSpeech(rawText: string): string {
   return String(rawText || '')
     .replace(/[➔→]/g, ' to ')
     .replace(/×\s*(\d+)/g, ' $1 times')
+    .replace(/\b(\d+)\s*\/\s*(\d+)\b/g, '$1 out of $2')
     .replace(/\+(\d+)/g, '$1')
     .replace(/\s*·\s*/g, ', ')
     .replace(/\s*—\s*/g, ', ')
@@ -204,8 +205,18 @@ export function formatForNaturalPeerSpeech(rawText: string): string {
     .replace(/\bso SparkBot can\b/gi, 'so I can')
     .replace(/\bAttach Standard Wheels\b/gi, 'Put on Standard Wheels')
     .replace(/\bEquip Monster Treads\b/gi, 'Put on Monster Treads')
-    .replace(/\bUse WAIT at\b/gi, 'Tap the clock at')
+    .replace(/\bUse WAIT at\b/gi, 'Tap wait at')
+    .replace(/\bLocate the\b/g, 'Find the')
+    .replace(/\blocate the\b/g, 'find the')
+    .replace(/\bRepair the\b/g, 'Fix the')
+    .replace(/\brepair the\b/g, 'fix the')
+    .replace(/\bRetrieve\b/g, 'Grab')
+    .replace(/\bCollect all\b/g, 'Grab all')
     .replace(/\breach the station\b/gi, 'make it to the finish')
+    .replace(/\bWAIT\b/g, 'wait')
+    .replace(/\bJUMP\b/g, 'jump')
+    .replace(/\bBOOST\b/g, 'boost')
+    .replace(/\bFORWARD\b/g, 'forward')
     .replace(/\bLet us\b/g, "Let's")
     .replace(/\blet us\b/g, "let's")
     .replace(/\bWe are\b/g, "We're")
@@ -224,34 +235,31 @@ export function formatForNaturalPeerSpeech(rawText: string): string {
     .slice(0, 420);
 }
 
+function clauseToneKind(text: string): 'question' | 'exclaim' | 'statement' {
+  const trimmed = text.trim();
+  if (trimmed.endsWith('?')) return 'question';
+  if (trimmed.endsWith('!')) return 'exclaim';
+  return 'statement';
+}
+
 /**
- * Combines short adjacent clauses into fluent ~200-char conversational utterances
- * so browser neural TTS renders natural cross-sentence intonation without mechanical restarts.
+ * Combines short adjacent clauses that share the same tonal contour while keeping
+ * questions and exclamations separate so Pitch/Rate prosody actually plays.
  */
-function buildFluentUtteranceChunks(
+export function buildFluentUtteranceChunks(
   clauses: Array<{ text: string; rate: number; pitch: number; pauseMs: number }>,
   maxChunkChars = 210
 ): Array<{ text: string; rate: number; pitch: number; pauseMs: number }> {
   if (clauses.length <= 1) return clauses;
-  const fullText = clauses.map((c) => c.text).join(' ');
-  if (fullText.length <= maxChunkChars) {
-    return [
-      {
-        text: fullText,
-        rate: clauses[0].rate,
-        pitch: clauses[0].pitch,
-        pauseMs: 0
-      }
-    ];
-  }
   const merged: Array<{ text: string; rate: number; pitch: number; pauseMs: number }> = [];
   for (const clause of clauses) {
     const prev = merged[merged.length - 1];
-    if (prev && prev.text.length + 1 + clause.text.length <= maxChunkChars) {
+    const sameTone = prev && clauseToneKind(prev.text) === clauseToneKind(clause.text);
+    if (prev && sameTone && prev.text.length + 1 + clause.text.length <= maxChunkChars) {
       prev.text = `${prev.text} ${clause.text}`;
-      prev.pauseMs = clause.pauseMs;
+      prev.pauseMs = Math.min(prev.pauseMs, clause.pauseMs);
     } else {
-      merged.push({ ...clause });
+      merged.push({ ...clause, pauseMs: Math.min(48, clause.pauseMs) });
     }
   }
   return merged;

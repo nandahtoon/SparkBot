@@ -40,13 +40,13 @@ export function createRescueScene(
     extra: Partial<THREE.MeshStandardMaterialParameters> = {}
   ) => track(new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }));
 
-  const deckSlate = mat(0x28364a, 0.78, 0.24, { map: tex?.citadelDeck ?? null });
-  const deckPlinth = mat(0x3b4d66, 0.6, 0.34, { map: tex?.citadelDeck ?? null });
-  const deckTrim = mat(0x475569, 0.42, 0.58);
-  const rampDeckMat = mat(0x334155, 0.52, 0.38);
-  const gridLineMat = mat(0x38bdf8, 0.35, 0.2, {
+  const deckSlate = mat(0x31435e, 0.72, 0.24, { map: tex?.citadelDeck ?? null });
+  const deckPlinth = mat(0x475e7d, 0.54, 0.34, { map: tex?.citadelDeck ?? null });
+  const deckTrim = mat(0x64748b, 0.38, 0.54);
+  const rampDeckMat = mat(0x425673, 0.48, 0.38);
+  const gridLineMat = mat(0x38bdf8, 0.32, 0.2, {
     emissive: 0x0284c7,
-    emissiveIntensity: 0.38,
+    emissiveIntensity: 0.52,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1

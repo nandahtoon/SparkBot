@@ -3,7 +3,13 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createEmptyChassis, type BotCharacterId } from '../game/engine';
 import { BALANCED_GRAPHICS_BUDGET, ECO_GRAPHICS_BUDGET } from '../game/graphicsConfig';
-import { createProceduralTextures, detectSoftwareGl, isWebGLContextLost } from './materials';
+import {
+  createProceduralTextures,
+  detectSoftwareGl,
+  getSharedTextureSet,
+  isWebGLContextLost,
+  scheduleAfterDraw
+} from './materials';
 import { createRobotRig, type BotMood } from './robotRig';
 import { createCompanionDroneRig } from './companionDrone';
 import { VfxManager } from './vfxManager';
@@ -213,7 +219,7 @@ export function createGreenhousePreviewScene(
 
   let viewWidth = Math.max(320, container.clientWidth || window.innerWidth);
   let viewHeight = Math.max(240, container.clientHeight || window.innerHeight);
-  renderer.setPixelRatio(Math.min(budget.maxPixelRatio, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(softwareGl ? 1 : Math.min(budget.maxPixelRatio, window.devicePixelRatio || 1));
   renderer.setSize(viewWidth, viewHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -221,6 +227,7 @@ export function createGreenhousePreviewScene(
   renderer.shadowMap.enabled = !softwareGl && budget.shadowsEnabled;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'block h-full w-full touch-none';
+  container.innerHTML = '';
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -228,8 +235,11 @@ export function createGreenhousePreviewScene(
   scene.fog = new THREE.FogExp2(0x4fd1c5, 0.0052);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const roomEnv = new RoomEnvironment();
+  const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
   scene.environment = envTex;
+  roomEnv.dispose();
+  pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(42, viewWidth / viewHeight, 0.1, 180);
   camera.position.set(0, 5.2, 13.5);
@@ -1045,7 +1055,7 @@ export function createGreenhousePreviewScene(
     if (!dragging) return;
     const dx = e.clientX - lastPointerX;
     const dy = e.clientY - lastPointerY;
-    pointerMovedPx += Math.hypot(e.clientX - downX, e.clientY - downY);
+    pointerMovedPx = Math.max(pointerMovedPx, Math.hypot(e.clientX - downX, e.clientY - downY));
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
     orbitYaw = THREE.MathUtils.clamp(orbitYaw - dx * 0.0045, -0.58, 0.58);
@@ -1105,12 +1115,20 @@ export function createGreenhousePreviewScene(
   const _dormantCol = new THREE.Color();
   const _restoredCol = new THREE.Color();
 
-  let rafId = 0;
+  let disposed = false;
+  let scheduledFrame: { cancel: () => void } | null = null;
   let prevTime = performance.now();
   let elapsed = 0;
 
+  const scheduleNextTick = () => {
+    if (disposed || isWebGLContextLost(renderer)) return;
+    scheduledFrame = scheduleAfterDraw(renderer, softwareGl, () => {
+      if (!disposed) tick(performance.now());
+    });
+  };
+
   const tick = (now: number) => {
-    if (isWebGLContextLost(renderer)) return;
+    if (disposed || isWebGLContextLost(renderer)) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
     prevTime = now;
     elapsed += dt;
@@ -1311,10 +1329,10 @@ export function createGreenhousePreviewScene(
     vfx.update(dt);
 
     renderer.render(scene, camera);
-    rafId = requestAnimationFrame(tick);
+    scheduleNextTick();
   };
 
-  rafId = requestAnimationFrame(tick);
+  tick(performance.now());
 
   return {
     setState: (patch) => {
@@ -1380,7 +1398,8 @@ export function createGreenhousePreviewScene(
       drawConsoleScreen(consoleCanvasObj.ctx, consoleCanvasObj.tex, 0, 0);
     },
     dispose: () => {
-      cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduledFrame?.cancel();
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
@@ -1391,7 +1410,7 @@ export function createGreenhousePreviewScene(
       vfx.dispose();
       disposeObject3D(scene);
       for (const item of disposables) item.dispose();
-      pmrem.dispose();
+      for (const t of getSharedTextureSet(tex)) t.dispose();
       envTex.dispose();
       renderer.dispose();
       renderer.domElement.remove();

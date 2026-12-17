@@ -234,7 +234,7 @@ function ConnectPipeTile({
 
 export const HomeBasePreview: React.FC = () => {
   const [station, setStation] = useState<HomeStationId>('garage');
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => SFX.muted);
   const [bolts, setBolts] = useState(145);
   const [stars] = useState(24);
   const [activeCharId, setActiveCharId] = useState<BotCharacterId>('sparkbot');
@@ -278,18 +278,19 @@ export const HomeBasePreview: React.FC = () => {
   const toggleSound = () => {
     const nextMuted = !muted;
     setMuted(nextMuted);
-    SFX.applySettings(nextMuted, {});
-    SPEECH.applySettings(nextMuted, 0.85);
+    SFX.setMuted(nextMuted);
+    SPEECH.applySettings(nextMuted, SFX.voiceVolume);
     if (!nextMuted) SFX.click();
   };
 
   const speakPhrase = (text: string, id: string) => {
+    if (muted) return;
     SFX.unlock();
     SPEECH.toggleSpeak(text, id, { playful: true, characterId: activeCharId });
   };
 
   const selectCharacter = (id: BotCharacterId) => {
-    SFX.click();
+    if (!muted) SFX.click();
     setActiveCharId(id);
     if (!isSparkEditionCharacter(id)) {
       setTransformMode('standard');
@@ -297,7 +298,7 @@ export const HomeBasePreview: React.FC = () => {
   };
 
   const toggleGearPart = (id: PartId) => {
-    SFX.uiTick();
+    if (!muted) SFX.uiTick();
     setEquippedGear((prev) =>
       prev.includes(id)
         ? prev.length > 1
@@ -308,24 +309,23 @@ export const HomeBasePreview: React.FC = () => {
   };
 
   const handleQueueMission = (mission: MissionQueueItem) => {
-    SFX.click();
+    if (!muted) SFX.click();
     setQueuedMissionId(mission.id);
     setLaunchNotice(`Queued Level ${mission.id}: ${mission.name}`);
   };
 
   const handleContinueAdventure = () => {
-    SFX.travelChime();
+    if (!muted) SFX.travelChime();
     if (queuedMission.previewHref) {
       window.location.assign(queuedMission.previewHref);
       return;
     }
-    setLaunchNotice(`Ready to launch Level ${queuedMission.id}: ${queuedMission.name}`);
     window.location.assign('/');
   };
 
   const handleRotateConnect = (r: number, c: number) => {
     if (connectState.solved) return;
-    SFX.uiTick();
+    if (!muted) SFX.uiTick();
     const nextMoves = connectMoves + 1;
     const nextState = rotateConnectTile(connectState, r, c);
     setConnectMoves(nextMoves);
@@ -334,19 +334,19 @@ export const HomeBasePreview: React.FC = () => {
       const bonus = computeConnectReward(1, nextMoves);
       setBolts((b) => b + bonus);
       setSimRewardNotice(`Grid powered in ${nextMoves} taps! +${bonus} Bolts`);
-      SFX.predictionCue('correct');
+      if (!muted) SFX.predictionCue('correct');
     }
   };
 
   const loadConnectBoard = (boardIdx: number) => {
-    SFX.click();
+    if (!muted) SFX.click();
     setConnectState(createConnectPuzzle(boardIdx));
     setConnectMoves(0);
     setSimRewardNotice(null);
   };
 
   const handleSelectArcadeCard = (gameId: ArcadeGameId) => {
-    SFX.click();
+    if (!muted) SFX.click();
     setSimRewardNotice(null);
     if (gameId === 'break_wall') {
       setActiveSimId('break_wall');
@@ -483,7 +483,7 @@ export const HomeBasePreview: React.FC = () => {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => {
-                  SFX.click();
+                  if (!muted) SFX.click();
                   setStation(id);
                 }}
                 className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-extrabold transition-colors ${
@@ -544,7 +544,7 @@ export const HomeBasePreview: React.FC = () => {
                               key={m.id}
                               type="button"
                               onClick={() => {
-                                SFX.uiTick();
+                                if (!muted) SFX.uiTick();
                                 setTransformMode(m.id);
                               }}
                               className={`min-h-[44px] rounded-xl border px-3 text-xs font-extrabold ${
@@ -611,7 +611,7 @@ export const HomeBasePreview: React.FC = () => {
                           key={drone.id}
                           type="button"
                           onClick={() => {
-                            SFX.click();
+                            if (!muted) SFX.click();
                             setEquippedDroneId(drone.id as DroneId);
                           }}
                           aria-pressed={active}
@@ -743,7 +743,7 @@ export const HomeBasePreview: React.FC = () => {
                         key={ch.id}
                         type="button"
                         onClick={() => {
-                          SFX.click();
+                          if (!muted) SFX.click();
                           setActiveChapterId(ch.id);
                         }}
                         className={`min-h-[44px] rounded-xl border px-3 py-1.5 text-xs font-extrabold transition-colors ${
@@ -971,7 +971,7 @@ export const HomeBasePreview: React.FC = () => {
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        SFX.click();
+                        if (!muted) SFX.click();
                         setGalleryFilter(item.id);
                       }}
                       className={`min-h-[44px] rounded-xl border px-3 text-xs font-extrabold transition-colors ${

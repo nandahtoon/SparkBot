@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getAdventureJourney } from './adventureJourney';
+import { formatCompactExpeditionTitle, getAdventureJourney } from './adventureJourney';
 import { createInitialPlanetMetrics } from './planetAdventure';
 import { AQUA_TARGETS, startAqua } from './spatialAqua';
 import { CURRENT_GATES, startCurrent } from './spatialCurrent';
@@ -67,4 +67,16 @@ test('HUD renders read-only action and progress on the actual compass, retaining
  assert.match(html,/Tool box 9 meters\. Find tool\. 0 of 4 objectives complete\./);
  assert.match(html,/aria-label="Move Forward"/);assert.match(html,/data-testid="planet-exit-btn"/);
  assert.equal(metrics.rescuePhase,'tool');
+});
+test('formatCompactExpeditionTitle strips redundant Level prefix for mobile HUD chips and PlanetAdventureHud renders both',()=>{
+ assert.deepEqual(formatCompactExpeditionTitle('Level 17 · Energy Expedition'),{full:'Level 17 · Energy Expedition',short:'Energy Expedition'});
+ assert.deepEqual(formatCompactExpeditionTitle('Level 13 · Robot Rescue'),{full:'Level 13 · Robot Rescue',short:'Robot Rescue'});
+ assert.deepEqual(formatCompactExpeditionTitle('Custom Stage'),{full:'Custom Stage',short:'Custom Stage'});
+ assert.deepEqual(formatCompactExpeditionTitle(undefined),{full:'',short:''});
+ const noop=()=>{};
+ const metricsWithTreads={...fresh(),capabilities:{...fresh().capabilities,hasTreads:true}};
+ const html=renderToStaticMarkup(React.createElement(PlanetAdventureHud,{metrics:metricsWithTreads,campaignTitle:'Level 17 · Energy Expedition',onMoveInput:noop,onJump:noop,onBoost:noop,onLaser:noop,onExit:noop}));
+ assert.match(html,/>Energy Expedition</);
+ assert.match(html,/>Level 17 · Energy Expedition · 2\/2</);
+ assert.match(html,/data-planet-gear="treads" data-gear-active="true"/);
 });

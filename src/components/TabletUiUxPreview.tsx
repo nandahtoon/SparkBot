@@ -101,7 +101,7 @@ export const TabletUiUxPreview: React.FC<TabletUiUxPreviewProps> = ({
 }) => {
   const [view, setView] = useState<Priority2View>(initialView);
   const [characterId, setCharacterId] = useState<BotCharacterId>('sparkbot');
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(() => SFX.muted);
   const [webglFallback, setWebglFallback] = useState(false);
   const [guideCueText, setGuideCueText] = useState<string | null>(null);
 
@@ -198,7 +198,7 @@ export const TabletUiUxPreview: React.FC<TabletUiUxPreviewProps> = ({
       },
       () => setWebglFallback(true),
       () => {
-        if (!muted) SFX.travelChime();
+        if (!SFX.muted) SFX.travelChime();
       }
     );
     l5CtrlRef.current = ctrl;
@@ -238,7 +238,7 @@ export const TabletUiUxPreview: React.FC<TabletUiUxPreviewProps> = ({
       (snap) => setL22Snap(snap),
       () => setWebglFallback(true),
       () => {
-        if (!muted) SFX.travelChime();
+        if (!SFX.muted) SFX.travelChime();
       }
     );
     l22CtrlRef.current = ctrl;
@@ -261,8 +261,8 @@ export const TabletUiUxPreview: React.FC<TabletUiUxPreviewProps> = ({
   const handleToggleMute = () => {
     const next = !muted;
     setMuted(next);
-    SFX.applySettings(next);
-    SPEECH.applySettings(next, 0.9);
+    SFX.setMuted(next);
+    SPEECH.applySettings(next, SFX.voiceVolume);
     if (!next) SFX.uiTick();
   };
 
@@ -961,26 +961,49 @@ export const TabletUiUxPreview: React.FC<TabletUiUxPreviewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleStepL5}
-                    aria-label="Step Program"
-                    className="flex h-12 min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-xl border border-sky-300 bg-sky-400 px-3 text-xs font-black text-slate-950 active:scale-95"
-                  >
-                    <StepForward className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
-                    <span className="hidden sm:inline">Step</span>
-                  </button>
+                  {l5Pose.running ? (
+                    <button
+                      type="button"
+                      onClick={handleStopL5}
+                      aria-label="Stop Robot"
+                      className="flex h-12 min-h-[48px] min-w-[68px] items-center justify-center gap-1.5 rounded-xl border border-rose-400 bg-rose-500/25 px-3.5 text-xs font-black text-rose-100 active:scale-95"
+                    >
+                      <Square className="h-4 w-4 fill-current" aria-hidden="true" />
+                      <span>Stop</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleStepL5}
+                        aria-label="Step Program"
+                        className="flex h-12 min-h-[48px] min-w-[48px] items-center justify-center gap-1 rounded-xl border border-sky-300 bg-sky-400 px-3 text-xs font-black text-slate-950 active:scale-95"
+                      >
+                        <StepForward className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
+                        <span className="hidden sm:inline">Step</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    data-testid="p2-l5-run-btn"
-                    onClick={handleRunL5}
-                    aria-label="Run Program"
-                    className="flex h-12 min-h-[48px] min-w-[68px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-400 px-4 text-sm font-black text-slate-950 active:scale-95"
-                  >
-                    <Play className="h-5 w-5 fill-slate-950" aria-hidden="true" />
-                    <span>Run</span>
-                  </button>
+                      <button
+                        type="button"
+                        data-testid="p2-l5-run-btn"
+                        onClick={l5Pose.won ? handleStopL5 : handleRunL5}
+                        aria-label={l5Pose.won ? 'Replay Mission' : 'Run Program'}
+                        className="flex h-12 min-h-[48px] min-w-[68px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-400 px-4 text-sm font-black text-slate-950 active:scale-95"
+                      >
+                        {l5Pose.won ? (
+                          <>
+                            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                            <span>Again</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="h-5 w-5 fill-slate-950" aria-hidden="true" />
+                            <span>Run</span>
+                          </>
+                        )}
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"
@@ -1029,32 +1052,42 @@ export const TabletUiUxPreview: React.FC<TabletUiUxPreviewProps> = ({
                               <BlockIcon type="LOOP" className="h-4 w-4" />
                               <span>×{blk.count || 2}</span>
                             </button>
-                            <div
-                              onClick={() => setL5ActiveLoopId(focused ? null : blk.id)}
-                              className="flex min-h-[44px] min-w-[48px] cursor-pointer items-center gap-1 rounded-lg border border-dashed border-emerald-400/60 bg-slate-950/80 px-1.5"
-                            >
-                              {(blk.children || []).length === 0 ? (
-                                <span className="px-1.5 text-[11px] font-bold text-emerald-300">+</span>
-                              ) : (
-                                (blk.children || []).map((ch) => (
-                                  <button
-                                    key={ch.id}
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleRemoveL5Block(ch.id);
-                                    }}
-                                    aria-label={`Remove ${ch.type}`}
-                                    className={`flex h-11 min-h-[44px] w-11 min-w-[44px] items-center justify-center rounded-lg border ${
-                                      l5ActiveBlockId === ch.id
-                                        ? 'border-amber-300 bg-amber-400/25'
-                                        : 'border-pink-400/70 bg-slate-800'
-                                    }`}
-                                  >
-                                    <BlockIcon type={ch.type} className="h-4 w-4" />
-                                  </button>
-                                ))
-                              )}
+                            <div className="flex min-h-[44px] min-w-[48px] items-center gap-1 rounded-lg border border-dashed border-emerald-400/60 bg-slate-950/80 px-1.5">
+                              {(blk.children || []).map((ch) => (
+                                <button
+                                  key={ch.id}
+                                  type="button"
+                                  onClick={() => handleRemoveL5Block(ch.id)}
+                                  aria-label={`Remove ${ch.type}`}
+                                  className={`flex h-11 min-h-[44px] w-11 min-w-[44px] items-center justify-center rounded-lg border ${
+                                    l5ActiveBlockId === ch.id
+                                      ? 'border-amber-300 bg-amber-400/25'
+                                      : 'border-pink-400/70 bg-slate-800'
+                                  }`}
+                                >
+                                  <BlockIcon type={ch.type} className="h-4 w-4" />
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!muted) SFX.uiTick();
+                                  setL5ActiveLoopId(focused ? null : blk.id);
+                                }}
+                                aria-pressed={focused}
+                                aria-label={
+                                  focused
+                                    ? 'Finish adding inside loop'
+                                    : 'Select loop to add commands inside'
+                                }
+                                className={`flex h-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-xs font-black transition-colors ${
+                                  focused
+                                    ? 'bg-emerald-400/25 text-emerald-200'
+                                    : 'text-emerald-300 hover:bg-slate-800'
+                                }`}
+                              >
+                                {focused ? 'Done' : '+'}
+                              </button>
                             </div>
                             <button
                               type="button"

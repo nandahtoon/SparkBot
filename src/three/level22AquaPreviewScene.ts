@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createEmptyChassis, type BotCharacterId } from '../game/engine';
 import { getQualityBudgetForTier } from '../game/graphicsConfig';
 import {
@@ -24,7 +25,9 @@ import { disposeObject3D } from './disposeUtils';
 import {
   createProceduralTextures,
   detectSoftwareGl,
-  isWebGLContextLost
+  getSharedTextureSet,
+  isWebGLContextLost,
+  scheduleAfterDraw
 } from './materials';
 import { createRobotRig, type BotMood } from './robotRig';
 import { VfxManager } from './vfxManager';
@@ -103,11 +106,27 @@ export function createLevel22AquaPreviewScene(
   let viewWidth = Math.max(320, container.clientWidth || window.innerWidth);
   let viewHeight = Math.max(240, container.clientHeight || window.innerHeight);
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: !softwareGl,
-    powerPreference: 'high-performance'
-  });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, budget.maxPixelRatio));
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: !softwareGl,
+      powerPreference: softwareGl ? 'low-power' : 'high-performance'
+    });
+  } catch {
+    onWebglFallback?.();
+    return {
+      setCharacter: () => {},
+      setMoveInput: () => {},
+      dive: () => false,
+      rise: () => false,
+      finSurge: () => false,
+      interact: () => ({ acted: false, action: 'Observe', complete: false }),
+      pulseGuideBeacon: () => {},
+      reset: () => {},
+      dispose: () => {}
+    };
+  }
+  renderer.setPixelRatio(softwareGl ? 1 : Math.min(window.devicePixelRatio || 1, budget.maxPixelRatio));
   renderer.setSize(viewWidth, viewHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.98;
@@ -125,10 +144,11 @@ export function createLevel22AquaPreviewScene(
   const camera = new THREE.PerspectiveCamera(42, viewWidth / viewHeight, 0.1, 180);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x67e8f9);
-  const envTex = pmrem.fromScene(envScene, 0.04).texture;
+  const roomEnv = new RoomEnvironment();
+  const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
   scene.environment = envTex;
+  roomEnv.dispose();
+  pmrem.dispose();
 
   const oceanSky = trackRes(createUnderwaterSkyTex());
   const dome = new THREE.Mesh(
@@ -395,13 +415,22 @@ export function createLevel22AquaPreviewScene(
   const _curLook = new THREE.Vector3(initChase.lookX, initChase.lookY, initChase.lookZ);
   camera.lookAt(_curLook);
 
-  let rafId = 0;
+  let disposed = false;
+  let scheduledFrame: { cancel: () => void } | null = null;
   let prevTime = performance.now();
   let elapsed = 0;
   let lastSnapAt = 0;
+  let surgePuffTimer = 0;
+
+  const scheduleNextTick = () => {
+    if (disposed || isWebGLContextLost(renderer)) return;
+    scheduledFrame = scheduleAfterDraw(renderer, softwareGl, () => {
+      if (!disposed) tick(performance.now());
+    });
+  };
 
   const tick = (now: number) => {
-    if (isWebGLContextLost(renderer)) return;
+    if (disposed || isWebGLContextLost(renderer)) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
     prevTime = now;
     elapsed += dt;
@@ -436,9 +465,17 @@ export function createLevel22AquaPreviewScene(
       while (diff < -Math.PI) diff += Math.PI * 2;
       botYaw += diff * Math.min(1, dt * 8.5);
 
-      if (surgeActiveTimer > 0 && Math.random() < 0.35) {
-        vfx.emitPuffs(botX, botY + 0.55, botZ, 0xa5f3fc, 2, budget, 0.9);
+      if (surgeActiveTimer > 0) {
+        surgePuffTimer += dt;
+        if (surgePuffTimer >= 0.12) {
+          surgePuffTimer = 0;
+          vfx.emitPuffs(botX, botY + 0.55, botZ, 0xa5f3fc, 2, budget, 0.9);
+        }
+      } else {
+        surgePuffTimer = 0;
       }
+    } else {
+      surgePuffTimer = 0;
     }
 
     // Smooth depth transition across AQUA_HEIGHTS [0, 2.5, 5]
@@ -518,10 +555,10 @@ export function createLevel22AquaPreviewScene(
     }
 
     renderer.render(scene, camera);
-    rafId = requestAnimationFrame(tick);
+    scheduleNextTick();
   };
 
-  rafId = requestAnimationFrame(tick);
+  tick(performance.now());
 
   return {
     setCharacter: (charId) => robotRig.setCharacter(charId),
@@ -602,7 +639,8 @@ export function createLevel22AquaPreviewScene(
       emitSnapshot();
     },
     dispose: () => {
-      cancelAnimationFrame(rafId);
+      disposed = true;
+      scheduledFrame?.cancel();
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
@@ -612,7 +650,7 @@ export function createLevel22AquaPreviewScene(
       vfx.dispose();
       disposeObject3D(scene);
       for (const r of disposables) r.dispose();
-      pmrem.dispose();
+      for (const t of getSharedTextureSet(tex)) t.dispose();
       envTex.dispose();
       renderer.dispose();
       renderer.domElement.remove();

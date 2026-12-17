@@ -10,6 +10,14 @@ export interface AdventureJourney {
   completed: number;
   total: number;
 }
+
+export function formatCompactExpeditionTitle(title?: string): { full: string; short: string } {
+  const full = (title ?? '').trim();
+  if (!full) return { full: '', short: '' };
+  const short = full.replace(/^Level\s+\d+\s*[·:-]\s*/i, '').trim() || full;
+  return { full, short };
+}
+
 const result = (action: string, completed: number, total: number): AdventureJourney => ({ action, completed, total });
 export function getAdventureJourney(m: PlanetAdventureMetrics): AdventureJourney {
   if (m.rescuePhase) {

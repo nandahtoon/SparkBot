@@ -11,6 +11,8 @@ import {
   RotateCw,
   Sparkles,
   UserCheck,
+  Volume2,
+  VolumeX,
   Zap
 } from 'lucide-react';
 import {
@@ -31,6 +33,7 @@ import {
   type ConnectTile
 } from '../game/arcadeGames';
 import { SFX } from '../game/audio';
+import { SPEECH } from '../game/readAloud';
 import {
   createGreenhousePreviewScene,
   type GreenhousePreviewController
@@ -146,6 +149,7 @@ export const Level25PowerConnectPreview: React.FC = () => {
   const [restored, setRestored] = useState(false);
   const [showPuzzleOverlay, setShowPuzzleOverlay] = useState(true);
   const [characterId, setCharacterId] = useState<BotCharacterId>('sparkbot');
+  const [muted, setMuted] = useState(() => SFX.muted);
   const [webglFallback, setWebglFallback] = useState(false);
 
   const clearTransitionTimer = useCallback(() => {
@@ -173,11 +177,14 @@ export const Level25PowerConnectPreview: React.FC = () => {
         puzzleOverlayOpen: showPuzzleOverlay && !restored
       },
       () => setWebglFallback(true),
-      () => SFX.travelChime()
+      () => {
+        if (!SFX.muted) SFX.travelChime();
+      }
     );
     ctrlRef.current = ctrl;
     return () => {
       clearTransitionTimer();
+      SPEECH.stop();
       ctrl.dispose();
       ctrlRef.current = null;
     };
@@ -204,7 +211,7 @@ export const Level25PowerConnectPreview: React.FC = () => {
     const nextMoves = moves + 1;
     setPuzzle(next);
     setMoves(nextMoves);
-    SFX.mirror();
+    if (!muted) SFX.mirror();
 
     const ratio = next.totalCores > 0 ? next.poweredCores / next.totalCores : 0;
     ctrlRef.current?.notifyTileTap(ratio);
@@ -215,7 +222,7 @@ export const Level25PowerConnectPreview: React.FC = () => {
 
     if (next.solved) {
       clearTransitionTimer();
-      SFX.laserSolved();
+      if (!muted) SFX.laserSolved();
       setCelebrating(true);
       const nextCleared = boardsCleared + 1;
       setBoardsCleared(nextCleared);
@@ -231,7 +238,7 @@ export const Level25PowerConnectPreview: React.FC = () => {
         }, 720);
       } else {
         ctrlRef.current?.notifyFullRestoration();
-        SFX.victoryStars(3);
+        if (!muted) SFX.victoryStars(3);
         transitionTimerRef.current = window.setTimeout(() => {
           transitionTimerRef.current = null;
           setCelebrating(false);
@@ -244,7 +251,7 @@ export const Level25PowerConnectPreview: React.FC = () => {
 
   const handleResetAll = () => {
     clearTransitionTimer();
-    SFX.uiTick();
+    if (!muted) SFX.uiTick();
     setBoardIdx(0);
     setPuzzle(createConnectPuzzle(0));
     setMoves(0);
@@ -256,10 +263,18 @@ export const Level25PowerConnectPreview: React.FC = () => {
   };
 
   const handleCycleCharacter = () => {
-    SFX.click();
+    if (!muted) SFX.click();
     const idx = BOT_CHARACTER_ORDER.indexOf(characterId);
     const next = BOT_CHARACTER_ORDER[(idx + 1) % BOT_CHARACTER_ORDER.length];
     setCharacterId(next);
+  };
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    SFX.setMuted(next);
+    SPEECH.applySettings(next, SFX.voiceVolume);
+    if (!next) SFX.uiTick();
   };
 
   const earnedBolts = useMemo(
@@ -286,13 +301,13 @@ export const Level25PowerConnectPreview: React.FC = () => {
         </div>
       )}
 
-      {/* Top Compact Floating HUD (fits 360px+ without overflow, ≥48px touch targets) */}
-      <header className="safe-top pointer-events-none relative z-20 flex items-center justify-between gap-1.5 px-2 py-2 sm:gap-2 sm:px-5 sm:py-3">
-        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+      {/* Top Compact Floating HUD (fits 360px+ without overflow, ≥44px/48px touch targets) */}
+      <header className="safe-top pointer-events-none relative z-20 flex items-center justify-between gap-1 px-1.5 py-2 sm:gap-2 sm:px-5 sm:py-3">
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <a
             href="/"
             aria-label="Main App"
-            className="flex h-12 min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-teal-400/55 bg-slate-950/92 px-3 text-xs font-bold text-teal-100 transition-colors hover:border-teal-300 active:scale-95"
+            className="flex h-11 min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-teal-400/55 bg-slate-950/92 px-2 text-xs font-bold text-teal-100 transition-colors hover:border-teal-300 active:scale-95 sm:h-12 sm:min-h-[48px] sm:min-w-[48px] sm:px-3"
           >
             <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Main App</span>
@@ -306,7 +321,7 @@ export const Level25PowerConnectPreview: React.FC = () => {
 
         {/* Compact Unified Telemetry Strip (zero pill clutter, tabular numerals) */}
         <div
-          className="pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-700/90 bg-slate-950/92 px-2 text-xs font-black tabular-nums sm:h-12 sm:gap-3.5 sm:px-3.5 sm:text-sm"
+          className="pointer-events-auto flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-700/90 bg-slate-950/92 px-2 text-[11px] font-black tabular-nums sm:h-12 sm:gap-3.5 sm:px-3.5 sm:text-sm"
           aria-label="Puzzle progress"
         >
           <span
@@ -337,13 +352,13 @@ export const Level25PowerConnectPreview: React.FC = () => {
           </span>
         </div>
 
-        {/* Preview Controls (all ≥48×48px) */}
+        {/* Preview Controls (all ≥44x44px on phone, ≥48×48px sm+) */}
         <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={handleCycleCharacter}
             aria-label={`Switch character (current ${charDef.name})`}
-            className="flex h-12 min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/55 bg-slate-950/92 px-2.5 text-xs font-bold text-sky-100 hover:border-sky-300 active:scale-95"
+            className="flex h-11 min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/55 bg-slate-950/92 px-2 text-xs font-bold text-sky-100 hover:border-sky-300 active:scale-95 sm:h-12 sm:min-h-[48px] sm:min-w-[48px] sm:px-2.5"
           >
             <UserCheck className="h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" />
             <span className="hidden md:inline">{charDef.name}</span>
@@ -351,11 +366,11 @@ export const Level25PowerConnectPreview: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              SFX.uiTick();
+              if (!muted) SFX.uiTick();
               setShowPuzzleOverlay((v) => !v);
             }}
             aria-label={showPuzzleOverlay ? 'Inspect 3D Greenhouse' : 'Show 4x4 Puzzle'}
-            className="flex h-12 min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-teal-400/60 bg-slate-950/92 px-2.5 text-xs font-bold text-teal-100 hover:border-teal-300 active:scale-95 sm:px-3"
+            className="flex h-11 min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-teal-400/60 bg-slate-950/92 px-2 text-xs font-bold text-teal-100 hover:border-teal-300 active:scale-95 sm:h-12 sm:min-h-[48px] sm:min-w-[48px] sm:px-3"
           >
             {showPuzzleOverlay ? (
               <>
@@ -371,9 +386,21 @@ export const Level25PowerConnectPreview: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={handleToggleMute}
+            aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
+            className="flex h-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-600 bg-slate-950/92 text-slate-100 hover:border-sky-400 active:scale-95 sm:h-12 sm:min-h-[48px] sm:min-w-[48px]"
+          >
+            {muted ? (
+              <VolumeX className="h-5 w-5 text-rose-400" aria-hidden="true" />
+            ) : (
+              <Volume2 className="h-5 w-5 text-cyan-300" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
             onClick={handleResetAll}
             aria-label="Reset Level 25 Preview"
-            className="flex h-12 min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border border-slate-600 bg-slate-950/92 text-slate-100 hover:border-slate-400 active:scale-95"
+            className="flex h-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-600 bg-slate-950/92 text-slate-100 hover:border-slate-400 active:scale-95 sm:h-12 sm:min-h-[48px] sm:min-w-[48px]"
           >
             <RotateCcw className="h-5 w-5 shrink-0" aria-hidden="true" />
           </button>
@@ -497,7 +524,7 @@ export const Level25PowerConnectPreview: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              SFX.uiTick();
+              if (!muted) SFX.uiTick();
               setShowPuzzleOverlay(true);
             }}
             className="pointer-events-auto flex h-12 min-h-[48px] items-center gap-2 whitespace-nowrap rounded-xl border-2 border-cyan-400/70 bg-slate-950/94 px-5 text-sm font-black text-cyan-100 shadow-2xl hover:border-cyan-300 active:scale-95"

@@ -18,7 +18,7 @@ import {
  type WallEPhraseId
 } from './robotVoice';
 import {chapterIntroVoice,missionVoice,retryVoice,victoryVoice} from './characterGuidance';
-import {formatForNaturalPeerSpeech,listNaturalHumanVoices,pickKidFriendlyVoice,scoreHumanPeerVoice} from './readAloud';
+import {buildFluentUtteranceChunks,formatForNaturalPeerSpeech,listNaturalHumanVoices,pickKidFriendlyVoice,scoreHumanPeerVoice} from './readAloud';
 import {getLevelById} from './levels';
 import {BOT_CHARACTER_ORDER} from './customization';
 
@@ -147,11 +147,18 @@ test('human peer voice selector rejects robotic voices and formats conversationa
  assert.equal(naturalOnly[0].voiceURI,'ana');
  assert.equal(pickKidFriendlyVoice(fakeVoices,'sparkbot','google-us')?.voiceURI,'google-us');
 
- const naturalText=formatForNaturalPeerSpeech('Let us move ×3 ➔ gate — We are ready! program SparkBot to win.');
- assert.ok(naturalText.includes("Let's"));
- assert.ok(naturalText.includes("We're"));
- assert.ok(naturalText.includes('3 times'));
- assert.ok(naturalText.includes(' to '));
- assert.ok(naturalText.includes('help me win'));
+  const naturalText=formatForNaturalPeerSpeech('Let us move ×3 ➔ gate — We are ready! program SparkBot to win. Collect all 2/4 crystals and WAIT!');
+  assert.ok(naturalText.includes("Let's"));
+  assert.ok(naturalText.includes("We're"));
+  assert.ok(naturalText.includes('3 times'));
+  assert.ok(naturalText.includes(' to '));
+  assert.ok(naturalText.includes('help me win'));
+  assert.ok(naturalText.includes('Grab all 2 out of 4'));
+  assert.ok(naturalText.includes('and wait!'));
+
+  const exprClauses=segmentExpressiveClauses('Nice job! Ready to explore? Go right ahead.',0.95,1.04,'sparkbot','friendly');
+  const chunks=buildFluentUtteranceChunks(exprClauses);
+  assert.equal(chunks.length,3);
+  assert.ok(chunks[1].pitch>chunks[2].pitch);
 });
 
