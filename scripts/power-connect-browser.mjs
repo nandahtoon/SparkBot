@@ -43,6 +43,8 @@ export async function runPowerConnectRoundReview(browser, base, outputDir) {
   const grid = page.getByTestId('power-connect-grid');
   const summary = page.getByTestId('game-room-summary');
   const button = name => page.getByRole('button', { name, exact: true });
+  const more = page.locator('summary[aria-label="More activities"]');
+  const arcadeEntry = button('Open Mini-Games Arcade');
   const plans = [0, 1, 2].map(planBoard);
   const reward = computeConnectReward(3, plans.reduce((n, steps) => n + steps.length, 0));
   const pass = (check, details = {}) => results.push({ check, status: 'PASS', ...details });
@@ -74,8 +76,13 @@ export async function runPowerConnectRoundReview(browser, base, outputDir) {
     await locator.tap({ force: true, timeout: 10000 });
     await page.clock.runFor(16);
   };
-  const open = async () => {
-    await tap(button('Open Mini-Games Arcade'));
+  // The title puts Games inside a native <details> menu, closed by default.
+  // Navigate like a player and reopen it after every modal exit/reload.
+  const open = async (activate = tap) => {
+    await more.waitFor({ state: 'visible', timeout: 90000 });
+    if (!await arcadeEntry.isVisible()) await activate(more);
+    await arcadeEntry.waitFor({ state: 'visible', timeout: 10000 });
+    await activate(arcadeEntry);
     await modal.waitFor();
     await view('hub');
   };
@@ -120,7 +127,7 @@ export async function runPowerConnectRoundReview(browser, base, outputDir) {
   try {
     await page.clock.install();
     await page.goto(base);
-    await button('Open Mini-Games Arcade').waitFor({ timeout: 90000 });
+    await more.waitFor({ state: 'visible', timeout: 90000 });
     await page.waitForFunction(() => !document.getElementById('app-splash') || document.getElementById('app-splash').classList.contains('is-hidden'), {}, { timeout: 90000 });
     // Let the title settle with the normal clock, then pause it before testing
     // the round. Initial navigation and rendering are real application paths.
@@ -190,15 +197,14 @@ export async function runPowerConnectRoundReview(browser, base, outputDir) {
     // Resume timers before navigation to avoid blocking app boot.
     await page.clock.resume();
     await page.reload();
-    await button('Open Mini-Games Arcade').waitFor({ timeout: 90000 });
+    await more.waitFor({ state: 'visible', timeout: 90000 });
     await page.waitForFunction(() => !document.getElementById('app-splash') || document.getElementById('app-splash').classList.contains('is-hidden'), {}, { timeout: 90000 });
-    await button('Open Mini-Games Arcade').tap();
-    await modal.waitFor();
+    await open(locator => locator.tap({ timeout: 10000 }));
     assert.equal(await balance(), initialBalance + reward, 'Reward balance was not persisted');
     assert.deepEqual(errors, [], 'Unexpected browser errors');
     pass('Reload preserves exact reward balance; no page errors');
   } catch (error) {
-    results.push({ check: 'Power Connect browser regression', status: 'FAIL', error: String(error) });
+    results.push({ check: 'Power Connect browser regression', status: 'FAIL', error: String(error), errors });
     await page.screenshot({ path: `${dir}/failure.png` }).catch(() => {});
     throw error;
   } finally {
