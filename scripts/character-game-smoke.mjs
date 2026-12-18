@@ -1,16 +1,18 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runPowerConnectRoundReview } from './power-connect-browser.mjs';
 const { chromium } = await import(pathToFileURL(path.join(process.env.REVIEW_NODE_MODULES,'playwright/index.mjs')).href);
 const dir='character-review-output/game';
 await mkdir(dir,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 const results=[];
 try {
+ const base=process.env.REVIEW_GAME_URL || 'http://localhost:3000';
+ await runPowerConnectRoundReview(browser, base, dir);
  const page=await browser.newPage({viewport:{width:1024,height:768},deviceScaleFactor:1});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- const base=process.env.REVIEW_GAME_URL || 'http://localhost:3000';
  await page.goto(base);
  const profile=page.getByRole('button',{name:/Open Save Profile/});
  await profile.waitFor({timeout:90000});
