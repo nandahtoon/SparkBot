@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { JourneyCard } from './JourneyCard';
 import { CharacterVoiceButton } from './CharacterVoiceButton';
 import type { JourneyPreview } from '../game/journey';
@@ -72,6 +72,7 @@ import {
 import { derivePlanetCapabilities, PLANET_EQUIPMENT_META } from '../game/planetAdventure';
 import type { DroneId } from '../game/shopAndQuests';
 import { SFX } from '../game/audio';
+import { createRoundTransition } from '../game/roundTransition';
 import { BlockIcon, PartIcon } from './Icons';
 import { ArcadeSceneArt } from './KidVisualArt';
 import { WallBreakerCanvasGame } from './WallBreakerCanvasGame';
@@ -169,9 +170,14 @@ const PowerConnectGame: React.FC<{
   const [moves, setMoves] = useState(0);
   const [boardsCleared, setBoardsCleared] = useState(0);
   const [celebrating, setCelebrating] = useState(false);
+  const [transition] = useState(() => createRoundTransition(720));
+
+  // Restart changes runKey; leaving the game also unmounts this round.
+  // Cancel synchronously on unmount so an abandoned round cannot award bolts.
+  useLayoutEffect(() => () => transition.cancel(), [transition]);
 
   const handleTapTile = (r: number, c: number) => {
-    if (celebrating) return;
+    if (celebrating || transition.isPending()) return;
     const tile = puzzle.grid[r]?.[c];
     if (!tile || tile.locked) return;
     const next = rotateConnectTile(puzzle, r, c);
@@ -186,7 +192,7 @@ const PowerConnectGame: React.FC<{
       const nextCleared = boardsCleared + 1;
       setBoardsCleared(nextCleared);
 
-      window.setTimeout(() => {
+      transition.schedule(() => {
         if (boardIdx < 2) {
           const nextIdx = boardIdx + 1;
           setBoardIdx(nextIdx);
@@ -201,7 +207,7 @@ const PowerConnectGame: React.FC<{
             `Connected all 3 power grids in ${nextMoves} taps!`
           );
         }
-      }, 720);
+      });
     }
   };
 
@@ -241,7 +247,7 @@ const PowerConnectGame: React.FC<{
                 <button
                   key={`${r}-${c}`}
                   type="button"
-                  disabled={!rotatable}
+                  disabled={!rotatable || celebrating}
                   data-connect-cell={`${r}-${c}`}
                   data-powered={tile.powered ? 'true' : 'false'}
                   onClick={() => handleTapTile(r, c)}
