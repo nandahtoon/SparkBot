@@ -89,33 +89,81 @@ const ROBOTIC_VOICE_NAMES = [
   'microsoft hazel'
 ] as const;
 
+const CHILD_VOICE_NAME_PATTERNS = [
+  'microsoft ana',
+  'microsoft maisie',
+  'child',
+  'kid',
+  'boy',
+  'girl',
+  'young'
+] as const;
+
 const NATURAL_HUMAN_VOICE_TIERS: readonly (readonly [string, number])[] = [
-  ['microsoft ana', 135],
-  ['microsoft maisie', 130],
-  ['online (natural)', 110],
-  ['natural', 96],
-  ['neural', 94],
-  ['wavenet', 90],
-  ['enhanced', 86],
-  ['premium', 84],
-  ['studio', 80],
+  ['microsoft ana', 140],
+  ['microsoft maisie', 135],
+  ['child', 132],
+  ['kid', 130],
+  ['online (natural)', 112],
+  ['natural', 98],
+  ['neural', 96],
+  ['wavenet', 92],
+  ['enhanced', 88],
+  ['premium', 86],
+  ['studio', 84],
+  ['siri', 82],
   ['google us english', 78],
   ['aria', 74],
   ['jenny', 72],
   ['emma', 70],
   ['ava', 70],
+  ['mia', 69],
+  ['lily', 69],
   ['zoe', 68],
+  ['chloe', 67],
   ['sonia', 66],
   ['libby', 66],
-  ['chloe', 64],
+  ['grace', 65],
+  ['allison', 64],
+  ['nicky', 64],
   ['samantha', 62],
   ['karen', 58],
   ['serena', 58],
+  ['tessa', 56],
+  ['moira', 56],
   ['google uk english female', 56],
   ['ryan', 52],
   ['guy', 52],
   ['matthew', 48]
 ];
+
+export function isNativeChildVoice(
+  voice: Pick<SpeechSynthesisVoice, 'name'> | null | undefined
+): boolean {
+  const lower = (voice?.name || '').toLowerCase();
+  if (!lower) return false;
+  return CHILD_VOICE_NAME_PATTERNS.some((needle) => lower.includes(needle));
+}
+
+export function getVoiceQualityLabel(
+  voice: Pick<SpeechSynthesisVoice, 'name'> | null | undefined
+): 'Kid' | 'Natural' | 'Device' {
+  if (isNativeChildVoice(voice)) return 'Kid';
+  const lower = (voice?.name || '').toLowerCase();
+  if (
+    lower.includes('natural') ||
+    lower.includes('neural') ||
+    lower.includes('wavenet') ||
+    lower.includes('enhanced') ||
+    lower.includes('premium') ||
+    lower.includes('studio') ||
+    lower.includes('siri') ||
+    lower.includes('google')
+  ) {
+    return 'Natural';
+  }
+  return 'Device';
+}
 
 export function scoreHumanPeerVoice(
   voice: Pick<SpeechSynthesisVoice, 'name' | 'lang' | 'localService' | 'default'>,
@@ -265,6 +313,21 @@ export function buildFluentUtteranceChunks(
   return merged;
 }
 
+const VOICE_CLIP_MAP = new Map<string, string>();
+
+/**
+ * Registers a pre-recorded human/child voice clip URL for a speech ID
+ * so offline bundled audio plays instead of Web Speech when available.
+ */
+export function registerVoiceClip(id: string, url: string): void {
+  if (!id || !url) return;
+  VOICE_CLIP_MAP.set(id, url);
+}
+
+export function getVoiceClipUrl(id: string): string | null {
+  return VOICE_CLIP_MAP.get(id) ?? null;
+}
+
 class ReadAloudController {
   private enabled = false;
   private muted = false;
@@ -276,6 +339,7 @@ class ReadAloudController {
   private activeId: string | null = null;
   private clauseTimer: number | null = null;
   private watchdogTimer: number | null = null;
+  private activeAudioEl: HTMLAudioElement | null = null;
   private cachedVoices: SpeechSynthesisVoice[] = [];
   private voicesBound = false;
   private listeners = new Set<Listener>();
@@ -403,17 +467,95 @@ class ReadAloudController {
     }
   }
 
+  private stopActiveAudio(): void {
+    if (this.activeAudioEl) {
+      try {
+        this.activeAudioEl.pause();
+        this.activeAudioEl.currentTime = 0;
+        this.activeAudioEl.onended = null;
+        this.activeAudioEl.onerror = null;
+      } catch {
+        // ignore audio stop errors
+      }
+      this.activeAudioEl = null;
+    }
+  }
+
   speak(rawText: string, id = 'default', style: SpeechStyle = {}): boolean {
     const cleaned = formatForNaturalPeerSpeech(rawText);
 
-    if (!cleaned || this.muted || this.voiceVolume <= 0.01 || !hasSpeechSupport()) {
+    if (!cleaned || this.muted || this.voiceVolume <= 0.01) {
       return false;
     }
 
+    // Prefer bundled real human/child audio clip when registered for this cue
+    const clipUrl = getVoiceClipUrl(id);
+    if (clipUrl && typeof Audio !== 'undefined') {
+      try {
+        const generation = ++this.utteranceGeneration;
+        this.clearTimers();
+        this.stopActiveAudio();
+        if (hasSpeechSupport()) window.speechSynthesis.cancel();
+
+        const audio = new Audio(clipUrl);
+        audio.volume = this.voiceVolume;
+        this.activeAudioEl = audio;
+        this.speaking = true;
+        this.activeId = id;
+        this.emit();
+
+        const finishClip = (finished: boolean) => {
+          if (this.utteranceGeneration === generation && this.activeId === id) {
+            this.clearTimers();
+            this.stopActiveAudio();
+            this.speaking = false;
+            this.activeId = null;
+            this.emit();
+            if (finished && !this.muted) style.onFinished?.();
+          }
+        };
+
+        audio.onended = () => finishClip(true);
+        audio.onerror = () => {
+          if (this.utteranceGeneration !== generation) return;
+          this.stopActiveAudio();
+          this.speakViaWebSpeech(cleaned, id, style, generation);
+        };
+
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            if (this.utteranceGeneration !== generation) return;
+            this.stopActiveAudio();
+            this.speakViaWebSpeech(cleaned, id, style, generation);
+          });
+        }
+        return true;
+      } catch {
+        this.stopActiveAudio();
+      }
+    }
+
+    if (!hasSpeechSupport()) {
+      return false;
+    }
+
+    const generation = ++this.utteranceGeneration;
+    return this.speakViaWebSpeech(cleaned, id, style, generation);
+  }
+
+  private speakViaWebSpeech(
+    cleaned: string,
+    id: string,
+    style: SpeechStyle,
+    generation: number
+  ): boolean {
+    if (!hasSpeechSupport()) return false;
+
     try {
       const synth = window.speechSynthesis;
-      const generation=++this.utteranceGeneration;
       this.clearTimers();
+      this.stopActiveAudio();
       synth.cancel();
 
       const activeChar = style.characterId ?? this.characterId;
@@ -421,26 +563,40 @@ class ReadAloudController {
       const naturalEnglish = voices.filter((v) => /^en(-|_|$)/i.test(v.lang));
       const voicePool = naturalEnglish.length ? naturalEnglish : voices;
       const voice = pickKidFriendlyVoice(voicePool, activeChar, this.preferredVoiceURI);
+      const isChildVoice = isNativeChildVoice(voice);
       const resolvedMood = style.mood ?? voiceMoodFor(id);
       const profile = characterVoiceStyle(id, resolvedMood);
       const baseRate = style.playful ? profile.rate : style.playful === false ? 0.96 : profile.rate;
-      const basePitch = style.playful ? profile.pitch : style.playful === false ? 1.04 : profile.pitch;
-      const rawClauses = style.playful !== false
-        ? segmentExpressiveClauses(cleaned, baseRate, basePitch, activeChar, resolvedMood)
-        : [{ text: cleaned, rate: baseRate, pitch: basePitch, pauseMs: 0 }];
-      const clauses = buildFluentUtteranceChunks(rawClauses);
+      // Keep native child voices at their natural pitch (1.0) so they never sound chipmunky;
+      // only apply a gentle human warmth lift on adult voices to avoid robotic warping.
+      const basePitch = isChildVoice
+        ? 1.0
+        : style.playful
+          ? Math.min(1.06, profile.pitch)
+          : style.playful === false
+            ? 1.02
+            : Math.min(1.05, profile.pitch);
+
+      // Speak short/normal lines in one continuous fluent utterance so the browser's
+      // prosody engine handles breath pauses, questions, and warm intonation naturally.
+      const useSingleUtterance = cleaned.length <= 320;
+      const rawClauses =
+        !useSingleUtterance && style.playful !== false
+          ? segmentExpressiveClauses(cleaned, baseRate, basePitch, activeChar, resolvedMood)
+          : [{ text: cleaned, rate: baseRate, pitch: basePitch, pauseMs: 0 }];
+      const clauses = buildFluentUtteranceChunks(rawClauses, useSingleUtterance ? 420 : 210);
 
       this.speaking = true;
       this.activeId = id;
       this.emit();
 
-      const clearIfActive = (finished:boolean) => {
+      const clearIfActive = (finished: boolean) => {
         if (this.utteranceGeneration === generation && this.activeId === id) {
           this.clearTimers();
           this.speaking = false;
           this.activeId = null;
           this.emit();
-          if(finished && !this.muted) style.onFinished?.();
+          if (finished && !this.muted) style.onFinished?.();
         }
       };
 
@@ -455,12 +611,12 @@ class ReadAloudController {
         if (voice) utter.voice = voice;
         utter.lang = voice && /^en(-|_|$)/i.test(voice.lang) ? voice.lang : 'en-US';
         utter.rate = clause.rate;
-        utter.pitch = clause.pitch;
+        utter.pitch = isChildVoice ? 1.0 : Math.min(1.08, clause.pitch);
         utter.volume = this.voiceVolume;
 
         let settled = false;
         const wordCount = Math.max(1, clause.text.split(/\s+/).length);
-        const watchdogMs = Math.max(3200, wordCount * 760);
+        const watchdogMs = Math.max(3600, wordCount * 760);
 
         const advance = (finishedOk: boolean) => {
           if (settled) return;
@@ -514,6 +670,7 @@ class ReadAloudController {
   stop(): void {
     this.utteranceGeneration++;
     this.clearTimers();
+    this.stopActiveAudio();
     if (hasSpeechSupport()) {
       try {
         window.speechSynthesis.cancel();
