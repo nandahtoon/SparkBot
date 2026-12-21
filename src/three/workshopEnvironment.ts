@@ -217,8 +217,8 @@ export function buildWorkshopEnvironment(
   const mesaPalette = [0x2a4f7a, 0x326091, 0x25446b, 0x396b9d];
   for (let i = 0; i < mesaCount; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const distX = 18 + (i % 4) * 9.5;
-    const distZ = 8 - i * 10.5;
+    const distX = 24 + (i % 4) * 9.5;
+    const distZ = -10 - i * 10.5;
     const scaleX = 0.92 + (i % 3) * 0.32;
     const scaleY = 0.78 + (i % 4) * 0.26;
     const scaleZ = 0.92 + (i % 2) * 0.32;
@@ -499,6 +499,40 @@ export function buildWorkshopEnvironment(
   turntableOuterRing.position.y = -0.22;
   workshopGroup.add(turntableOuterRing);
 
+  // Grounded outer hangar apron deck & segmented amber caution rim around the pedestal
+  const apronDeck = new THREE.Mesh(
+    trackDisposable(new THREE.RingGeometry(2.58, 3.65, 48)),
+    trackDisposable(
+      new THREE.MeshStandardMaterial({
+        color: 0x263a57,
+        roughness: 0.72,
+        metalness: 0.36
+      })
+    )
+  );
+  apronDeck.rotation.x = -Math.PI / 2;
+  apronDeck.position.y = -0.24;
+  apronDeck.receiveShadow = true;
+  workshopGroup.add(apronDeck);
+
+  const cautionGeo = trackDisposable(new THREE.BoxGeometry(0.42, 0.02, 0.09));
+  const cautionMat = trackDisposable(
+    new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.28,
+      roughness: 0.38,
+      metalness: 0.25
+    })
+  );
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const marker = new THREE.Mesh(cautionGeo, cautionMat);
+    marker.position.set(Math.cos(angle) * 3.05, -0.225, Math.sin(angle) * 3.05);
+    marker.rotation.y = -angle + Math.PI / 2;
+    workshopGroup.add(marker);
+  }
+
   // Repair gantry frame arch flanking the back of pedestal (never blocking foreground)
   const archMat = trackDisposable(
     new THREE.MeshPhysicalMaterial({
@@ -620,6 +654,78 @@ export function buildWorkshopEnvironment(
   wrenchHandle.rotation.y = 0.45;
   benchGroup.add(gearLarge, gearSmall, wrenchHandle);
   workshopGroup.add(benchGroup);
+
+  // Tactile Prop 1B: Grounded Right-Flank Diagnostic & Battery Rack (balances left gear bench, clears track & post)
+  const rackGroup = new THREE.Group();
+  rackGroup.position.set(3.26, 0.56, -0.52);
+  rackGroup.rotation.y = -0.34;
+  const rackPad = new THREE.Mesh(
+    trackDisposable(new RoundedBoxGeometry(1.06, 0.14, 0.84, 2, 0.03)),
+    trackDisposable(new THREE.MeshStandardMaterial({ color: 0x2a3b55, roughness: 0.55, metalness: 0.45 }))
+  );
+  rackPad.position.y = -0.63;
+  const rackShelf = new THREE.Mesh(
+    trackDisposable(new RoundedBoxGeometry(0.92, 0.12, 0.68, 2, 0.03)),
+    trackDisposable(new THREE.MeshStandardMaterial({ color: 0x3b5070, roughness: 0.4, metalness: 0.62 }))
+  );
+  rackShelf.position.y = -0.02;
+  const rackBack = new THREE.Mesh(
+    trackDisposable(new RoundedBoxGeometry(0.92, 0.88, 0.12, 2, 0.03)),
+    archMat
+  );
+  rackBack.position.set(0, 0.44, -0.28);
+  const rackScreenFrame = new THREE.Mesh(
+    trackDisposable(new RoundedBoxGeometry(0.7, 0.36, 0.08, 2, 0.02)),
+    chromeCollarMat
+  );
+  rackScreenFrame.position.set(0, 0.62, -0.2);
+  const rackScreen = new THREE.Mesh(
+    trackDisposable(new THREE.PlaneGeometry(0.6, 0.26)),
+    trackDisposable(
+      new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.62,
+        roughness: 0.18
+      })
+    )
+  );
+  rackScreen.position.set(0, 0.62, -0.155);
+  rackGroup.add(rackPad, rackShelf, rackBack, rackScreenFrame, rackScreen);
+
+  const cellGeo = trackDisposable(new THREE.CylinderGeometry(0.095, 0.095, 0.34, 12));
+  const cellCapGeo = trackDisposable(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 10));
+  const cellColors = [0xfbbf24, 0x38bdf8, 0x34d399];
+  const cellEmissive = [0xd97706, 0x0284c7, 0x059669];
+  [-0.25, 0, 0.25].forEach((bx, idx) => {
+    const cellMat = trackDisposable(
+      new THREE.MeshStandardMaterial({
+        color: cellColors[idx],
+        emissive: cellEmissive[idx],
+        emissiveIntensity: 0.42,
+        roughness: 0.22,
+        metalness: 0.45
+      })
+    );
+    const cell = new THREE.Mesh(cellGeo, cellMat);
+    cell.position.set(bx, 0.21, 0.08);
+    const cap = new THREE.Mesh(cellCapGeo, chromeCollarMat);
+    cap.position.set(bx, 0.405, 0.08);
+    rackGroup.add(cell, cap);
+  });
+  [
+    [-0.36, -0.24],
+    [0.36, -0.24],
+    [-0.36, 0.24],
+    [0.36, 0.24]
+  ].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(legGeo, archMat);
+    leg.position.set(lx, -0.3, lz);
+    const foot = new THREE.Mesh(footGeo, chromeCollarMat);
+    foot.position.set(lx, -0.56, lz);
+    rackGroup.add(leg, foot);
+  });
+  workshopGroup.add(rackGroup);
 
   // Tactile Prop 2: Floating Composite Helper Drone (clear open space left-above SparkBot, away from gantry post)
   const helperDrone = new THREE.Group();

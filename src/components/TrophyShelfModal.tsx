@@ -320,7 +320,7 @@ export const TrophyShelfModal: React.FC<TrophyShelfModalProps> = ({
                           {isUnlocked ? card.title : 'Locked Field Card'}
                         </h3>
                         <div className="text-[11px] font-bold text-slate-400">
-                          {meta.label} · {card.unlockedByLabel}
+                          {isUnlocked ? `${meta.label} · ${card.unlockedByLabel}` : meta.label}
                         </div>
                       </div>
                     </div>

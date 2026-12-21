@@ -501,7 +501,10 @@ export const BuildDock: React.FC<BuildDockProps> = ({
       {/* Reorganized Compact Bottom 3D Workshop Part Dock */}
       <div className="pointer-events-none safe-bottom fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-1.5 px-1.5 min-[380px]:px-2 sm:px-3">
         {hintBanner}
-        <div className="pointer-events-auto w-full max-w-3xl rounded-2xl border border-slate-600/70 bg-slate-900/95 px-2 py-1.5 shadow-2xl backdrop-blur-md min-[380px]:rounded-3xl min-[380px]:px-2.5 min-[380px]:py-2 sm:px-3 sm:py-2">
+        <div
+          data-testid="build-dock-panel"
+          className="pointer-events-auto w-full max-w-3xl rounded-2xl border border-slate-600/70 bg-slate-900/95 px-2 py-1.5 shadow-2xl backdrop-blur-md min-[380px]:rounded-3xl min-[380px]:px-2.5 min-[380px]:py-2 sm:px-3 sm:py-2"
+        >
           {/* Compact Top Dock Bar: Energy, Swatches, Quick Tools, Collapse, Next */}
           <div className="flex items-center justify-between gap-1 min-[380px]:gap-1.5 sm:gap-2">
             <div className="flex min-w-0 items-center gap-1 min-[380px]:gap-1.5 sm:flex-1">

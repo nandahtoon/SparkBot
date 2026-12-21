@@ -211,7 +211,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   return (
     <div
       data-testid="planet-adventure-hud"
-      className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-1.5 pt-[max(3.2rem,calc(env(safe-area-inset-top)+2.85rem))] min-[380px]:px-2 min-[380px]:pt-[max(3.55rem,calc(env(safe-area-inset-top)+3.1rem))] sm:px-4 sm:pt-15"
+      className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-1.5 pt-[max(3.75rem,calc(env(safe-area-inset-top)+3.25rem))] min-[380px]:px-2 min-[380px]:pt-[max(4rem,calc(env(safe-area-inset-top)+3.5rem))] sm:px-4 sm:pt-15"
     >
       <div className="flex flex-col items-center gap-1">
       {/* Compact Icon-First Top Expedition Bar */}

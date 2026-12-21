@@ -242,20 +242,20 @@ export function AdventureMap({
               />
 
               {/* Top Badges: Chapter # + Progression Icon + Bot/Done */}
-              <div className="relative z-10 flex w-full items-center justify-between gap-1 px-2 pt-1.5">
+              <div className="relative z-10 flex w-full items-center justify-between gap-0.5 px-1.5 pt-1.5 min-[380px]:gap-1 min-[380px]:px-2">
                 <span
-                  className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[10px] font-black backdrop-blur-xs ${art.badgeClass}`}
+                  className={`inline-flex shrink-0 items-center gap-0.5 rounded-lg border px-1 py-0.5 text-[9px] font-black backdrop-blur-xs min-[380px]:gap-1 min-[380px]:px-1.5 min-[380px]:text-[10px] ${art.badgeClass}`}
                 >
                   <ChapterEmblemIcon chapterId={chId} className="h-3 w-3" />
                   <span>{ch.id}</span>
                 </span>
-                <span className="tabular inline-flex items-center gap-1 rounded-lg bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-black text-white">
+                <span className="tabular inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-950/85 px-1 py-0.5 text-[9px] font-black text-white min-[380px]:gap-1 min-[380px]:px-1.5 min-[380px]:text-[10px]">
                   {chMeta.progressionKind === 'core' ? (
                     <Lock className="h-2.5 w-2.5 text-sky-300" aria-hidden="true" />
                   ) : (
                     <Sparkles className="h-2.5 w-2.5 text-emerald-300" aria-hidden="true" />
                   )}
-                  {here && <Bot className="h-3 w-3 text-amber-300" aria-hidden="true" />}
+                  {here && <Bot className="hidden h-3 w-3 text-amber-300 min-[380px]:inline" aria-hidden="true" />}
                   <span>
                     {done}/{ch.missions.length}
                   </span>
@@ -264,8 +264,8 @@ export function AdventureMap({
               </div>
 
               {/* Bottom World Title */}
-              <div className="relative z-10 px-2 pb-1.5">
-                <span className="block truncate text-xs font-black text-white drop-shadow">
+              <div className="relative z-10 px-1.5 pb-1.5 min-[380px]:px-2">
+                <span className="block truncate text-[11px] font-black text-white drop-shadow min-[380px]:text-xs">
                   {chMeta.shortTitle}
                 </span>
               </div>

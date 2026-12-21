@@ -253,6 +253,7 @@ export function computeSpotlightCardPosition(params: {
   viewportHeight: number;
   primaryRect: RectBox | null;
   secondaryRect?: RectBox | null;
+  avoidRect?: RectBox | null;
   cardHeight?: number;
 }): TutorialCardPlacement {
   const {
@@ -260,11 +261,13 @@ export function computeSpotlightCardPosition(params: {
     viewportHeight,
     primaryRect,
     secondaryRect = null,
+    avoidRect = null,
     cardHeight = 76
   } = params;
 
+  const isCompactLandscape = viewportHeight <= 440 && viewportWidth >= 560;
   const margin = viewportWidth < 480 ? 12 : 16;
-  const topSafe = viewportWidth < 768 ? 100 : 72;
+  const topSafe = isCompactLandscape ? 88 : viewportWidth < 768 ? 100 : 72;
   const bottomSafe = 16;
   const cardWidth = Math.min(352, Math.max(248, viewportWidth - margin * 2));
 
@@ -281,9 +284,10 @@ export function computeSpotlightCardPosition(params: {
   const targetTop = primaryRect.top;
   const targetBottom = primaryRect.top + primaryRect.height;
   const targetCenterX = primaryRect.left + primaryRect.width / 2;
+  const upperObstacleTop = avoidRect ? Math.min(targetTop, avoidRect.top) : targetTop;
 
   const gap = 16;
-  const idealAboveTop = targetTop - cardHeight - gap;
+  const idealAboveTop = upperObstacleTop - cardHeight - gap;
   const idealBelowTop = targetBottom + gap;
 
   // Avoid colliding with secondaryRect (e.g., 3D chassis slot near middle of screen)
@@ -305,10 +309,11 @@ export function computeSpotlightCardPosition(params: {
   );
 
   // If the primary target is in the lower half (dock buttons/parts/blocks):
-  // - On mobile portrait or whenever dragging up to a 3D target above the dock, tuck cleanly at topSafe
-  //   so the tutorial bar NEVER covers the dock header or blocks the drag arrow!
+  // - On mobile portrait, compact landscape, or whenever dragging up to a 3D target above the dock,
+  //   tuck cleanly at topSafe so the tutorial bar NEVER covers the dock header or course strip!
+  // - On desktop, anchor above the enclosing dock rect (avoidRect) when supplied.
   if (targetTop > viewportHeight * 0.48) {
-    if ((viewportWidth < 640 || secondaryIsAbovePrimary) && !overlapsSecondary(topSafe)) {
+    if ((viewportWidth < 640 || isCompactLandscape || secondaryIsAbovePrimary) && !overlapsSecondary(topSafe)) {
       top = topSafe;
       placement = 'above';
     } else if (canPlaceAbove && !overlapsSecondary(idealAboveTop)) {
