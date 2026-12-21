@@ -3361,6 +3361,7 @@ export default function App() {
 
       {/* Expressive Robot Voice Speech Bubble */}
       {mode !== 'VICTORY' &&
+        mode !== 'TITLE' &&
         !showSettings &&
         !showProfile &&
         !showMap &&

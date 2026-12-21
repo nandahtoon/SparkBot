@@ -22,6 +22,7 @@ interface GuidedTutorialOverlayProps {
 interface MeasuredTargets {
   primary: RectBox | null;
   secondary: RectBox | null;
+  dock: RectBox | null;
   viewportW: number;
   viewportH: number;
 }
@@ -33,6 +34,21 @@ function queryElementRect(selector: string | undefined): RectBox | null {
   const el = document.querySelector(selector);
   if (!el) return null;
   const r = el.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return null;
+  return {
+    left: r.left,
+    top: r.top,
+    width: r.width,
+    height: r.height
+  };
+}
+
+function queryEnclosingDockRect(selector: string | undefined): RectBox | null {
+  if (!selector || typeof document === 'undefined') return null;
+  const el = document.querySelector(selector);
+  const dockEl = el?.closest('[data-testid="code-dock-panel"], [data-testid="build-dock-panel"]');
+  if (!dockEl) return null;
+  const r = dockEl.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) return null;
   return {
     left: r.left,
@@ -67,6 +83,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
   const [measured, setMeasured] = useState<MeasuredTargets>(() => ({
     primary: null,
     secondary: null,
+    dock: null,
     viewportW: typeof window !== 'undefined' ? window.innerWidth : 1024,
     viewportH: typeof window !== 'undefined' ? window.innerHeight : 768
   }));
@@ -81,6 +98,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
     if (!step) return;
     const nextPrimary = queryElementRect(step.primarySelector);
     const nextSecondary = queryElementRect(step.secondarySelector);
+    const nextDock = queryEnclosingDockRect(step.primarySelector);
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     setMeasured((prev) => {
@@ -98,13 +116,15 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
         prev.viewportW === vw &&
         prev.viewportH === vh &&
         sameRect(prev.primary, nextPrimary) &&
-        sameRect(prev.secondary, nextSecondary)
+        sameRect(prev.secondary, nextSecondary) &&
+        sameRect(prev.dock, nextDock)
       ) {
         return prev;
       }
       return {
         primary: nextPrimary,
         secondary: nextSecondary,
+        dock: nextDock,
         viewportW: vw,
         viewportH: vh
       };
@@ -157,14 +177,16 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
 
   if (!step) return null;
 
-  const primaryCut = measured.primary ? expandRect(measured.primary, CUTOUT_PAD) : null;
-  const secondaryCut = measured.secondary ? expandRect(measured.secondary, CUTOUT_PAD) : null;
+  const cutoutPad = measured.viewportW < 400 ? 5 : CUTOUT_PAD;
+  const primaryCut = measured.primary ? expandRect(measured.primary, cutoutPad) : null;
+  const secondaryCut = measured.secondary ? expandRect(measured.secondary, cutoutPad) : null;
 
   const cardPos = computeSpotlightCardPosition({
     viewportWidth: measured.viewportW,
     viewportHeight: measured.viewportH,
     primaryRect: primaryCut,
     secondaryRect: secondaryCut,
+    avoidRect: measured.dock,
     cardHeight
   });
 
@@ -329,7 +351,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
           top: `${cardPos.top}px`,
           width: `${cardPos.width}px`
         }}
-        className={`anim-tutorial-card pointer-events-auto fixed flex flex-col gap-1 rounded-2xl border bg-slate-900/95 px-2 py-1.5 text-left text-slate-100 shadow-[0_12px_28px_rgba(2,6,23,0.68)] backdrop-blur-md min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:py-2 ${accentBorder}`}
+        className={`anim-tutorial-card pointer-events-auto fixed flex flex-col gap-1 rounded-2xl border bg-slate-900/95 px-2 py-1.5 text-left text-slate-100 shadow-[0_12px_28px_rgba(2,6,23,0.68)] backdrop-blur-md min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:py-2 [@media(orientation:landscape)_and_(max-height:460px)]:gap-1 [@media(orientation:landscape)_and_(max-height:460px)]:py-1.5 ${accentBorder}`}
       >
         {/* Ultra-Thin 7-Step Progress Strip */}
         <div className="flex items-center gap-1" aria-hidden="true">

@@ -213,7 +213,7 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-2 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="Bot Character Profile"
@@ -225,13 +225,13 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
         className="anim-pop flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border-2 border-slate-700 bg-slate-900 shadow-2xl"
       >
         {/* Header with editable Academy Save Profile Name & active character summary */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800 bg-slate-950/70 px-4 py-3 sm:items-center sm:px-6 sm:py-4">
-          <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+        <div className="flex items-start justify-between gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-2.5 sm:items-center sm:gap-3 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3">
             <div
               data-testid="profile-header-portrait"
               data-sync-state={isSyncGlowActive ? 'synced' : 'idle'}
               data-sync-id={syncGlowEvent?.syncId ?? 0}
-              className="relative h-14 w-14 shrink-0 sm:h-16 sm:w-16"
+              className="relative h-12 w-12 shrink-0 sm:h-16 sm:w-16"
             >
               {isSyncGlowActive && syncGlowEvent && (
                 <span
@@ -363,14 +363,14 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-slate-300 sm:text-sm">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[11px] font-semibold text-slate-300 sm:gap-x-1.5 sm:text-sm">
                     <span className="text-sky-200">{activeDef.name}</span>
-                    <span className="text-slate-600" aria-hidden="true">·</span>
-                    <span className="truncate text-slate-400">{activeDef.title}</span>
+                    <span className="hidden text-slate-600 sm:inline" aria-hidden="true">·</span>
+                    <span className="hidden truncate text-slate-400 sm:inline">{activeDef.title}</span>
                     {evolutionInfo && (activeCharacter === 'sparkpure' || activeCharacter === 'sparkhero') && (
                       <>
                         <span className="text-slate-600" aria-hidden="true">·</span>
-                        <span className="rounded-md border border-cyan-400/50 bg-cyan-500/15 px-1.5 py-0.5 text-[11px] font-black text-cyan-200">
+                        <span className="rounded-md border border-cyan-400/50 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-black text-cyan-200 sm:text-[11px]">
                           {evolutionInfo.levelBadge} {evolutionInfo.title}
                         </span>
                       </>
@@ -379,18 +379,22 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
                 </>
               )}
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold">
-                <span className="inline-flex items-center gap-1 text-amber-300 tabular">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                  {totalStars} Stars
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold sm:mt-1.5 sm:gap-x-3 sm:gap-y-1 sm:text-xs">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-amber-300 tabular">
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-400 sm:h-3.5 sm:w-3.5" />
+                  <span>{totalStars}</span>
+                  <span className="hidden sm:inline">Stars</span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-sky-300 tabular">
-                  <Zap className="h-3.5 w-3.5 fill-sky-400 text-sky-400" />
-                  {totalBolts} Bolts
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-sky-300 tabular">
+                  <Zap className="h-3 w-3 fill-sky-400 text-sky-400 sm:h-3.5 sm:w-3.5" />
+                  <span>{totalBolts}</span>
+                  <span className="hidden sm:inline">Bolts</span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-fuchsia-300 tabular">
-                  <Sparkles className="h-3.5 w-3.5 text-fuchsia-300" />
-                  {savedThemes.length} Saved {savedThemes.length === 1 ? 'Theme' : 'Themes'}
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-fuchsia-300 tabular">
+                  <Sparkles className="h-3 w-3 text-fuchsia-300 sm:h-3.5 sm:w-3.5" />
+                  <span>{savedThemes.length}</span>
+                  <span className="sm:hidden">{savedThemes.length === 1 ? 'Theme' : 'Themes'}</span>
+                  <span className="hidden sm:inline">Saved {savedThemes.length === 1 ? 'Theme' : 'Themes'}</span>
                 </span>
               </div>
             </div>
@@ -401,75 +405,86 @@ export const BotProfileModal: React.FC<BotProfileModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Bot Profile"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400 active:scale-95"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400 active:scale-95 sm:h-10 sm:w-10"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
           </button>
         </div>
 
         {/* Tab Bar + Quick Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/40 px-4 py-2.5 sm:px-6">
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-1">
+        <div className="flex flex-col gap-1.5 border-b border-slate-800/80 bg-slate-950/40 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:px-6 sm:py-2.5">
+          <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1 sm:w-auto sm:gap-1.5">
             <button
               id="profileTabBotBtn"
               type="button"
               onClick={() => setTab('bot')}
-              className={`flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-black transition-colors ${
+              className={`flex h-8.5 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-black transition-colors sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs ${
                 tab === 'bot' ? 'bg-sky-400 text-slate-950' : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Companion Bot</span>
+              <Sparkles className="hidden h-3.5 w-3.5 shrink-0 min-[380px]:block" aria-hidden="true" />
+              <span className="truncate">Companion Bot</span>
             </button>
             <button
               id="profileTabSlotsBtn"
               type="button"
               onClick={() => setTab('slots')}
-              className={`flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-black transition-colors tabular-nums ${
+              className={`flex h-8.5 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-black transition-colors tabular-nums sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs ${
                 tab === 'slots' ? 'bg-emerald-400 text-slate-950' : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Learner Slots ({Math.max(1, rosterSlots.length)}/{MAX_PROFILE_SLOTS})</span>
+              <Users className="hidden h-3.5 w-3.5 shrink-0 min-[380px]:block" aria-hidden="true" />
+              <span className="truncate">
+                <span className="sm:hidden">Slots</span>
+                <span className="hidden sm:inline">Learner Slots</span> ({Math.max(1, rosterSlots.length)}/{MAX_PROFILE_SLOTS})
+              </span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {onOpenParentView && (
-              <button
-                id="profileOpenParentBtn"
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenParentView();
-                }}
-                className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-600 bg-slate-800 px-3 text-xs font-black text-sky-200 hover:border-sky-400 active:scale-95"
-              >
-                <Lock className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                <span>Grown-Ups View</span>
-              </button>
-            )}
-            {canOpenPaintBooth && onOpenPaintBooth && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenPaintBooth();
-                }}
-                className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-fuchsia-400/70 bg-fuchsia-500/20 px-3 text-xs font-black text-fuchsia-200 hover:bg-fuchsia-500/30 active:scale-95"
-              >
-                <Paintbrush className="h-3.5 w-3.5" />
-                <span>Open Paint Booth</span>
-              </button>
-            )}
-          </div>
+          {(onOpenParentView || (canOpenPaintBooth && onOpenPaintBooth)) && (
+            <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
+              {onOpenParentView && (
+                <button
+                  id="profileOpenParentBtn"
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenParentView();
+                  }}
+                  className="flex h-8.5 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-slate-600 bg-slate-800 px-2 text-[11px] font-black text-sky-200 hover:border-sky-400 active:scale-95 sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
+                >
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+                  <span className="truncate">
+                    <span className="sm:hidden">Grown-Ups</span>
+                    <span className="hidden sm:inline">Grown-Ups View</span>
+                  </span>
+                </button>
+              )}
+              {canOpenPaintBooth && onOpenPaintBooth && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenPaintBooth();
+                  }}
+                  className="flex h-8.5 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-fuchsia-400/70 bg-fuchsia-500/20 px-2 text-[11px] font-black text-fuchsia-200 hover:bg-fuchsia-500/30 active:scale-95 sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
+                >
+                  <Paintbrush className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    <span className="sm:hidden">Paint Booth</span>
+                    <span className="hidden sm:inline">Open Paint Booth</span>
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Body */}
-        <div className="touch-pan-y overflow-y-auto p-4 sm:p-6">
+        <div className="touch-pan-y overflow-y-auto p-3 sm:p-6">
           {tab === 'bot' ? (
             <>
-              <h3 className="mb-3 text-xs font-black uppercase tracking-wider text-slate-400">
+              <h3 className="mb-2 text-[11px] font-black uppercase tracking-wider text-slate-400 sm:mb-3 sm:text-xs">
                 Choose Your Profile Bot Character
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

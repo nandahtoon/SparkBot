@@ -131,7 +131,7 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
       id="paintBoothDock"
       className="pointer-events-none safe-bottom fixed inset-x-0 bottom-0 z-20 flex flex-col items-center px-2 pb-1 sm:px-3 sm:pb-1.5"
     >
-      <div className="pointer-events-auto w-full max-w-4xl rounded-2xl border border-fuchsia-400/75 bg-slate-900/94 px-2.5 py-1.5 shadow-[0_12px_32px_rgba(192,38,211,0.24)] backdrop-blur-md sm:px-3.5 sm:py-2">
+      <div className="pointer-events-auto max-h-[48dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-fuchsia-400/75 bg-slate-900/94 px-2 py-1.5 shadow-[0_12px_32px_rgba(192,38,211,0.24)] backdrop-blur-md sm:max-h-none sm:px-3.5 sm:py-2 [@media(orientation:landscape)_and_(max-height:460px)]:max-h-[46dvh] [@media(orientation:landscape)_and_(max-height:460px)]:py-1">
         {/* Row 1: Studio Header + Right Actions */}
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -186,33 +186,35 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
           </div>
         </div>
 
-        {/* Compact swipeable 3D Orbit Strip on mobile/tablet (< md) */}
-        <div className="no-scrollbar touch-pan-x mt-1.5 flex items-center justify-between gap-1.5 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/75 px-1.5 py-1 md:hidden">
-          <WorkshopOrbitStrip {...camera} accent="fuchsia" />
+        {/* Compact swipeable 3D Orbit Strip + pinned Color/Decal switch on mobile/tablet (< md) */}
+        <div className="mt-1 flex items-center justify-between gap-1.5 rounded-xl border border-slate-800 bg-slate-950/75 px-1 py-1 sm:mt-1.5 sm:px-1.5 md:hidden">
+          <div className="no-scrollbar touch-pan-x min-w-0 flex-1 overflow-x-auto">
+            <WorkshopOrbitStrip {...camera} accent="fuchsia" />
+          </div>
           {!collapsed && (
             <div className="flex shrink-0 items-center rounded-lg border border-slate-700 bg-slate-900 p-0.5">
               <button
                 type="button"
                 onClick={() => setMobilePanel('color')}
-                className={`flex h-6.5 items-center gap-1 rounded-md px-2 text-[11px] font-black transition-colors ${
+                className={`flex h-6.5 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] font-black transition-colors sm:px-2 ${
                   mobilePanel === 'color'
                     ? 'bg-fuchsia-500/30 text-fuchsia-100'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Palette className="h-3 w-3" />
+                <Palette className="h-3 w-3 shrink-0" />
                 <span>Color</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMobilePanel('decal')}
-                className={`flex h-6.5 items-center gap-1 rounded-md px-2 text-[11px] font-black transition-colors ${
+                className={`flex h-6.5 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] font-black transition-colors sm:px-2 ${
                   mobilePanel === 'decal'
                     ? 'bg-amber-400/25 text-amber-200'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Sparkles className="h-3 w-3" />
+                <Sparkles className="h-3 w-3 shrink-0" />
                 <span>Decal</span>
               </button>
             </div>
@@ -313,7 +315,7 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
             <div
               role="tablist"
               aria-label="Robot Paint Parts"
-              className="no-scrollbar touch-pan-x mt-1.5 flex items-center gap-1 overflow-x-auto pb-0.5"
+              className="no-scrollbar touch-pan-x mt-1 flex items-center gap-1 overflow-x-auto pb-0.5 sm:mt-1.5"
             >
               {PAINT_PART_ORDER.map((partKey) => {
                 const spec = paintConfig.parts[partKey];
@@ -350,7 +352,7 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
             </div>
 
             {/* Row 3: Custom Color Swatches + Color Picker & Decal Selector */}
-            <div className="mt-1.5 grid grid-cols-1 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/75 p-2 md:grid-cols-12">
+            <div className="mt-1 grid grid-cols-1 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/75 p-1.5 sm:mt-1.5 sm:p-2 md:grid-cols-12">
               {/* Left: Color Palette + Native Custom Color Picker */}
               <div className={`${mobilePanel === 'color' ? 'flex' : 'hidden'} flex-col gap-1 md:col-span-6 md:flex`}>
                 <div className="flex items-center justify-between">
@@ -371,7 +373,7 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
                     </span>
                   </label>
                 </div>
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="no-scrollbar touch-pan-x flex items-center gap-1.5 overflow-x-auto py-0.5 md:flex-wrap md:overflow-visible">
                   {PAINT_COLOR_SWATCHES.map((sw) => {
                     const active = activeSpec.color.toLowerCase() === sw.hex.toLowerCase();
                     return (
@@ -382,9 +384,9 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
                         aria-label={`Set ${PAINT_PART_LABELS[selectedPart]} color to ${sw.name}`}
                         aria-pressed={active}
                         onClick={() => onUpdatePartPaint(selectedPart, { color: sw.hex }, true)}
-                        className={`flex h-6.5 w-6.5 items-center justify-center rounded-full border-2 transition-transform active:scale-90 sm:h-7 sm:w-7 ${
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-transform active:scale-90 ${
                           active
-                            ? 'scale-110 border-white ring-2 ring-fuchsia-300/60'
+                            ? 'scale-105 border-white ring-2 ring-fuchsia-300/60'
                             : 'border-slate-900 opacity-90 hover:scale-105 hover:opacity-100'
                         }`}
                         style={{ backgroundColor: sw.hex }}
@@ -428,7 +430,7 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
             </div>
 
             {/* Row 4: Save Theme to Robot Profile + Saved Themes Tray */}
-            <div className="mt-1.5 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-1 flex flex-col gap-1 sm:mt-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-1.5 [@media(orientation:landscape)_and_(max-height:460px)]:flex-row [@media(orientation:landscape)_and_(max-height:460px)]:items-center">
               <form onSubmit={handleSaveSubmit} className="flex shrink-0 items-center gap-1.5">
                 <input
                   id="themeNameInput"
@@ -451,7 +453,7 @@ export const PaintBoothDock: React.FC<PaintBoothDockProps> = ({
               </form>
 
               {/* Saved Profile Themes List */}
-              <div className="no-scrollbar touch-pan-x flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+              <div className={`no-scrollbar touch-pan-x min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 ${savedThemes.length === 0 ? 'hidden sm:flex [@media(orientation:landscape)_and_(max-height:460px)]:hidden' : 'flex'}`}>
                 {savedThemes.length === 0 ? (
                   <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
                     <Sparkles className="h-3 w-3 shrink-0" />

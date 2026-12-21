@@ -231,20 +231,20 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
           <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-xl border border-slate-600 bg-slate-900/95 px-2.5 text-xs font-bold text-sky-100 shadow-md focus-visible:outline-2 focus-visible:outline-sky-300 min-[380px]:min-h-11 min-[380px]:gap-1.5 min-[380px]:px-3 min-[380px]:text-sm" aria-label="More activities">
             <LayoutGrid className="h-4 w-4 min-[380px]:h-5 min-[380px]:w-5" aria-hidden="true" /> More
           </summary>
-          <div className="absolute right-0 top-full z-30 mt-2 grid w-48 grid-cols-2 gap-2 rounded-2xl border border-slate-600 bg-slate-950/95 p-3 shadow-2xl" onClick={e => { if ((e.target as HTMLElement).closest('button')) e.currentTarget.parentElement?.removeAttribute('open'); }}>
-          <button type="button" onClick={()=>handleSelectMode(isDailyMode?'story':'daily')} className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-amber-400 bg-slate-900 px-2 text-xs font-bold text-amber-100"><Calendar className="h-4 w-4" aria-hidden="true"/>{isDailyMode?'Adventure':'Daily'}</button>
-          {onOpenGameRoom && <button id="titleGameRoomBtn" type="button" onClick={onOpenGameRoom} aria-label="Open Mini-Games Arcade" className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-indigo-400 bg-slate-900 px-2 text-xs font-bold text-indigo-100"><Gamepad2 className="h-4 w-4" aria-hidden="true"/> Games</button>}
-          {onStartJunior && <button type="button" onClick={onStartJunior} className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-sky-500 bg-slate-900 px-2 text-xs font-bold text-sky-100"><Wand2 className="h-4 w-4" aria-hidden="true"/> Guide</button>}
+          <div className="absolute right-0 top-full z-30 mt-2 grid w-[256px] grid-cols-2 gap-1.5 rounded-2xl border border-slate-600 bg-slate-950/95 p-2.5 shadow-2xl min-[380px]:w-[264px] min-[380px]:gap-2 min-[380px]:p-3" onClick={e => { if ((e.target as HTMLElement).closest('button')) e.currentTarget.parentElement?.removeAttribute('open'); }}>
+          <button type="button" onClick={()=>handleSelectMode(isDailyMode?'story':'daily')} className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400 bg-slate-900 px-2 text-xs font-black text-amber-100 transition-transform active:scale-95"><Calendar className="h-4 w-4 shrink-0" aria-hidden="true"/><span className="truncate">{isDailyMode?'Adventure':'Daily'}</span></button>
+          {onOpenGameRoom && <button id="titleGameRoomBtn" type="button" onClick={onOpenGameRoom} aria-label="Open Mini-Games Arcade" className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-indigo-400 bg-slate-900 px-2 text-xs font-black text-indigo-100 transition-transform active:scale-95"><Gamepad2 className="h-4 w-4 shrink-0" aria-hidden="true"/><span>Games</span></button>}
+          {onStartJunior && <button type="button" onClick={onStartJunior} className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-500 bg-slate-900 px-2 text-xs font-black text-sky-100 transition-transform active:scale-95"><Wand2 className="h-4 w-4 shrink-0" aria-hidden="true"/><span>Guide</span></button>}
           {onOpenShop && (
             <button
               id="titleBoltShopBtn"
               type="button"
               onClick={onOpenShop}
               aria-label={`Bolt Upgrade Shop (${totalBolts} Bolts)`}
-              className="flex h-10 items-center gap-1 rounded-xl border border-amber-400/75 bg-slate-900/95 px-2.5 text-amber-200 shadow-md transition-transform active:scale-95 hover:border-amber-300 sm:px-3"
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/75 bg-slate-900/95 px-2 text-xs font-black text-amber-200 shadow-md transition-transform active:scale-95 hover:border-amber-300"
             >
-              <ShoppingBag className="h-4 w-4 text-amber-300 sm:h-4.5 sm:w-4.5" />
-              <span className="tabular text-xs font-black sm:text-sm">{totalBolts}</span>
+              <ShoppingBag className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <span className="tabular">Shop · {totalBolts}</span>
             </button>
           )}
 
@@ -258,10 +258,10 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
                   ? `Mastery Skill Quests (${claimableQuestsCount} ready to claim)`
                   : 'Mastery Skill Quests'
               }
-              className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-400/70 bg-slate-900/95 text-emerald-300 shadow-md transition-transform active:scale-95 hover:border-emerald-300 sm:w-auto sm:gap-1 sm:px-3"
+              className="relative flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-400/70 bg-slate-900/95 px-2 text-xs font-black text-emerald-200 shadow-md transition-transform active:scale-95 hover:border-emerald-300"
             >
-              <Target className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-              <span className="hidden text-xs font-black text-emerald-200 sm:inline">Quests</span>
+              <Target className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+              <span>Quests</span>
               {claimableQuestsCount > 0 && (
                 <span
                   data-testid="title-quests-badge"
@@ -278,19 +278,20 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             type="button"
             onClick={onOpenTrophies}
             aria-label="STEM Trophy Shelf"
-            className="flex h-10 items-center gap-1 rounded-xl border border-amber-400/70 bg-slate-900/95 px-2.5 text-amber-300 shadow-md transition-transform active:scale-95 hover:border-amber-300 sm:px-3"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/70 bg-slate-900/95 px-2 text-xs font-black text-amber-200 shadow-md transition-transform active:scale-95 hover:border-amber-300"
           >
-            <Trophy className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-            <span className="tabular text-xs font-black text-amber-200 sm:text-sm">{trophyTiers}</span>
+            <Trophy className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+            <span className="tabular">Trophies · {trophyTiers}</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenLevelMap}
             aria-label="Level Map, Bug Buster, Sandbox, and Class Code"
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-600/80 bg-slate-900/95 text-sky-300 shadow-md transition-transform active:scale-95 hover:border-sky-400"
+            className="col-span-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-600/80 bg-slate-900/95 px-2 text-xs font-black text-sky-200 shadow-md transition-transform active:scale-95 hover:border-sky-400"
           >
-            <LayoutGrid className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+            <LayoutGrid className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+            <span>Mission Map</span>
           </button>
           </div>
         </details>

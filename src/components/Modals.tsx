@@ -598,9 +598,9 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Campaign Journey"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/82 p-3 sm:p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/82 p-2 min-[380px]:p-3 sm:p-4"
     >
-      <div className="anim-pop touch-pan-y flex max-h-[92dvh] w-full max-w-2xl flex-col gap-3.5 overflow-y-auto rounded-3xl border-2 border-slate-600 bg-slate-900 p-4 shadow-2xl sm:gap-4 sm:p-5">
+      <div className="anim-pop touch-pan-y flex max-h-[92dvh] w-full max-w-2xl flex-col gap-2.5 overflow-y-auto rounded-3xl border-2 border-slate-600 bg-slate-900 p-3 shadow-2xl min-[380px]:gap-3.5 min-[380px]:p-4 sm:gap-4 sm:p-5">
         <div className="flex flex-col gap-2" data-testid="map-compact-header">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex min-w-0 items-center gap-2 text-base font-black text-white"><LayoutGrid className="h-5 w-5 shrink-0 text-sky-300" aria-hidden="true" /> Journey</h2>
@@ -611,27 +611,27 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
               onClose();
             }}
             aria-label="Close Map"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400 min-[380px]:h-11 min-[380px]:w-11"
           >
-            <X className="h-6 w-6" />
+            <X className="h-5 w-5 min-[380px]:h-6 min-[380px]:w-6" />
           </button>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-sky-300">
+          <div className="flex flex-wrap items-center gap-1 text-sky-300 min-[380px]:gap-1.5">
             <button
               type="button"
               onClick={onStartDaily}
               aria-label="Daily Challenge"
-              className="flex h-11 items-center gap-1.5 rounded-xl border border-orange-400 bg-orange-500/20 px-2.5 text-orange-300"
+              className="flex h-10 shrink-0 items-center gap-1 rounded-xl border border-orange-400 bg-orange-500/20 px-2 text-xs text-orange-300 min-[380px]:h-11 min-[380px]:gap-1.5 min-[380px]:px-2.5"
             >
-              <Flame className="h-5 w-5 fill-orange-400" />
+              <Flame className="h-4 w-4 fill-orange-400 min-[380px]:h-5 min-[380px]:w-5" />
               <span className="tabular font-black">{save.daily.streak || 0}</span>
             </button>
             <div
               data-testid="map-streak-shields"
               aria-label={`Streak Shields ${shields} of ${STREAK_SHIELD_MAX}`}
-              className="flex h-11 items-center gap-1.5 rounded-2xl border border-cyan-400/50 bg-cyan-500/15 px-2.5 text-xs font-black text-cyan-200 tabular-nums"
+              className="flex h-10 shrink-0 items-center gap-1 rounded-xl border border-cyan-400/50 bg-cyan-500/15 px-1.5 text-[11px] font-black text-cyan-200 tabular-nums min-[380px]:h-11 min-[380px]:gap-1.5 min-[380px]:rounded-2xl min-[380px]:px-2.5 min-[380px]:text-xs"
             >
-              <Shield className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+              <Shield className="h-3.5 w-3.5 text-cyan-300 min-[380px]:h-4 min-[380px]:w-4" aria-hidden="true" />
               <span>{shields}/{STREAK_SHIELD_MAX}</span>
             </div>
             {onOpenSandbox && (
@@ -643,9 +643,9 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
                   onClose();
                   onOpenSandbox();
                 }}
-                className="flex h-11 items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/75 bg-amber-500/20 px-2.5 text-xs font-black text-amber-200 hover:bg-amber-500/30 active:scale-95"
+                className="flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-amber-400/75 bg-amber-500/20 px-2 text-[11px] font-black text-amber-200 hover:bg-amber-500/30 active:scale-95 min-[380px]:h-11 min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:text-xs"
               >
-                <Hammer className="h-4 w-4" aria-hidden="true" />
+                <Hammer className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4" aria-hidden="true" />
                 <span>Sandbox</span>
               </button>
             )}
@@ -653,15 +653,16 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
               <button
                 id="mapOpenClassCodeBtn"
                 type="button"
+                aria-label="Class Code"
                 onClick={() => {
                   SPEECH.stop();
                   onClose();
                   onOpenClassCode();
                 }}
-                className="flex h-11 items-center gap-1.5 whitespace-nowrap rounded-xl border border-cyan-400/75 bg-cyan-500/20 px-2.5 text-xs font-black text-cyan-200 hover:bg-cyan-500/30 active:scale-95"
+                className="flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-cyan-400/75 bg-cyan-500/20 px-2 text-[11px] font-black text-cyan-200 hover:bg-cyan-500/30 active:scale-95 min-[380px]:h-11 min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:text-xs"
               >
-                <KeyRound className="h-4 w-4" aria-hidden="true" />
-                <span>Class Code</span>
+                <KeyRound className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4" aria-hidden="true" />
+                <span>Class<span className="hidden min-[360px]:inline"> Code</span></span>
               </button>
             )}
           </div>
@@ -673,7 +674,7 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
           <div
             role="tablist"
             aria-label="Mission Modes"
-            className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-800 bg-slate-950 p-1"
+            className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-800 bg-slate-950 p-1 min-[380px]:gap-1.5"
           >
             <button
               id="mapStoryTabBtn"
@@ -681,13 +682,13 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
               role="tab"
               aria-selected={mapTab === 'story'}
               onClick={() => setMapTab('story')}
-              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl text-xs font-black transition-colors sm:text-sm ${
+              className={`flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-[11px] font-black transition-colors min-[380px]:min-h-[42px] min-[380px]:gap-1.5 min-[380px]:px-2 min-[380px]:text-xs sm:text-sm ${
                 mapTab === 'story'
                   ? 'bg-sky-400 text-slate-950'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
             >
-              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+              <LayoutGrid className="h-3.5 w-3.5 shrink-0 min-[380px]:h-4 min-[380px]:w-4" aria-hidden="true" />
               <span>Story Campaign</span>
             </button>
             <button
@@ -696,13 +697,13 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
               role="tab"
               aria-selected={mapTab === 'debug'}
               onClick={() => setMapTab('debug')}
-              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl text-xs font-black transition-colors sm:text-sm ${
+              className={`flex min-h-[40px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-[11px] font-black transition-colors min-[380px]:min-h-[42px] min-[380px]:gap-1.5 min-[380px]:px-2 min-[380px]:text-xs sm:text-sm ${
                 mapTab === 'debug'
                   ? 'bg-violet-400 text-slate-950'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
             >
-              <Bug className="h-4 w-4" aria-hidden="true" />
+              <Bug className="h-3.5 w-3.5 shrink-0 min-[380px]:h-4 min-[380px]:w-4" aria-hidden="true" />
               <span>Bug Buster ({debugSolvedCount}/{DEBUG_MISSIONS.length})</span>
             </button>
           </div>
