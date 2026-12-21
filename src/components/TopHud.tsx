@@ -136,23 +136,23 @@ export const TopHud: React.FC<TopHudProps> = ({
             : 'Timed';
 
   return (
-    <div className="pointer-events-none safe-top fixed inset-x-0 top-0 z-20 flex flex-col items-center gap-1 px-2 pb-1 sm:gap-1.5 sm:px-3.5">
+    <div className="pointer-events-none safe-top fixed inset-x-0 top-0 z-20 flex flex-col items-center gap-1 px-1.5 pb-1 min-[380px]:px-2 sm:gap-1.5 sm:px-3.5">
       <div className="flex w-full flex-wrap items-center justify-between gap-x-1 gap-y-1 sm:gap-2">
         {/* Top-Left: Home, Map, Level Number, Profile */}
-        <div className="pointer-events-auto order-1 flex shrink-0 items-center gap-1.5">
+        <div className="pointer-events-auto order-1 flex shrink-0 items-center gap-1 min-[380px]:gap-1.5">
           <button
             type="button"
             onClick={onGoHome}
             aria-label="Home Title Screen"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95 min-[380px]:h-11 min-[380px]:w-11"
           >
-            <Home className="h-4.5 w-4.5" />
+            <Home className="h-4 w-4 min-[380px]:h-4.5 min-[380px]:w-4.5" />
           </button>
           <button
             type="button"
             onClick={onOpenMap}
             aria-label="Level Map"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-sky-300 shadow-md transition-transform hover:border-sky-400 active:scale-95"
+            className="hidden h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-sky-300 shadow-md transition-transform hover:border-sky-400 active:scale-95 sm:flex"
           >
             <LayoutGrid className="h-4.5 w-4.5" />
           </button>
@@ -160,7 +160,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           {/* Practice challenges never display internal IDs or campaign stars. */}
           {practiceName ? <PracticeMissionChip name={practiceName} /> : <div
             aria-label={isDaily ? 'Daily Challenge' : `Level ${levelId}`}
-            className={`flex h-11 items-center gap-1.5 rounded-2xl border-2 px-2.5 shadow-md ${
+            className={`flex h-10 items-center gap-1 rounded-2xl border-2 px-1.5 shadow-md min-[380px]:h-11 min-[380px]:gap-1.5 min-[380px]:px-2.5 ${
               isDaily
                 ? 'border-orange-400/85 bg-slate-900/95 text-orange-300'
                 : isBonus
@@ -169,15 +169,15 @@ export const TopHud: React.FC<TopHudProps> = ({
             }`}
           >
             {isDaily ? (
-              <Flame className="h-4 w-4 fill-orange-400 text-orange-400" />
+              <Flame className="h-3.5 w-3.5 fill-orange-400 text-orange-400 min-[380px]:h-4 min-[380px]:w-4" />
             ) : (
-              <span className="tabular text-sm font-black">{levelId}</span>
+              <span className="tabular text-xs font-black min-[380px]:text-sm">{levelId}</span>
             )}
             <div className="flex gap-0.5">
               {[1, 2, 3].map((s) => (
                 <Star
                   key={s}
-                  className={`h-3 w-3 ${
+                  className={`h-2.5 w-2.5 min-[380px]:h-3 min-[380px]:w-3 ${
                     s <= starsEarned ? 'anim-reward-hop fill-amber-400 text-amber-400' : 'text-slate-600'
                   }`}
                 />
@@ -191,10 +191,10 @@ export const TopHud: React.FC<TopHudProps> = ({
             type="button"
             onClick={onOpenProfile}
             aria-label={`Open Save Profile (${profileName} — ${charDef.name})`}
-            className="flex h-11 items-center gap-1.5 rounded-2xl border-2 bg-slate-900/95 px-1.5 shadow-md transition-transform hover:brightness-110 active:scale-95"
+            className="flex h-10 items-center gap-1 rounded-2xl border-2 bg-slate-900/95 px-1 shadow-md transition-transform hover:brightness-110 active:scale-95 min-[380px]:h-11 min-[380px]:gap-1.5 min-[380px]:px-1.5"
             style={{ borderColor: charDef.accentCss }}
           >
-            <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-xl bg-slate-800">
+            <span className="flex h-6.5 w-6.5 items-center justify-center overflow-hidden rounded-xl bg-slate-800 min-[380px]:h-7 min-[380px]:w-7">
               <span
                 key={`${mode}-${activeCharacter}`}
                 data-testid="hud-robot-sprite"
@@ -222,7 +222,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         <div className="pointer-events-auto order-3 flex w-full items-center justify-center gap-1.5 md:order-2 md:w-auto">
           {missionVoiceText && <CharacterVoiceButton id={`mission_voice_${levelId}`} text={missionVoiceText} muted={muted} label="Listen to mission"/>}
           {showStageStrip && (
-          <div className="flex h-9 items-center gap-1 rounded-2xl border border-slate-700/90 bg-slate-900/92 px-1.5 shadow-md md:h-10">
+          <div className="flex h-8 items-center gap-1 rounded-2xl border border-slate-700/90 bg-slate-900/92 px-1.5 shadow-md min-[380px]:h-9 md:h-10">
             <button
               id="toBuildBtn"
               type="button"
@@ -321,7 +321,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         )}
 
         {/* Top-Right: 3D Ghost Preview, Reset (sm+), Sound, Settings (sm+), Pause */}
-        <div className="pointer-events-auto order-2 flex shrink-0 items-center gap-1.5 md:order-3">
+        <div className="pointer-events-auto order-2 flex shrink-0 items-center gap-1 min-[380px]:gap-1.5 md:order-3">
           {!showCenterCluster && <OfflineIndicator compact />}
           {(mode === 'BUILD_3D' || mode === 'CODE_3D' || mode === 'CIRCUIT_3D') && (
             <button
@@ -329,13 +329,13 @@ export const TopHud: React.FC<TopHudProps> = ({
               onClick={onToggleGhost}
               aria-label={ghostHelp ? 'Hide 3D Ghost Preview' : 'Show 3D Ghost Preview'}
               title="3D Ghost Preview"
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl border-2 shadow-md transition-transform active:scale-95 ${
+              className={`flex h-10 w-10 items-center justify-center rounded-2xl border-2 shadow-md transition-transform active:scale-95 min-[380px]:h-11 min-[380px]:w-11 ${
                 ghostHelp
                   ? 'border-cyan-200 bg-cyan-400 text-slate-950'
                   : 'border-slate-600/80 bg-slate-900/95 text-cyan-300 hover:border-cyan-300'
               }`}
             >
-              <Ghost className="h-4.5 w-4.5" />
+              <Ghost className="h-4 w-4 min-[380px]:h-4.5 min-[380px]:w-4.5" />
             </button>
           )}
           <button
@@ -351,9 +351,9 @@ export const TopHud: React.FC<TopHudProps> = ({
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95 min-[380px]:h-11 min-[380px]:w-11"
             >
-              {muted ? <VolumeX className="h-4.5 w-4.5 text-rose-400" /> : <Volume2 className="h-4.5 w-4.5 text-sky-300" />}
+              {muted ? <VolumeX className="h-4 w-4 text-rose-400 min-[380px]:h-4.5 min-[380px]:w-4.5" /> : <Volume2 className="h-4 w-4 text-sky-300 min-[380px]:h-4.5 min-[380px]:w-4.5" />}
             </button>
             <MuteIndicator muted={muted} visible={muteFlashVisible} flashKey={muteFlashKey} />
           </div>
@@ -370,9 +370,9 @@ export const TopHud: React.FC<TopHudProps> = ({
             type="button"
             onClick={onPause}
             aria-label="Pause"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform hover:border-sky-400 active:scale-95 min-[380px]:h-11 min-[380px]:w-11"
           >
-            <Pause className="h-4.5 w-4.5" />
+            <Pause className="h-4 w-4 min-[380px]:h-4.5 min-[380px]:w-4.5" />
           </button>
         </div>
       </div>

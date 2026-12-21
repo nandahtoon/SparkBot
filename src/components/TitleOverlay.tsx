@@ -160,16 +160,16 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   };
 
   return (
-    <div className="pointer-events-none safe-top safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2.5 py-1.5 sm:px-5 sm:py-4">
+    <div className="pointer-events-none safe-top safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2 py-1.5 min-[380px]:px-2.5 sm:px-5 sm:py-4">
       {/* Clean Single-Row Top Bar: Identity & System (Left) · Trophies & Level Map (Right) */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+      <div className="flex items-center justify-between gap-1 min-[380px]:gap-2">
+        <div className="pointer-events-auto flex min-w-0 items-center gap-1 min-[380px]:gap-1.5 sm:gap-2">
           <button
             id="titleProfileBtn"
             type="button"
             onClick={onOpenProfile}
             aria-label={`Open Save Profile (${profileName} — ${charDef.name})`}
-            className="flex h-11 min-w-0 items-center gap-2 rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 px-2 text-left shadow-md transition-transform hover:border-sky-400 active:scale-95 sm:h-11 sm:px-2.5"
+            className="flex h-10 min-w-0 items-center gap-1.5 rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 px-1.5 text-left shadow-md transition-transform hover:border-sky-400 active:scale-95 min-[360px]:px-2 min-[380px]:h-11 min-[380px]:gap-2 sm:px-2.5"
           >
             <div
               className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-slate-800 sm:h-8 sm:w-8"
@@ -181,10 +181,10 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
                 alt={charDef.name}
               />
             </div>
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="hidden min-w-0 items-center gap-1.5 min-[360px]:flex">
               <span
                 data-testid="title-profile-name"
-                className="max-w-[100px] truncate text-xs font-black leading-none text-white sm:max-w-[156px]"
+                className="max-w-[104px] truncate text-xs font-black leading-none text-white min-[380px]:max-w-[124px] sm:max-w-[156px]"
               >
                 {profileName}
               </span>
@@ -200,7 +200,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform active:scale-95 hover:border-sky-400 sm:h-11 sm:w-11"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform active:scale-95 hover:border-sky-400 min-[380px]:h-11 min-[380px]:w-11"
             >
               {muted ? (
                 <VolumeX className="h-4.5 w-4.5 text-rose-400" />
@@ -216,18 +216,20 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             type="button"
             onClick={onOpenSettings}
             aria-label="Audio, Speed, and App Settings"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform active:scale-95 hover:border-sky-400 sm:h-11 sm:w-11"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-slate-600/80 bg-slate-900/95 text-slate-100 shadow-md transition-transform active:scale-95 hover:border-sky-400 min-[380px]:h-11 min-[380px]:w-11"
           >
             <Settings className="h-4.5 w-4.5 text-sky-300" />
           </button>
 
-          <FullscreenToggleButton />
+          <div className="hidden sm:flex">
+            <FullscreenToggleButton />
+          </div>
         </div>
 
         {/* Right Controls: Bolt Shop, Skill Quests, Trophies & Level Map */}
         <details className="pointer-events-auto relative shrink-0">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-900/95 px-3 text-sm font-bold text-sky-100 shadow-md focus-visible:outline-2 focus-visible:outline-sky-300" aria-label="More activities">
-            <LayoutGrid className="h-5 w-5" aria-hidden="true" /> More
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-xl border border-slate-600 bg-slate-900/95 px-2.5 text-xs font-bold text-sky-100 shadow-md focus-visible:outline-2 focus-visible:outline-sky-300 min-[380px]:min-h-11 min-[380px]:gap-1.5 min-[380px]:px-3 min-[380px]:text-sm" aria-label="More activities">
+            <LayoutGrid className="h-4 w-4 min-[380px]:h-5 min-[380px]:w-5" aria-hidden="true" /> More
           </summary>
           <div className="absolute right-0 top-full z-30 mt-2 grid w-48 grid-cols-2 gap-2 rounded-2xl border border-slate-600 bg-slate-950/95 p-3 shadow-2xl" onClick={e => { if ((e.target as HTMLElement).closest('button')) e.currentTarget.parentElement?.removeAttribute('open'); }}>
           <button type="button" onClick={()=>handleSelectMode(isDailyMode?'story':'daily')} className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-amber-400 bg-slate-900 px-2 text-xs font-bold text-amber-100"><Calendar className="h-4 w-4" aria-hidden="true"/>{isDailyMode?'Adventure':'Daily'}</button>
@@ -294,29 +296,31 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
         </details>
       </div>
 
-      {/* Subtle Brand Wordmark Lockup (flows cleanly from Splash into 3D Hero Workshop) */}
+      {/* Clean Playful Brand Wordmark Lockup (no internal RC/version clutter for kids) */}
       <div
         data-testid="title-brand-lockup"
-        className="pointer-events-none mb-auto mt-2 flex flex-col items-center text-center sm:mt-3"
+        className="pointer-events-none mb-auto mt-1 flex flex-col items-center text-center min-[380px]:mt-1.5 sm:mt-2.5"
       >
-        <h1 className="text-3xl font-black tracking-tight text-white drop-shadow-[0_4px_18px_rgba(2,6,23,0.85)] sm:text-4xl">
+        <h1 className="text-3xl font-black tracking-tight text-white drop-shadow-[0_4px_18px_rgba(2,6,23,0.75)] min-[360px]:text-4xl sm:text-5xl">
           <span className="text-amber-300">Spark</span>Bot
         </h1>
-        <p className="mt-0.5 text-[11px] font-semibold tracking-[0.14em] text-sky-200/90 drop-shadow-[0_2px_10px_rgba(2,6,23,0.9)] sm:text-xs">
+        <p className="mt-0.5 text-[11px] font-bold tracking-[0.14em] text-sky-100/95 drop-shadow-[0_2px_10px_rgba(2,6,23,0.85)] min-[360px]:text-xs sm:text-sm">
           Play &amp; Learn
         </p>
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-2"><span className="text-[10px] text-slate-300" data-testid="release-version">V0.3.1 RC1 · Living Adventure</span><span className="text-[10px] text-cyan-200" data-testid="character-release">Character V3 RC2</span><OfflineIndicator /></div>
+        <div className="mt-1 flex items-center justify-center">
+          <OfflineIndicator />
+        </div>
       </div>
 
-      {/* Compact Unified Bottom Launch Console: One Mode Switcher + One Unmistakable Play CTA */}
+      {/* Compact Unified Bottom Launch Console: Clear Single Hero CTA */}
       <div className="flex justify-center pb-0.5 sm:pb-1">
         <section
           id="dailyMissionSection"
           aria-label="Mission Launch Console"
           data-daily-date={todayKey}
           data-streak={streak}
-          className={`pointer-events-auto flex max-h-[45dvh] w-full max-w-[480px] flex-col gap-1.5 overflow-y-auto rounded-2xl border bg-slate-950/90 p-2.5 shadow-[0_14px_32px_rgba(2,6,23,0.55)] backdrop-blur-md transition-colors sm:gap-2.5 sm:p-2.5 ${
-            isDailyMode ? 'border-amber-400/55' : 'border-emerald-400/40'
+          className={`pointer-events-auto flex max-h-[44dvh] w-full max-w-[440px] flex-col gap-1.5 overflow-y-auto rounded-2xl border-2 bg-slate-950/88 p-2.5 shadow-[0_14px_32px_rgba(2,6,23,0.52)] backdrop-blur-md transition-colors min-[380px]:max-h-[40dvh] min-[380px]:gap-2 min-[380px]:rounded-3xl min-[380px]:p-3 sm:p-3.5 ${
+            isDailyMode ? 'border-amber-400/60' : 'border-emerald-400/50'
           }`}
         >
           {/* Mode Switcher: Mission vs Daily (Clear Segmented Choice, Zero Duplicate Play Buttons) */}
@@ -376,32 +380,37 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             </button>
           </div>}
 
-          {!isDailyMode && <div className="flex items-center justify-between gap-2 px-1 text-xs text-sky-200"><span className="truncate">{chapter.title}</span><span className="shrink-0 font-bold">Level {nextLevelId} / 24</span></div>}
-          {/* Flat Contextual Mission Info Strip (Zero Card-Inside-Card Nesting) */}
-          {!isDailyMode ? (
-            <div className="flex items-center justify-between gap-2 px-1 text-xs">
+          {!isDailyMode && (
+            <div className="flex items-center justify-between gap-2 px-1">
               <div className="flex min-w-0 items-center gap-1.5">
                 {nextLevel.isBoss && (
-                  <Crown className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-label="Boss Mission" />
+                  <Crown className="h-4 w-4 shrink-0 text-amber-300" aria-label="Boss Mission" />
                 )}
-                <span className="truncate font-extrabold text-slate-100">
+                <span className="truncate text-sm font-black text-white">
                   {nextLevel.name}
+                </span>
+                <span className="hidden text-xs font-semibold text-sky-200/80 sm:inline">
+                  · {chapter.title.replace(/^Chapter \d+\s*·\s*/, '')}
                 </span>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5" aria-label="Mission Preview">
+              <div className="flex shrink-0 items-center gap-2 text-xs" aria-label="Mission Preview">
+                <span className="tabular font-bold text-sky-200">
+                  {nextLevelId}/24
+                </span>
                 {storyHazards.map((cond) => (
                   <HazardIcon key={cond} cond={cond} className="h-4 w-4 shrink-0" />
                 ))}
                 {storyCrystals > 0 && (
-                  <span className="inline-flex items-center gap-0.5 text-[11px] font-black text-cyan-200 tabular">
-                    <Gem className="h-3 w-3 fill-cyan-300 text-cyan-200" />
+                  <span className="inline-flex items-center gap-0.5 font-black text-cyan-200 tabular">
+                    <Gem className="h-3.5 w-3.5 fill-cyan-300 text-cyan-200" />
                     {storyCrystals}
                   </span>
                 )}
               </div>
             </div>
-          ) : (
+          )}
+          {isDailyMode && (
             <div className="flex flex-col gap-1.5 px-1">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
@@ -496,50 +505,59 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             </div>
           )}
 
-          {/* Junior guided entry: reuses the existing Level 1 tutorial without resetting saves. */}
-          {onStartJunior && !isDailyMode && nextLevelId===1 && (
-            <button
-              id="juniorGuidedStartBtn"
-              type="button"
-              onClick={onStartJunior}
-              aria-label="Learn to Play: guided first mission"
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-cyan-300/70 bg-cyan-950/80 px-3 py-2 text-sm font-extrabold text-cyan-100 transition-colors hover:bg-cyan-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200"
-            >
-              <Wand2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>Learn to Play</span>
-              
-            </button>
-          )}
-
           {!isDailyMode && storyLearningGoal && (
-            <p data-testid="mission-learning-goal" className="px-1 text-xs font-semibold leading-tight text-sky-200">{storyLearningGoal.goal}</p>
+            <p data-testid="mission-learning-goal" className="px-1 text-xs font-semibold leading-snug text-sky-100/90">
+              {storyLearningGoal.goal}
+            </p>
           )}
 
-          {/* Primary Action Row: Chunky 3D Play CTA + Distinct Mini-Games Button */}
-          <div className="flex items-center gap-2">
-            <button
-              id={isDailyMode ? 'dailyMissionPlayBtn' : 'storyMissionPlayBtn'}
-              type="button"
-              data-start="true"
-              onClick={handlePrimaryPlay}
-              aria-label={isDailyMode ? 'Play Daily Mission' : `Play Mission ${nextLevelId}`}
-              className={`flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border-2 px-2 text-sm font-black text-slate-950 transition-all active:translate-y-0.5 sm:text-lg ${
-                isDailyMode
-                  ? 'border-amber-200 bg-gradient-to-b from-amber-300 to-orange-500 shadow-[0_5px_0_#b45309,0_10px_22px_rgba(245,158,11,0.32)] active:shadow-[0_1px_0_#b45309]'
-                  : 'border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 shadow-[0_5px_0_#047857,0_10px_22px_rgba(16,185,129,0.36)] active:shadow-[0_1px_0_#047857]'
-              }`}
-            >
-              <Play className="h-6 w-6 fill-slate-950 text-slate-950" />
-              <span className="tabular">
-                {isDailyMode ? (dailyStars > 0 ? 'DAILY' : 'PLAY') : (nextLevelId===1?'Start Adventure':'Continue Adventure')}
-              </span>
-            </button>
+          {/* Unmistakable Single Primary Play CTA */}
+          <button
+            id={isDailyMode ? 'dailyMissionPlayBtn' : 'storyMissionPlayBtn'}
+            type="button"
+            data-start="true"
+            onClick={handlePrimaryPlay}
+            aria-label={isDailyMode ? 'Play Daily Mission' : `Play Mission ${nextLevelId}`}
+            className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border-2 px-3.5 text-[15px] font-black text-slate-950 transition-all active:translate-y-0.5 min-[380px]:min-h-[52px] min-[380px]:px-4 min-[380px]:text-base sm:text-lg ${
+              isDailyMode
+                ? 'border-amber-200 bg-gradient-to-b from-amber-300 to-orange-500 shadow-[0_5px_0_#b45309,0_10px_22px_rgba(245,158,11,0.32)] active:shadow-[0_1px_0_#b45309]'
+                : 'border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 shadow-[0_5px_0_#047857,0_10px_22px_rgba(16,185,129,0.36)] active:shadow-[0_1px_0_#047857]'
+            }`}
+          >
+            <Play className="h-6 w-6 fill-slate-950 text-slate-950" />
+            <span className="tabular">
+              {isDailyMode ? (dailyStars > 0 ? 'PLAY DAILY' : 'PLAY') : (nextLevelId === 1 ? 'Start Adventure' : 'Continue Adventure')}
+            </span>
+          </button>
 
-            <button type="button" id="titleAdventureMapBtn" onClick={onOpenLevelMap} aria-label="Adventure Journey"
-              className="flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl border border-sky-400 bg-slate-900 px-3 text-sm font-bold text-sky-100">
-              <Map className="h-5 w-5" aria-hidden="true"/> Journey
+          {/* Compact Quiet Secondary Actions Row */}
+          <div className="flex items-center gap-2">
+            {onStartJunior && !isDailyMode && nextLevelId === 1 && (
+              <button
+                id="juniorGuidedStartBtn"
+                type="button"
+                onClick={onStartJunior}
+                aria-label="Learn to Play: guided first mission"
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-cyan-400/55 bg-slate-900/90 px-3 text-xs font-extrabold text-cyan-100 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200 sm:text-sm"
+              >
+                <Wand2 className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
+                <span>Learn to Play</span>
+              </button>
+            )}
+            <button
+              type="button"
+              id="titleAdventureMapBtn"
+              onClick={onOpenLevelMap}
+              aria-label="Adventure Journey"
+              className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-sky-400/55 bg-slate-900/90 px-3 text-xs font-extrabold text-sky-100 transition-colors hover:bg-slate-800 sm:text-sm"
+            >
+              <Map className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+              <span>Journey</span>
             </button>
           </div>
+          <p className="text-center text-[9px] font-medium tracking-wide text-slate-500/65 select-none">
+            V0.3.1 RC1 · Living Adventure
+          </p>
         </section>
       </div>
     </div>

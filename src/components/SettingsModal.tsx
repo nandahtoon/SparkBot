@@ -29,7 +29,12 @@ import {
   normalizeBiomeAmbience,
   type BiomeAmbienceMap
 } from '../game/soundscape';
-import { getVoiceQualityLabel, SPEECH, useReadAloud } from '../game/readAloud';
+import {
+  getRegisteredVoiceClipCount,
+  getVoiceQualityLabel,
+  SPEECH,
+  useReadAloud
+} from '../game/readAloud';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsModalProps {
@@ -339,7 +344,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </select>
                 </div>
                 <p className="pl-6 text-[10px] leading-snug text-slate-400">
-                  Tip: Choose a [Kid] voice (like Microsoft Ana) when available, or bundle recorded clips in public/audio/voice/.
+                  {getRegisteredVoiceClipCount() > 0
+                    ? `Offline kid voice pack active (${getRegisteredVoiceClipCount()} clips bundled). Device voice is used as fallback.`
+                    : 'Tip: Pick a [Kid] voice (like Microsoft Ana), or generate/add real child clips via npm run voices:generate / public/audio/voice/.'}
                 </p>
               </div>
             )}

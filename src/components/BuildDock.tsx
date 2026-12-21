@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowRight,
+  ArrowUp,
   BookOpen,
   Camera,
   Check,
@@ -13,7 +13,6 @@ import {
   Palette,
   Plus,
   Smile,
-  Sparkles,
   X,
   Zap
 } from 'lucide-react';
@@ -326,12 +325,12 @@ export const BuildDock: React.FC<BuildDockProps> = ({
               ? 'border-emerald-300 bg-emerald-400/35 scale-120 shadow-[0_0_22px_rgba(52,211,153,0.7)]'
               : 'border-rose-400 bg-rose-500/35 scale-110'
             : isTarget
-              ? 'border-amber-300 bg-amber-400/25 scale-110 shadow-[0_0_20px_rgba(251,191,36,0.72)] ring-2 ring-amber-300/60'
+              ? 'border-amber-300 bg-amber-400/20 scale-105 shadow-[0_0_16px_rgba(251,191,36,0.62)] ring-2 ring-amber-300/45'
               : sp.part
-                ? 'border-sky-400/85 bg-slate-900/75'
+                ? 'border-sky-400/80 bg-slate-900/72'
                 : selectedPart && check.ok
-                  ? 'border-emerald-400/80 bg-emerald-500/15'
-                  : 'border-slate-300/35 bg-slate-900/30';
+                  ? 'border-emerald-400/85 bg-emerald-500/18'
+                  : 'border-sky-200/30 bg-slate-950/20 opacity-55';
 
           return (
             <button
@@ -355,12 +354,16 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                 top: `${sp.y}px`,
                 transform: 'translate(-50%, -50%)'
               }}
-              className={`pointer-events-auto absolute flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all duration-150 sm:h-11 sm:w-11 ${ringStyle}`}
+              className={`pointer-events-auto absolute flex items-center justify-center rounded-full border-2 transition-all duration-150 ${
+                isTarget || isHovered || sp.part || (selectedPart && check.ok)
+                  ? 'h-10 w-10 sm:h-11 sm:w-11'
+                  : 'h-7 w-7 sm:h-8 sm:w-8'
+              } ${ringStyle}`}
             >
               {isGuideTargetSlot && guide.nextStep && !sp.part && (
-                <span className="pointer-events-none absolute -top-9 flex items-center gap-0.5 rounded-xl border-2 border-amber-300 bg-slate-950/95 px-1.5 py-0.5 text-amber-200 shadow-lg">
+                <span className="pointer-events-none absolute top-full mt-1.5 flex items-center gap-0.5 rounded-xl border-2 border-amber-300 bg-slate-950/95 px-2 py-0.5 text-amber-200 shadow-lg">
+                  <ArrowUp className="h-3.5 w-3.5 stroke-[3] text-amber-300" aria-hidden="true" />
                   <PartIcon id={guide.nextStep.part} className="h-4 w-4" />
-                  <ArrowDown className="h-3.5 w-3.5 stroke-[3] text-amber-300" aria-hidden="true" />
                 </span>
               )}
               {sp.part ? (
@@ -373,7 +376,7 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                   )}
                 </div>
               ) : (
-                <span className={`h-2 w-2 rounded-full sm:h-2.5 sm:w-2.5 ${isGuideTargetSlot ? 'bg-amber-300' : 'bg-sky-300/75'}`} />
+                <span className={`rounded-full ${isGuideTargetSlot ? 'h-2.5 w-2.5 bg-amber-300' : 'h-1.5 w-1.5 bg-sky-200/80'}`} />
               )}
             </button>
           );
@@ -496,18 +499,18 @@ export const BuildDock: React.FC<BuildDockProps> = ({
       )}
 
       {/* Reorganized Compact Bottom 3D Workshop Part Dock */}
-      <div className="pointer-events-none safe-bottom fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-1.5 px-2 sm:px-3">
+      <div className="pointer-events-none safe-bottom fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-1.5 px-1.5 min-[380px]:px-2 sm:px-3">
         {hintBanner}
-        <div className="pointer-events-auto w-full max-w-3xl rounded-3xl border border-slate-600/70 bg-slate-900/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:px-3 sm:py-2">
+        <div className="pointer-events-auto w-full max-w-3xl rounded-2xl border border-slate-600/70 bg-slate-900/95 px-2 py-1.5 shadow-2xl backdrop-blur-md min-[380px]:rounded-3xl min-[380px]:px-2.5 min-[380px]:py-2 sm:px-3 sm:py-2">
           {/* Compact Top Dock Bar: Energy, Swatches, Quick Tools, Collapse, Next */}
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 sm:flex-1">
+          <div className="flex items-center justify-between gap-1 min-[380px]:gap-1.5 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-1 min-[380px]:gap-1.5 sm:flex-1">
               <div
                 data-testid="dock-energy-meter"
-                className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-slate-800 px-2 text-amber-300"
+                className="flex h-7 shrink-0 items-center gap-0.5 rounded-lg bg-slate-800 px-1.5 text-amber-300 min-[380px]:h-8 min-[380px]:gap-1 min-[380px]:px-2"
               >
-                <Zap className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                <span className="tabular text-xs font-black sm:text-sm">
+                <Zap className="h-3 w-3 fill-amber-400 text-amber-400 min-[380px]:h-3.5 min-[380px]:w-3.5" />
+                <span className="tabular text-[11px] font-black min-[380px]:text-xs sm:text-sm">
                   {info.cost}/{budget}
                 </span>
                 {activeTooltip && activeTooltip.plan.netEnergyDelta !== 0 && (
@@ -563,7 +566,7 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                 onClick={() => setShowViewTools((v) => !v)}
                 aria-label="Toggle 3D Camera & Look Tools"
                 title="3D Camera & Look Tools"
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors active:scale-95 ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors active:scale-95 min-[380px]:h-8 min-[380px]:w-8 ${
                   showViewTools || inspectMode || camera.autoSpin
                     ? 'border-sky-400 bg-sky-500/20 text-sky-200'
                     : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-sky-400'
@@ -578,7 +581,7 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                 onClick={onOpenPaintBooth}
                 aria-label="Open Paint Booth"
                 title="Paint Booth"
-                className="flex h-8 items-center gap-1 rounded-lg border border-fuchsia-400/70 bg-fuchsia-500/15 px-2 text-[11px] font-black text-fuchsia-200 transition-transform hover:bg-fuchsia-500/25 active:scale-95"
+                className="flex h-7 items-center gap-1 rounded-lg border border-fuchsia-400/70 bg-fuchsia-500/15 px-1.5 text-[11px] font-black text-fuchsia-200 transition-transform hover:bg-fuchsia-500/25 active:scale-95 min-[380px]:h-8 min-[380px]:px-2"
               >
                 <Paintbrush className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden sm:inline">Paint</span>
@@ -594,7 +597,7 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                   }}
                   aria-label="Robot Parts Visual Guide"
                   title="Parts Visual Guide"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-400/70 bg-sky-500/15 text-sky-200 transition-colors hover:border-sky-300 hover:bg-sky-500/25 active:scale-95"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-sky-400/70 bg-sky-500/15 text-sky-200 transition-colors hover:border-sky-300 hover:bg-sky-500/25 active:scale-95 min-[380px]:h-8 min-[380px]:w-8"
                 >
                   <BookOpen className="h-3.5 w-3.5" />
                 </button>
@@ -610,7 +613,7 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                 }}
                 aria-label={showGuide ? 'Hide Equipment Hint' : 'Show Equipment Hint'}
                 title="Build Hint"
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors active:scale-95 ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors active:scale-95 min-[380px]:h-8 min-[380px]:w-8 ${
                   showGuide
                     ? 'border-amber-300 bg-amber-400/20 text-amber-200'
                     : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-amber-300'
@@ -623,7 +626,7 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                 type="button"
                 onClick={() => setCollapsed((v) => !v)}
                 aria-label={collapsed ? 'Expand Dock' : 'Collapse Dock'}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:border-sky-400 min-[380px]:h-8 min-[380px]:w-8"
               >
                 {collapsed ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </button>
@@ -634,14 +637,14 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                 onClick={onProceedToCode}
                 disabled={!readyForCode}
                 aria-label="Proceed to 3D Coding"
-                className={`flex min-h-11 min-w-[52px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 px-3 shadow-md transition-all active:translate-y-0.5 sm:min-w-[60px] ${
+                className={`flex min-h-10 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-xl border-2 px-2 shadow-md transition-all active:translate-y-0.5 min-[380px]:min-h-11 min-[380px]:min-w-[52px] min-[380px]:gap-1.5 min-[380px]:px-3 sm:min-w-[60px] ${
                   readyForCode
                     ? 'border-emerald-200 bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 shadow-[0_4px_0_#047857]'
                     : 'border-slate-700 bg-slate-800 text-slate-500 opacity-50'
                 }`}
               >
                 <span className="hidden text-sm font-black sm:inline">Code</span>
-                <ArrowRight className="h-5 w-5 stroke-[3]" />
+                <ArrowRight className="h-4.5 w-4.5 stroke-[3] min-[380px]:h-5 min-[380px]:w-5" />
               </button>
             </div>
           </div>
@@ -789,13 +792,13 @@ export const BuildDock: React.FC<BuildDockProps> = ({
             </div>
           )}
 
-          {/* Compact Draggable / Tappable Part Tray */}
+          {/* Compact Draggable / Tappable Part Tray (all 6 parts fit cleanly on 320px–360px phones with zero clipping) */}
           {!collapsed && (
             <div
               onScroll={() => {
                 if (hoveredPart) setHoveredPart(null);
               }}
-              className="no-scrollbar touch-pan-x mt-1.5 flex items-center justify-start gap-1.5 overflow-x-auto pb-0.5 sm:justify-center sm:gap-2"
+              className="mt-1.5 grid grid-cols-6 gap-1 pb-0.5 min-[380px]:mt-2 min-[380px]:gap-1.5 min-[380px]:pb-1 sm:flex sm:items-center sm:justify-center sm:gap-2.5"
             >
               {PART_ORDER.map((pid) => {
                 const def = PARTS[pid];
@@ -810,7 +813,7 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                 return (
                   <div
                     key={pid}
-                    className="relative shrink-0 pt-1"
+                    className="relative min-w-0 sm:shrink-0"
                     onPointerEnter={(e) => {
                       if (e.pointerType === 'mouse') {
                         showPartTooltip(e.currentTarget, pid);
@@ -840,24 +843,16 @@ export const BuildDock: React.FC<BuildDockProps> = ({
                       onPointerDown={(e) => handlePartPointerDown(e, pid)}
                       onPointerMove={handlePartPointerMove}
                       onPointerUp={handlePartPointerUp}
-                      className={`relative flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-xl border-2 transition-transform active:scale-95 sm:h-14 sm:w-14 ${
+                      className={`relative flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl border-2 transition-transform active:scale-95 min-[380px]:h-13 min-[380px]:rounded-2xl sm:h-14 sm:w-14 ${
                         isSelected
-                          ? 'border-emerald-300 bg-emerald-500/20 scale-105 shadow-[0_0_12px_rgba(52,211,153,0.45)]'
+                          ? 'border-emerald-300 bg-emerald-500/20 shadow-[0_0_12px_rgba(52,211,153,0.45)]'
                           : isHint
-                            ? 'border-amber-300 bg-amber-400/20 shadow-[0_0_12px_rgba(251,191,36,0.45)]'
+                            ? 'border-amber-300 bg-amber-400/18 shadow-[0_0_12px_rgba(251,191,36,0.4)]'
                             : 'border-slate-700 bg-slate-800/95 hover:border-sky-400'
                       }`}
                     >
-                      {isGuideNext && !isSelected && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -top-2 left-1/2 flex h-4.5 w-4.5 -translate-x-1/2 items-center justify-center rounded-full border border-amber-100 bg-amber-400 text-slate-950 shadow"
-                        >
-                          <Sparkles className="h-2.5 w-2.5" />
-                        </span>
-                      )}
-                      <PartIcon id={pid} className="h-6 w-6 sm:h-7 sm:w-7" />
-                      <span className="tabular text-[10px] font-black leading-none text-amber-300">
+                      <PartIcon id={pid} className="h-5.5 w-5.5 min-[380px]:h-6 min-[380px]:w-6 sm:h-7 sm:w-7" />
+                      <span className="tabular text-[10px] font-black leading-none text-amber-300 min-[380px]:text-[11px]">
                         {def.cost}
                       </span>
                     </button>

@@ -7,6 +7,7 @@ import {
 } from './characterVoiceStyle';
 import type { BotCharacterId } from './customization';
 import { getCharacterVocalProfile } from './robotVoice';
+import { GENERATED_VOICE_CLIPS } from './generatedVoiceClips';
 
 export interface ReadAloudState {
   supported: boolean;
@@ -327,6 +328,27 @@ export function registerVoiceClip(id: string, url: string): void {
 export function getVoiceClipUrl(id: string): string | null {
   return VOICE_CLIP_MAP.get(id) ?? null;
 }
+
+/**
+ * Bulk-registers a manifest of offline voice clip URLs keyed by speech ID.
+ */
+export function registerVoiceManifest(manifest: Record<string, string>): number {
+  let count = 0;
+  for (const [id, url] of Object.entries(manifest)) {
+    if (id && url) {
+      VOICE_CLIP_MAP.set(id, url);
+      count++;
+    }
+  }
+  return count;
+}
+
+export function getRegisteredVoiceClipCount(): number {
+  return VOICE_CLIP_MAP.size;
+}
+
+// Auto-register any offline child voice clips bundled in generatedVoiceClips.ts
+registerVoiceManifest(GENERATED_VOICE_CLIPS);
 
 class ReadAloudController {
   private enabled = false;

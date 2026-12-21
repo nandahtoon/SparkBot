@@ -2392,8 +2392,8 @@ export class UnifiedWorldController {
       this.env.setVillageLighting(false);
       this.env.applyBiome(this.activeBiome);
       this.env.setSkyDomeTexture(this.tex.skyDomeCrater);
-      this.scene.background = new THREE.Color(0x0c1b2e);
-      this.scene.fog = new THREE.FogExp2(0x0c1b2e, 0.0135);
+      this.scene.background = new THREE.Color(0x1b3a5c);
+      this.scene.fog = new THREE.FogExp2(0x1b3a5c, 0.0115);
     }
 
     this.env.workshopGroup.visible = false;
@@ -3894,9 +3894,9 @@ export class UnifiedWorldController {
         this.celebrateTimer > 0
           ? 2.48 + Math.abs(Math.sin(this.totalTime * 6)) * 0.2
           : 2.25 + Math.sin(this.totalTime * 1.4) * 0.08;
-      this.env.helperDrone.position.x = THREE.MathUtils.damp(this.env.helperDrone.position.x, -1.95, 5.5, dt);
+      this.env.helperDrone.position.x = THREE.MathUtils.damp(this.env.helperDrone.position.x, -1.32, 5.5, dt);
       this.env.helperDrone.position.y = THREE.MathUtils.damp(this.env.helperDrone.position.y, cheerY, 6, dt);
-      this.env.helperDrone.position.z = THREE.MathUtils.damp(this.env.helperDrone.position.z, -0.25, 5.5, dt);
+      this.env.helperDrone.position.z = THREE.MathUtils.damp(this.env.helperDrone.position.z, -0.52, 5.5, dt);
       this.env.helperDrone.rotation.x = THREE.MathUtils.damp(this.env.helperDrone.rotation.x, 0, 6, dt);
       this.env.helperDrone.rotation.z = THREE.MathUtils.damp(this.env.helperDrone.rotation.z, 0, 6, dt);
       this.env.helperDrone.rotation.y = THREE.MathUtils.damp(
