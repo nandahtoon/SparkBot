@@ -51,7 +51,7 @@ import { SPEECH, useReadAloud } from '../game/readAloud';
 import { SHOP_CATALOG, type DroneId } from '../game/shopAndQuests';
 import { CharacterPortrait } from './CharacterPortrait';
 import { BlockIcon, PartIcon } from './Icons';
-import { ArcadeSceneArt, ShopItemArt } from './KidVisualArt';
+import { ARCADE_COVER_BG, ArcadeSceneArt, ShopItemArt } from './KidVisualArt';
 import { WallBreakerCanvasGame } from './WallBreakerCanvasGame';
 
 export type HomeStationId = 'garage' | 'missions' | 'simulator' | 'gallery';
@@ -929,7 +929,12 @@ export const HomeBasePreview: React.FC = () => {
                             : 'border-white/10 bg-slate-900/75 hover:border-white/25'
                         }`}
                       >
-                        <ArcadeSceneArt gameId={game.id} className="h-16 w-full rounded-lg" />
+                        <div
+                          className="w-full overflow-hidden rounded-lg"
+                          style={{ background: ARCADE_COVER_BG[game.id] }}
+                        >
+                          <ArcadeSceneArt gameId={game.id} className="block h-16 w-full" />
+                        </div>
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate text-xs font-black text-white">{game.title}</span>
                           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-amber-300">

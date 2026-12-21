@@ -670,12 +670,12 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
         </div>
 
         {/* Story Campaign vs Bug Buster Debug Challenges Switcher + Inline View Toggle */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
           {onSelectDebugMission && (
             <div
               role="tablist"
               aria-label="Mission Modes"
-              className="grid flex-1 grid-cols-2 gap-1 rounded-2xl border border-slate-800 bg-slate-950 p-1"
+              className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-slate-800 bg-slate-950 p-1 sm:flex-1"
             >
               <button
                 id="mapStoryTabBtn"
@@ -683,13 +683,13 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
                 role="tab"
                 aria-selected={mapTab === 'story'}
                 onClick={() => setMapTab('story')}
-                className={`flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-[11px] font-black transition-colors min-[380px]:gap-1.5 min-[380px]:px-2 min-[380px]:text-xs sm:text-sm ${
+                className={`flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 text-xs font-black transition-colors sm:text-sm ${
                   mapTab === 'story'
                     ? 'bg-sky-400 text-slate-950'
                     : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
-                <LayoutGrid className="h-3.5 w-3.5 shrink-0 min-[380px]:h-4 min-[380px]:w-4" aria-hidden="true" />
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
                 <span>Story Campaign</span>
               </button>
               <button
@@ -698,13 +698,13 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
                 role="tab"
                 aria-selected={mapTab === 'debug'}
                 onClick={() => setMapTab('debug')}
-                className={`flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-[11px] font-black transition-colors min-[380px]:gap-1.5 min-[380px]:px-2 min-[380px]:text-xs sm:text-sm ${
+                className={`flex min-h-[38px] items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 text-xs font-black transition-colors sm:text-sm ${
                   mapTab === 'debug'
                     ? 'bg-violet-400 text-slate-950'
                     : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
-                <Bug className="h-3.5 w-3.5 shrink-0 min-[380px]:h-4 min-[380px]:w-4" aria-hidden="true" />
+                <Bug className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
                 <span>Bug Buster ({debugSolvedCount}/{DEBUG_MISSIONS.length})</span>
               </button>
             </div>
@@ -714,7 +714,7 @@ export const LevelMapModal: React.FC<LevelMapModalProps> = ({
               type="button"
               aria-pressed={detailedMap}
               onClick={() => setDetailedMap((v) => !v)}
-              className="inline-flex h-[46px] shrink-0 items-center gap-1.5 rounded-2xl border border-slate-600 bg-slate-800 px-3 text-xs font-bold text-sky-100 hover:border-sky-400"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl border border-slate-600 bg-slate-800 px-3 text-xs font-bold text-sky-100 hover:border-sky-400 sm:h-[46px]"
             >
               {detailedMap ? (
                 <>

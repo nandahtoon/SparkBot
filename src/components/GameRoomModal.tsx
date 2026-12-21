@@ -73,7 +73,7 @@ import { derivePlanetCapabilities, PLANET_EQUIPMENT_META } from '../game/planetA
 import type { DroneId } from '../game/shopAndQuests';
 import { SFX } from '../game/audio';
 import { BlockIcon, PartIcon } from './Icons';
-import { ArcadeSceneArt } from './KidVisualArt';
+import { ARCADE_COVER_BG, ArcadeSceneArt } from './KidVisualArt';
 import { WallBreakerCanvasGame } from './WallBreakerCanvasGame';
 
 interface GameRoomModalProps {
@@ -1808,7 +1808,10 @@ export const GameRoomModal: React.FC<GameRoomModalProps> = ({
                         }`}
                       >
                         {/* Hand-Crafted Full-Bleed Game Scene Cover */}
-                        <div className="relative w-full overflow-hidden rounded-xl border border-slate-800">
+                        <div
+                          className="relative w-full overflow-hidden rounded-xl border border-slate-800"
+                          style={{ background: ARCADE_COVER_BG[game.id] }}
+                        >
                           <ArcadeSceneArt
                             gameId={game.id}
                             className="block h-20 w-full transition-transform duration-200 group-hover:scale-[1.03] sm:h-24"
@@ -1890,7 +1893,10 @@ export const GameRoomModal: React.FC<GameRoomModalProps> = ({
                       aria-label={`Play ${game.title}`}
                       className="group relative flex flex-col overflow-hidden rounded-2xl border-2 border-slate-700/90 bg-slate-900 p-2 text-left transition-all hover:-translate-y-0.5 hover:border-sky-400/80 active:scale-[0.98]"
                     >
-                      <div className="relative w-full overflow-hidden rounded-xl border border-slate-800">
+                      <div
+                        className="relative w-full overflow-hidden rounded-xl border border-slate-800"
+                        style={{ background: ARCADE_COVER_BG[game.id] }}
+                      >
                         <ArcadeSceneArt
                           gameId={game.id}
                           className="block h-20 w-full transition-transform duration-200 group-hover:scale-[1.03] sm:h-24"
