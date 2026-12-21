@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ArrowUpFromLine,
   CheckCircle2,
   Compass,
   Cross,
@@ -210,15 +211,19 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
   return (
     <div
       data-testid="planet-adventure-hud"
-      className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-2 pt-[max(3.55rem,calc(env(safe-area-inset-top)+3.1rem))] sm:px-4 sm:pt-15"
+      className="pointer-events-none safe-bottom fixed inset-0 z-20 flex flex-col justify-between px-1.5 pt-[max(3.2rem,calc(env(safe-area-inset-top)+2.85rem))] min-[380px]:px-2 min-[380px]:pt-[max(3.55rem,calc(env(safe-area-inset-top)+3.1rem))] sm:px-4 sm:pt-15"
     >
       <div className="flex flex-col items-center gap-1">
       {/* Compact Icon-First Top Expedition Bar */}
+      {compactTitle.full && (
+        <div className="sm:hidden px-2 text-[11px] font-black tracking-wide text-emerald-200 drop-shadow-[0_1px_4px_rgba(2,6,23,0.9)]">
+          <span>{compactTitle.short}</span>
+        </div>
+      )}
       <div className="flex max-w-full flex-wrap items-center justify-center gap-1 sm:gap-1.5">
         {compactTitle.full && (
-          <div className={`${splitCompassRowOnMobile ? 'max-sm:order-1 ' : ''}flex h-7 items-center gap-1.5 rounded-xl border border-emerald-400/70 bg-slate-950/92 px-2 text-[11px] font-black text-emerald-200 shadow-md sm:h-9 sm:px-2.5`}>
-            <span className="sm:hidden whitespace-nowrap">{compactTitle.short}</span>
-            <span className="hidden sm:inline whitespace-nowrap">
+          <div className={`${splitCompassRowOnMobile ? 'max-sm:order-1 ' : ''}hidden h-8 items-center gap-1.5 rounded-xl border border-emerald-400/70 bg-slate-950/92 px-2 text-[11px] font-black text-emerald-200 shadow-md sm:flex sm:h-9 sm:px-2.5`}>
+            <span className="whitespace-nowrap">
               {`${compactTitle.full}${directEntry?'':' · 2/2'}`}
             </span>
           </div>
@@ -370,9 +375,9 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
             <ArrowUp className="h-3.5 w-3.5 stroke-[3]" />
           </span>
           <span className="text-teal-300">{metrics.objectiveDistance}m</span>
-          <span className="flex min-w-0 flex-col leading-none">
-            <span data-testid="planet-journey-action" className="whitespace-nowrap text-[10px] font-bold text-slate-100 sm:text-[11px]">{journey.action}</span>
-            <span data-testid="planet-journey-progress" className="mt-0.5 text-[9px] text-teal-200">{journey.completed}/{journey.total}<span className="hidden max-w-[130px] truncate sm:inline-block align-bottom"> · {metrics.objectiveLabel}</span></span>
+          <span className="flex min-w-0 items-center gap-1.5 leading-none">
+            <span data-testid="planet-journey-action" className="hidden whitespace-nowrap text-[11px] font-bold text-slate-100 sm:inline">{journey.action}</span>
+            <span data-testid="planet-journey-progress" className="whitespace-nowrap text-[10px] font-extrabold text-teal-100">{journey.completed}/{journey.total}<span className="hidden max-w-[130px] truncate sm:inline-block align-bottom"> · {metrics.objectiveLabel}</span></span>
           </span>
         </div>
 
@@ -426,8 +431,8 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
       </div>
       {/* Bottom Ergonomic Thumb Controls & Contextual Action Trigger */}
       <div className="flex flex-col gap-1.5 pb-1 sm:gap-2 sm:pb-1.5">
-        {/* Compact Equipped Bot Gear Strip */}
-        <div className="flex flex-wrap items-center justify-center gap-1">
+        {/* Compact Equipped Bot Gear Strip (desktop keyboard hints only — hidden on touch screens so kids never see confusing E/F text) */}
+        <div className="hidden flex-wrap items-center justify-center gap-1 md:flex">
           {PLANET_EQUIPMENT_META.map((item) => {
             const active = isPartActive(item.part);
             const inUseBog = item.part === 'treads' && active && metrics.inBog;
@@ -571,85 +576,85 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
           </button>
         )}
 
-        {/* Touch & Action Controls (>= 48px Tactile Hitboxes) */}
+        {/* Touch & Action Controls (>= 44px Tactile Hitboxes, zero clipping down to 320px) */}
         <div className="flex items-end justify-between gap-2">
           {/* Directional Pad (3D Ground Steering — tap or slide smoothly) */}
           <div
             ref={dpadGridRef}
             data-testid="planet-dpad"
             {...bindDpadContainer}
-            className="pointer-events-auto grid shrink-0 touch-none select-none grid-cols-3 gap-1.5"
+            className="pointer-events-auto grid shrink-0 touch-none select-none grid-cols-3 gap-1 min-[380px]:gap-1.5"
           >
             <div />
             <button
               type="button"
               {...bindDir('up')}
               aria-label="Move Forward"
-              className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-teal-400/85 bg-slate-900/95 text-teal-200 shadow-lg active:scale-90 sm:h-13 sm:w-13"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-teal-400/85 bg-slate-900/95 text-teal-200 shadow-lg active:scale-90 min-[380px]:h-12 min-[380px]:w-12 sm:h-13 sm:w-13"
             >
-              <ArrowUp className="h-6 w-6 stroke-[2.75]" />
+              <ArrowUp className="h-5 w-5 stroke-[2.75] min-[380px]:h-6 min-[380px]:w-6" />
             </button>
             <div />
             <button
               type="button"
               {...bindDir('left')}
               aria-label="Move Left"
-              className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-teal-400/85 bg-slate-900/95 text-teal-200 shadow-lg active:scale-90 sm:h-13 sm:w-13"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-teal-400/85 bg-slate-900/95 text-teal-200 shadow-lg active:scale-90 min-[380px]:h-12 min-[380px]:w-12 sm:h-13 sm:w-13"
             >
-              <ArrowLeft className="h-6 w-6 stroke-[2.75]" />
+              <ArrowLeft className="h-5 w-5 stroke-[2.75] min-[380px]:h-6 min-[380px]:w-6" />
             </button>
             <button
               type="button"
               {...bindDir('down')}
               aria-label="Move Backward"
-              className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-teal-400/85 bg-slate-900/95 text-teal-200 shadow-lg active:scale-90 sm:h-13 sm:w-13"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-teal-400/85 bg-slate-900/95 text-teal-200 shadow-lg active:scale-90 min-[380px]:h-12 min-[380px]:w-12 sm:h-13 sm:w-13"
             >
-              <ArrowDown className="h-6 w-6 stroke-[2.75]" />
+              <ArrowDown className="h-5 w-5 stroke-[2.75] min-[380px]:h-6 min-[380px]:w-6" />
             </button>
             <button
               type="button"
               {...bindDir('right')}
               aria-label="Move Right"
-              className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-teal-400/85 bg-slate-900/95 text-teal-200 shadow-lg active:scale-90 sm:h-13 sm:w-13"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-teal-400/85 bg-slate-900/95 text-teal-200 shadow-lg active:scale-90 min-[380px]:h-12 min-[380px]:w-12 sm:h-13 sm:w-13"
             >
-              <ArrowRight className="h-6 w-6 stroke-[2.75]" />
+              <ArrowRight className="h-5 w-5 stroke-[2.75] min-[380px]:h-6 min-[380px]:w-6" />
             </button>
           </div>
 
           {/* Right-Side Tactile 3D Equipment Ability & Jump Buttons */}
-          <div className="pointer-events-auto flex shrink-0 touch-none select-none items-end gap-2">
+          <div className="pointer-events-auto shrink-0 touch-none select-none">
             {metrics.current ? null : metrics.aqua ? (
-              <>
+              <div className="flex items-end gap-1.5 min-[380px]:gap-2">
                 <button
                   type="button"
                   disabled={!metrics.aqua.active || metrics.aqua.heightIndex === 0}
                   onClick={() => onAquaDepth?.(-1)}
                   aria-label="Dive lower"
-                  className="flex min-h-12 w-14 flex-col items-center justify-center rounded-2xl border-2 border-cyan-300/70 bg-cyan-700 text-white shadow-lg active:scale-95 disabled:opacity-40"
+                  className="flex min-h-11 w-13 flex-col items-center justify-center rounded-2xl border-2 border-cyan-300/70 bg-cyan-700 text-white shadow-lg active:scale-95 disabled:opacity-40 min-[380px]:min-h-12 min-[380px]:w-14"
                 >
-                  <ArrowDown className="h-5 w-5" />
-                  <span className="text-xs font-bold">Dive</span>
+                  <ArrowDown className="h-4.5 w-4.5 min-[380px]:h-5 min-[380px]:w-5" />
+                  <span className="text-[11px] font-bold min-[380px]:text-xs">Dive</span>
                 </button>
                 <button
                   type="button"
                   disabled={!metrics.aqua.active || metrics.aqua.heightIndex === 2}
                   onClick={() => onAquaDepth?.(1)}
                   aria-label="Swim higher"
-                  className="flex min-h-12 w-14 flex-col items-center justify-center rounded-2xl border-2 border-cyan-300/70 bg-cyan-700 text-white shadow-lg active:scale-95 disabled:opacity-40"
+                  className="flex min-h-11 w-13 flex-col items-center justify-center rounded-2xl border-2 border-cyan-300/70 bg-cyan-700 text-white shadow-lg active:scale-95 disabled:opacity-40 min-[380px]:min-h-12 min-[380px]:w-14"
                 >
-                  <ArrowUp className="h-5 w-5" />
-                  <span className="text-xs font-bold">Rise</span>
+                  <ArrowUp className="h-4.5 w-4.5 min-[380px]:h-5 min-[380px]:w-5" />
+                  <span className="text-[11px] font-bold min-[380px]:text-xs">Rise</span>
                 </button>
-              </>
+              </div>
             ) : (
-              <>
+              <div className="grid grid-cols-2 items-end gap-1.5 min-[400px]:flex min-[400px]:gap-2">
                 <button
                   type="button"
                   data-testid="planet-laser-btn"
                   onClick={onLaser}
                   disabled={!caps.hasLaser}
                   aria-label={caps.hasLaser ? 'Fire Plasma Laser' : 'Laser Locked (Not Equipped)'}
-                  className={`flex h-12 w-12 items-center justify-center rounded-2xl border-2 shadow-xl transition-all active:translate-y-0.5 sm:h-13 sm:w-13 ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-2xl border-2 shadow-xl transition-all active:translate-y-0.5 min-[380px]:h-12 min-[380px]:w-12 sm:h-13 sm:w-13 ${
                     laserReady
                       ? 'border-cyan-200 bg-gradient-to-b from-cyan-400 to-cyan-600 text-slate-950 shadow-[0_4px_0_#0e7490]'
                       : caps.hasLaser
@@ -668,7 +673,7 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
                   aria-label={
                     caps.hasBooster ? 'Activate Turbo Booster' : 'Booster Locked (Not Equipped)'
                   }
-                  className={`flex h-12 w-12 items-center justify-center rounded-2xl border-2 shadow-xl transition-all active:translate-y-0.5 sm:h-13 sm:w-13 ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-2xl border-2 shadow-xl transition-all active:translate-y-0.5 min-[380px]:h-12 min-[380px]:w-12 sm:h-13 sm:w-13 ${
                     boostReady
                       ? 'border-pink-200 bg-gradient-to-b from-pink-400 to-fuchsia-600 text-slate-950 shadow-[0_4px_0_#86198f]'
                       : caps.hasBooster
@@ -684,14 +689,14 @@ export const PlanetAdventureHud: React.FC<PlanetAdventureHudProps> = ({
                   data-testid="planet-jump-btn"
                   onClick={onJump}
                   aria-label={caps.hasThrusters ? 'Thruster Jump or Double Jump' : 'Jump'}
-                  className="flex h-14 w-16 flex-col items-center justify-center rounded-2xl border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-[0_4px_0_#b45309] active:translate-y-0.5"
+                  className="col-span-2 flex h-12 w-full flex-row items-center justify-center gap-1 rounded-2xl border-2 border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-[0_4px_0_#b45309] active:translate-y-0.5 min-[400px]:h-15 min-[400px]:w-16 min-[400px]:flex-col min-[400px]:gap-0.5"
                 >
-                  <ArrowUp className="h-6 w-6 stroke-[3]" />
-                  {caps.hasThrusters && (
-                    <span className="text-[10px] font-black leading-none">×2</span>
-                  )}
+                  <ArrowUpFromLine className="h-5 w-5 stroke-[3]" />
+                  <span className="text-[11px] font-black leading-none min-[400px]:text-[10px]">
+                    {caps.hasThrusters ? 'Jump ×2' : 'Jump'}
+                  </span>
                 </button>
-              </>
+              </div>
             )}
           </div>
         </div>

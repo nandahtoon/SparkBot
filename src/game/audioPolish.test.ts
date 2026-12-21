@@ -18,7 +18,17 @@ import {
  type WallEPhraseId
 } from './robotVoice';
 import {chapterIntroVoice,missionVoice,retryVoice,victoryVoice} from './characterGuidance';
-import {buildFluentUtteranceChunks,formatForNaturalPeerSpeech,listNaturalHumanVoices,pickKidFriendlyVoice,scoreHumanPeerVoice} from './readAloud';
+import {
+ buildFluentUtteranceChunks,
+ formatForNaturalPeerSpeech,
+ getVoiceClipUrl,
+ getVoiceQualityLabel,
+ isNativeChildVoice,
+ listNaturalHumanVoices,
+ pickKidFriendlyVoice,
+ registerVoiceClip,
+ scoreHumanPeerVoice
+} from './readAloud';
 import {getLevelById} from './levels';
 import {BOT_CHARACTER_ORDER} from './customization';
 
@@ -160,5 +170,15 @@ test('human peer voice selector rejects robotic voices and formats conversationa
   const chunks=buildFluentUtteranceChunks(exprClauses);
   assert.equal(chunks.length,3);
   assert.ok(chunks[1].pitch>chunks[2].pitch);
+
+  assert.equal(isNativeChildVoice({name:'Microsoft Ana Online (Natural) - English (United States)'}),true);
+  assert.equal(isNativeChildVoice({name:'Google US English'}),false);
+  assert.equal(getVoiceQualityLabel({name:'Microsoft Ana Online (Natural) - English (United States)'}),'Kid');
+  assert.equal(getVoiceQualityLabel({name:'Google US English'}),'Natural');
+  assert.equal(getVoiceQualityLabel({name:'Samantha'}),'Device');
+
+  assert.equal(getVoiceClipUrl('missing_clip_id'),null);
+  registerVoiceClip('tut_build_budget','/audio/voice/tut_build_budget.mp3');
+  assert.equal(getVoiceClipUrl('tut_build_budget'),'/audio/voice/tut_build_budget.mp3');
 });
 

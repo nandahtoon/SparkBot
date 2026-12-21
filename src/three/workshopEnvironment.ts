@@ -74,12 +74,12 @@ export function buildWorkshopEnvironment(
     return item;
   };
 
-  // 1. Studio 3-Point + Warm/Cool Skyport Lighting Rig (Glare-Free Pixar Ceramic Calibration)
-  const hemi = new THREE.HemisphereLight(0xcbe5ff, 0x24324d, 0.5);
+  // 1. Studio 3-Point + Warm/Cool Skyport Lighting Rig (Cheerful Glare-Free Pixar Calibration)
+  const hemi = new THREE.HemisphereLight(0xdff0ff, 0x33496e, 0.68);
   hemi.position.set(0, 32, 0);
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(0xfff5e6, 1.22);
+  const key = new THREE.DirectionalLight(0xfff7eb, 1.32);
   key.position.set(8.5, 14.5, 10.5);
   key.castShadow = !isSoftwareGl;
   key.shadow.mapSize.set(2048, 2048);
@@ -214,7 +214,7 @@ export function buildWorkshopEnvironment(
   const beacons = new THREE.InstancedMesh(beaconGeo, beaconMat, mesaCount);
   beacons.frustumCulled = false;
 
-  const mesaPalette = [0x1c2c4a, 0x223557, 0x182640, 0x273b5e];
+  const mesaPalette = [0x2a4f7a, 0x326091, 0x25446b, 0x396b9d];
   for (let i = 0; i < mesaCount; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const distX = 18 + (i % 4) * 9.5;
@@ -528,42 +528,54 @@ export function buildWorkshopEnvironment(
     })
   );
 
-  const postGeo = trackDisposable(new RoundedBoxGeometry(0.24, 3.05, 0.24, 2, 0.04));
-  const collarGeo = trackDisposable(new RoundedBoxGeometry(0.32, 0.12, 0.32, 2, 0.02));
+  const postGeo = trackDisposable(new RoundedBoxGeometry(0.24, 3.25, 0.24, 2, 0.04));
+  const collarGeo = trackDisposable(new RoundedBoxGeometry(0.34, 0.14, 0.34, 2, 0.02));
   const lampGeo = trackDisposable(new THREE.BoxGeometry(0.14, 0.58, 0.12));
-  [-2.55, 2.55].forEach((px) => {
+  [-2.82, 2.82].forEach((px) => {
     const post = new THREE.Mesh(postGeo, archMat);
-    post.position.set(px, 1.35, -0.95);
+    post.position.set(px, 1.5, -1.35);
+    const footing = new THREE.Mesh(
+      trackDisposable(new RoundedBoxGeometry(0.46, 0.18, 0.46, 2, 0.03)),
+      chromeCollarMat
+    );
+    footing.position.set(px, -0.09, -1.35);
     const collarLow = new THREE.Mesh(collarGeo, chromeCollarMat);
-    collarLow.position.set(px, 0.28, -0.95);
+    collarLow.position.set(px, 0.32, -1.35);
     const collarHigh = new THREE.Mesh(collarGeo, chromeCollarMat);
-    collarHigh.position.set(px, 2.68, -0.95);
+    collarHigh.position.set(px, 2.88, -1.35);
     const lamp = new THREE.Mesh(lampGeo, glowMat);
-    lamp.position.set(px * 0.92, 2.35, -0.82);
-    workshopGroup.add(post, collarLow, collarHigh, lamp);
+    lamp.position.set(px * 0.93, 2.52, -1.2);
+    workshopGroup.add(post, footing, collarLow, collarHigh, lamp);
   });
 
   const topBeam = new THREE.Mesh(
-    trackDisposable(new RoundedBoxGeometry(5.35, 0.22, 0.28, 2, 0.04)),
+    trackDisposable(new RoundedBoxGeometry(5.88, 0.24, 0.3, 2, 0.04)),
     archMat
   );
-  topBeam.position.set(0, 2.95, -0.95);
+  topBeam.position.set(0, 3.18, -1.35);
   const overheadStrip = new THREE.Mesh(
-    trackDisposable(new THREE.BoxGeometry(3.4, 0.05, 0.08)),
+    trackDisposable(new THREE.BoxGeometry(3.8, 0.06, 0.09)),
     cyanStripMat
   );
-  overheadStrip.position.set(0, 2.82, -0.9);
+  overheadStrip.position.set(0, 3.04, -1.28);
   workshopGroup.add(topBeam, overheadStrip);
 
-  // Tactile Prop 1: Side Interlocking Mechanical Gear Bench (Left Flank, never blocks center bot)
+  // Tactile Prop 1: Grounded Side Interlocking Mechanical Gear Bench (Left Flank with steel pad & feet)
   const benchGroup = new THREE.Group();
-  benchGroup.position.set(-2.55, 0.56, -0.35);
+  benchGroup.position.set(-2.92, 0.56, -0.78);
+  const benchPad = new THREE.Mesh(
+    trackDisposable(new RoundedBoxGeometry(1.38, 0.14, 1.06, 2, 0.03)),
+    trackDisposable(new THREE.MeshStandardMaterial({ color: 0x2a3b55, roughness: 0.55, metalness: 0.45 }))
+  );
+  benchPad.position.y = -0.63;
+  benchGroup.add(benchPad);
   const benchTop = new THREE.Mesh(
-    trackDisposable(new RoundedBoxGeometry(1.15, 0.14, 0.85, 2, 0.03)),
-    trackDisposable(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.68 }))
+    trackDisposable(new RoundedBoxGeometry(1.18, 0.14, 0.86, 2, 0.03)),
+    trackDisposable(new THREE.MeshStandardMaterial({ color: 0x425777, roughness: 0.38, metalness: 0.62 }))
   );
   benchGroup.add(benchTop);
   const legGeo = trackDisposable(new THREE.CylinderGeometry(0.06, 0.08, 0.56, 8));
+  const footGeo = trackDisposable(new THREE.CylinderGeometry(0.11, 0.12, 0.06, 10));
   [
     [-0.45, -0.32],
     [0.45, -0.32],
@@ -572,7 +584,9 @@ export function buildWorkshopEnvironment(
   ].forEach(([lx, lz]) => {
     const leg = new THREE.Mesh(legGeo, archMat);
     leg.position.set(lx, -0.28, lz);
-    benchGroup.add(leg);
+    const foot = new THREE.Mesh(footGeo, chromeCollarMat);
+    foot.position.set(lx, -0.55, lz);
+    benchGroup.add(leg, foot);
   });
   const goldMat = trackDisposable(
     new THREE.MeshStandardMaterial({
@@ -607,9 +621,9 @@ export function buildWorkshopEnvironment(
   benchGroup.add(gearLarge, gearSmall, wrenchHandle);
   workshopGroup.add(benchGroup);
 
-  // Tactile Prop 2: Floating Composite Helper Drone (watches SparkBot & cursor focus)
+  // Tactile Prop 2: Floating Composite Helper Drone (clear open space left-above SparkBot, away from gantry post)
   const helperDrone = new THREE.Group();
-  helperDrone.position.set(-1.95, 2.25, -0.25);
+  helperDrone.position.set(-1.32, 2.38, -0.52);
   const droneShell = new THREE.Mesh(
     trackDisposable(new THREE.SphereGeometry(0.26, 18, 14)),
     trackDisposable(
@@ -798,16 +812,16 @@ export function buildWorkshopEnvironment(
       rim.intensity = 0.44;
       warmAccent.intensity = 0.12;
     } else {
-      hemi.intensity = 0.5;
-      key.intensity = 1.22;
+      hemi.intensity = 0.68;
+      key.intensity = 1.32;
       key.position.set(8.5, 14.5, 10.5);
       key.shadow.camera.left = -16;
       key.shadow.camera.right = 16;
       key.shadow.camera.top = 18;
       key.shadow.camera.bottom = -18;
       key.shadow.camera.updateProjectionMatrix();
-      fill.intensity = 0.36;
-      rim.intensity = 0.75;
+      fill.intensity = 0.42;
+      rim.intensity = 0.78;
       warmAccent.intensity = 0.55;
     }
   };

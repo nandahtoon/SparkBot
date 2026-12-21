@@ -203,20 +203,20 @@ export function buildAlienPlanetWorld(
     planetGroup.add(spire);
   });
 
-  // 2. Stepped Ochre-Slate Alien Plateaus & Walk-up Ramps
+  // 2. Stepped Warm-Ochre Alien Plateaus & Grounded Walk-up Ramps
   const plateauBodyMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x334155,
+      color: 0x455c7a,
       map: tex?.craterBasalt ?? null,
-      roughness: 0.78,
+      roughness: 0.76,
       metalness: 0.16
     })
   );
   const plateauTopMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xb45309,
+      color: 0xc97a24,
       map: tex?.craterBasalt ?? null,
-      roughness: 0.72,
+      roughness: 0.7,
       metalness: 0.12
     })
   );
@@ -275,6 +275,14 @@ export function buildAlienPlanetWorld(
     })
   );
 
+  const rampSupportMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x3a4f69,
+      roughness: 0.72,
+      metalness: 0.24
+    })
+  );
+
   for (const r of PLANET_RAMPS) {
     const w = r.maxX - r.minX;
     const d = r.maxZ - r.minZ;
@@ -305,7 +313,57 @@ export function buildAlienPlanetWorld(
       plank.rotation.z = r.highCoord > r.lowCoord ? pitchAngle : -pitchAngle;
     }
     plank.receiveShadow = !isSoftwareGl;
+    plank.castShadow = !isSoftwareGl;
     planetGroup.add(plank);
+
+    // Side safety curb rails along the ramp slope
+    for (const side of [-1, 1]) {
+      const curb = new THREE.Mesh(
+        track(
+          new RoundedBoxGeometry(
+            r.axis === 'z' ? 0.14 : slopeLen,
+            0.14,
+            r.axis === 'z' ? slopeLen : 0.14,
+            1,
+            0.03
+          )
+        ),
+        plateauTopMat
+      );
+      curb.position.set(
+        r.axis === 'z' ? cx + side * (widthAcross * 0.48) : cx,
+        r.height * 0.5 + 0.06,
+        r.axis === 'z' ? cz : cz + side * (widthAcross * 0.48)
+      );
+      curb.rotation.copy(plank.rotation);
+      planetGroup.add(curb);
+    }
+
+    // Solid grounded under-deck support piers down to y = 0 so ramps never appear to float
+    const pierFractions = [0.35, 0.65, 0.9];
+    for (const f of pierFractions) {
+      const pierH = Math.max(0.24, r.height * f);
+      const coordAlong = r.lowCoord + (r.highCoord - r.lowCoord) * f;
+      const pier = new THREE.Mesh(
+        track(
+          new RoundedBoxGeometry(
+            r.axis === 'z' ? widthAcross * 0.88 : Math.max(0.45, run * 0.24),
+            pierH,
+            r.axis === 'z' ? Math.max(0.45, run * 0.24) : widthAcross * 0.88,
+            1,
+            0.04
+          )
+        ),
+        rampSupportMat
+      );
+      pier.position.set(
+        r.axis === 'z' ? cx : coordAlong,
+        pierH * 0.5 - 0.04,
+        r.axis === 'z' ? coordAlong : cz
+      );
+      pier.receiveShadow = !isSoftwareGl;
+      planetGroup.add(pier);
+    }
 
     const strip = new THREE.Mesh(
       track(
@@ -372,32 +430,43 @@ export function buildAlienPlanetWorld(
     planetGroup.add(pool, rim, bubble);
   }
 
-  // 4. Bioluminescent Alien Flora Clusters (multi-part glowing mushrooms & crystal buds)
-  const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.58 }));
+  // 4. Bioluminescent Alien Flora Clusters (multi-part grounded dome mushrooms with gill ring & stone mound)
+  const stemMat = track(new THREE.MeshStandardMaterial({ color: 0x3b5978, roughness: 0.62 }));
+  const moundMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 }));
+  const gillMat = track(new THREE.MeshBasicMaterial({ color: 0x99f6e4 }));
   const capMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x2dd4bf,
       emissive: 0x0d9488,
-      emissiveIntensity: 1.08,
-      roughness: 0.24
+      emissiveIntensity: 0.72,
+      roughness: 0.28
     })
   );
   const floraCaps: THREE.Mesh[] = [];
+  const domeGeo = track(new THREE.SphereGeometry(0.46, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58));
+  const gillGeo = track(new THREE.TorusGeometry(0.36, 0.035, 6, 16));
+  const moundGeo = track(new THREE.CylinderGeometry(0.34, 0.54, 0.16, 10));
   for (const flora of PLANET_FLORA) {
     const gy = getPlanetGroundY(flora.x, flora.z);
     const g = new THREE.Group();
     g.position.set(flora.x, gy, flora.z);
     g.scale.setScalar(flora.scale);
-    const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.14, 0.92, 8)), stemMat);
-    stem.position.y = 0.46;
-    const cap = new THREE.Mesh(track(new THREE.ConeGeometry(0.48, 0.36, 10)), capMat);
-    cap.position.y = 0.96;
-    const budStem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.06, 0.45, 6)), stemMat);
-    budStem.position.set(0.32, 0.22, 0.18);
-    const budCap = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 8, 8)), capMat);
+    const mound = new THREE.Mesh(moundGeo, moundMat);
+    mound.position.y = 0.06;
+    const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.09, 0.16, 0.88, 10)), stemMat);
+    stem.position.y = 0.48;
+    const cap = new THREE.Mesh(domeGeo, capMat);
+    cap.position.y = 0.84;
+    const gill = new THREE.Mesh(gillGeo, gillMat);
+    gill.rotation.x = Math.PI / 2;
+    gill.position.y = 0.85;
+    const budStem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.045, 0.07, 0.42, 8)), stemMat);
+    budStem.position.set(0.32, 0.25, 0.18);
+    const budCap = new THREE.Mesh(track(new THREE.SphereGeometry(0.17, 10, 8)), capMat);
+    budCap.scale.y = 0.78;
     budCap.position.set(0.32, 0.46, 0.18);
     floraCaps.push(cap);
-    g.add(stem, cap, budStem, budCap);
+    g.add(mound, stem, cap, gill, budStem, budCap);
     planetGroup.add(g);
   }
 
@@ -591,17 +660,17 @@ export function buildAlienPlanetWorld(
   gateGroup.position.set(PLANET_EXIT_GATE.x, gateY, PLANET_EXIT_GATE.z);
 
   const gatePillarMat = track(
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.78 })
+    new THREE.MeshStandardMaterial({ color: 0x334e6f, roughness: 0.38, metalness: 0.65 })
   );
   const gateButtressMat = track(
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.68 })
+    new THREE.MeshStandardMaterial({ color: 0x476589, roughness: 0.45, metalness: 0.56 })
   );
   const exitRingMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0xb45309,
-      emissiveIntensity: 0.9,
-      roughness: 0.2
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.72,
+      roughness: 0.24
     })
   );
   const exitPortalMat = track(

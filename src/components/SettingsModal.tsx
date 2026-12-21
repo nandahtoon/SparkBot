@@ -29,7 +29,12 @@ import {
   normalizeBiomeAmbience,
   type BiomeAmbienceMap
 } from '../game/soundscape';
-import { SPEECH, useReadAloud } from '../game/readAloud';
+import {
+  getRegisteredVoiceClipCount,
+  getVoiceQualityLabel,
+  SPEECH,
+  useReadAloud
+} from '../game/readAloud';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsModalProps {
@@ -311,25 +316,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             {speechState.supported && naturalVoices.length > 0 && (
-              <div className="flex items-center gap-2 pt-1">
-                <Volume2 className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
-                <select
-                  id="narratorVoiceSelect"
-                  aria-label="Narrator Voice"
-                  value={speechState.preferredVoiceURI ?? 'auto'}
-                  onChange={(e) => {
-                    SPEECH.setPreferredVoiceURI(e.target.value);
-                    onTestVoice();
-                  }}
-                  className="h-9 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-2.5 text-xs font-bold text-slate-100 focus:border-sky-400 focus:outline-none"
-                >
-                  <option value="auto">Auto (Friendly Peer)</option>
-                  {naturalVoices.slice(0, 12).map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI}>
-                      {v.name.replace(/Microsoft |Google |Online \(Natural\) /gi, '').slice(0, 34)}
-                    </option>
-                  ))}
-                </select>
+              <div className="space-y-1 pt-1">
+                <div className="flex items-center gap-2">
+                  <Volume2 className="h-4 w-4 shrink-0 text-sky-300" aria-hidden="true" />
+                  <select
+                    id="narratorVoiceSelect"
+                    aria-label="Narrator Voice"
+                    value={speechState.preferredVoiceURI ?? 'auto'}
+                    onChange={(e) => {
+                      SPEECH.setPreferredVoiceURI(e.target.value);
+                      onTestVoice();
+                    }}
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-2.5 text-xs font-bold text-slate-100 focus:border-sky-400 focus:outline-none"
+                  >
+                    <option value="auto">Auto (Best Kid / Natural)</option>
+                    {naturalVoices.slice(0, 12).map((v) => {
+                      const tier = getVoiceQualityLabel(v);
+                      const cleanName = v.name
+                        .replace(/Microsoft |Google |Online \(Natural\) /gi, '')
+                        .slice(0, 28);
+                      return (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          [{tier}] {cleanName}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <p className="pl-6 text-[10px] leading-snug text-slate-400">
+                  {getRegisteredVoiceClipCount() > 0
+                    ? `Offline kid voice pack active (${getRegisteredVoiceClipCount()} clips bundled). Device voice is used as fallback.`
+                    : 'Tip: Pick a [Kid] voice (like Microsoft Ana), or generate/add real child clips via npm run voices:generate / public/audio/voice/.'}
+                </p>
               </div>
             )}
           </div>

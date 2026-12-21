@@ -3023,7 +3023,7 @@ export default function App() {
             return chap?`${chapterIntroVoice(chap.title,activeCharacter)} ${mVoice}`:mVoice;
           })()}
           ghostHelp={ghostHelp}
-          moodCue={currentAdaptiveHint || activeMissionTutorialStep || robotSpeech ? null : moodCue}
+          moodCue={null}
           challengeTimerEnabled={challengeTimerEnabled}
           elapsedMs={levelElapsedMs}
           timeTargets={currentTimeTargets}
@@ -3378,16 +3378,9 @@ export default function App() {
             speech={robotSpeech}
             moodCue={moodCue}
             headPoint={headPoint}
-            showQuickTrigger={
-              Boolean(headPoint?.visible) &&
-              (mode === 'BUILD_3D' ||
-                mode === 'CODE_3D' ||
-                mode === 'CIRCUIT_3D' ||
-                mode === 'SIMULATING' ||
-                mode === 'PLANET_ADVENTURE_3D' ||
-                mode === 'PAINT_BOOTH')
-            }
+            showQuickTrigger={Boolean(headPoint?.visible) && mode === 'PAINT_BOOTH'}
             onTriggerEmote={handleQuickRobotEmote}
+            onPlayGhostFix={triggerGhostPreview}
           />
         )}
 

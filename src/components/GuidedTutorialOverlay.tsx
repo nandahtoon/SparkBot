@@ -329,7 +329,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
           top: `${cardPos.top}px`,
           width: `${cardPos.width}px`
         }}
-        className={`anim-tutorial-card pointer-events-auto fixed flex flex-col gap-1.5 rounded-2xl border bg-slate-900/95 px-2.5 py-2 text-left text-slate-100 shadow-[0_12px_28px_rgba(2,6,23,0.68)] backdrop-blur-md ${accentBorder}`}
+        className={`anim-tutorial-card pointer-events-auto fixed flex flex-col gap-1 rounded-2xl border bg-slate-900/95 px-2 py-1.5 text-left text-slate-100 shadow-[0_12px_28px_rgba(2,6,23,0.68)] backdrop-blur-md min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:py-2 ${accentBorder}`}
       >
         {/* Ultra-Thin 7-Step Progress Strip */}
         <div className="flex items-center gap-1" aria-hidden="true">
@@ -355,10 +355,10 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
         </div>
 
         {/* Single Compact Visual Row: Cue Icon + Step/Title + Compact Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 min-[380px]:gap-2">
           <div
             aria-hidden="true"
-            className="flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-700/80 bg-slate-950/85 px-2"
+            className="flex h-8 shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-700/80 bg-slate-950/85 px-1.5 min-[380px]:h-9 min-[380px]:px-2"
           >
             {step.id === 'build_budget' && (
               <Zap className="h-5 w-5 fill-amber-400 text-amber-300" />
@@ -410,7 +410,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-col gap-0.5">
               <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-black text-slate-400 tabular">
                 {isBuild ? (
                   <Wrench className="h-3 w-3 text-amber-300" aria-hidden="true" />
@@ -419,7 +419,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
                 )}
                 {step.stepNumber}/{step.totalSteps}
               </span>
-              <h3 className="truncate text-xs font-black leading-tight text-white sm:text-[13px]">
+              <h3 className="line-clamp-2 text-xs font-black leading-tight text-white sm:text-[13px]">
                 {step.title}
               </h3>
             </div>
@@ -452,7 +452,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
                   SPEECH.toggleSpeak(tutorialVoice(step), `tut_${step.id}`, {playful:true});
                 }}
                 aria-label="Listen to Step"
-                className={`flex min-h-11 min-w-11 items-center justify-center rounded-xl border transition-transform active:scale-95 ${
+                className={`flex min-h-10 min-w-10 items-center justify-center rounded-xl border transition-transform active:scale-95 min-[380px]:min-h-11 min-[380px]:min-w-11 ${
                   speech.speaking && speech.activeId === `tut_${step.id}`
                     ? 'border-rose-400 bg-rose-500/20 text-rose-200'
                     : 'border-slate-700 bg-slate-800 text-sky-300 hover:border-sky-400'
@@ -475,7 +475,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
                   onAcknowledgeStep(step.id);
                 }}
                 aria-label={step.manualNextLabel || 'Next'}
-                className={`flex min-h-11 shrink-0 items-center justify-center rounded-xl border px-2.5 text-xs font-black text-slate-950 shadow-sm transition-all active:translate-y-0.5 ${
+                className={`flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border px-2 text-xs font-black text-slate-950 shadow-sm transition-all active:translate-y-0.5 min-[380px]:min-h-11 min-[380px]:px-2.5 ${
                   isBuild
                     ? 'border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 shadow-[0_2px_0_#b45309]'
                     : 'border-sky-200 bg-gradient-to-b from-sky-300 to-sky-500 shadow-[0_2px_0_#0369a1]'
@@ -497,7 +497,7 @@ export const GuidedTutorialOverlay: React.FC<GuidedTutorialOverlayProps> = ({
                 onSkip();
               }}
               aria-label="Skip Guided Tutorial"
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-300 transition-colors hover:border-slate-500 hover:text-white active:scale-95"
+              className="flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-300 transition-colors hover:border-slate-500 hover:text-white active:scale-95 min-[380px]:min-h-11 min-[380px]:min-w-11"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
