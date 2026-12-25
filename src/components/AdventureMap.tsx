@@ -116,13 +116,13 @@ export function AdventureMap({
     <section
       data-testid="interactive-world-map"
       aria-label="Adventure world map"
-      className="space-y-2.5 rounded-2xl bg-slate-950 p-2.5 sm:p-3"
+      className="space-y-2 rounded-2xl bg-slate-950 p-2 sm:p-2.5"
     >
       {/* Top Visual Progress Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-black tracking-tight text-white">Your Journey</h3>
+            <h3 className="text-xs font-black uppercase tracking-wider text-sky-200">Progress</h3>
             <span className="tabular inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2 py-0.5 text-xs font-black text-sky-200">
               <Bot className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
               {completed}/{model.totalMissions}
@@ -172,7 +172,7 @@ export function AdventureMap({
       <div
         data-testid="connected-chapter-journey"
         aria-label="Six connected chapter destinations"
-        className="relative isolate h-[348px] overflow-hidden rounded-2xl border border-sky-800/80 bg-gradient-to-br from-sky-950 via-slate-900 to-teal-950 sm:h-[372px]"
+        className="relative isolate h-[288px] overflow-hidden rounded-2xl border border-sky-800/80 bg-gradient-to-br from-sky-950 via-slate-900 to-teal-950 sm:h-[296px]"
       >
         <svg
           viewBox="0 0 100 100"
@@ -226,7 +226,7 @@ export function AdventureMap({
               onClick={() => chooseChapter(ch.id)}
               aria-pressed={isSelected}
               aria-label={`Chapter ${ch.id}, ${ch.title}, ${chMeta.progressionLabel}, ${done} of ${ch.missions.length} complete${here ? ', next mission' : ''}`}
-              className={`group absolute flex h-[88px] w-[44%] -translate-x-1/2 -translate-y-1/2 flex-col justify-between overflow-hidden rounded-2xl border-2 bg-slate-950 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-white sm:h-[94px] sm:w-[41%] ${
+              className={`group absolute flex h-[76px] w-[44%] -translate-x-1/2 -translate-y-1/2 flex-col justify-between overflow-hidden rounded-2xl border-2 bg-slate-950 text-left transition-transform duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-white sm:h-[80px] sm:w-[41%] ${
                 isSelected ? 'ring-2 ring-white/80 shadow-xl shadow-sky-950/80' : ''
               }`}
               style={{

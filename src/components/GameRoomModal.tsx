@@ -74,7 +74,7 @@ import type { DroneId } from '../game/shopAndQuests';
 import { SFX } from '../game/audio';
 import { createRoundTransition } from '../game/roundTransition';
 import { BlockIcon, PartIcon } from './Icons';
-import { ArcadeSceneArt } from './KidVisualArt';
+import { ARCADE_COVER_BG, ArcadeSceneArt } from './KidVisualArt';
 import { WallBreakerCanvasGame } from './WallBreakerCanvasGame';
 
 interface GameRoomModalProps {
@@ -1784,21 +1784,21 @@ export const GameRoomModal: React.FC<GameRoomModalProps> = ({
         <div className="touch-pan-y safe-bottom flex-1 overflow-y-auto px-3 py-3.5 sm:px-6 sm:py-5">
           {view === 'HUB' && (
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:gap-4">
-              <section className="relative isolate overflow-hidden rounded-3xl border border-violet-500/50 bg-gradient-to-br from-slate-900 via-indigo-950 to-cyan-950 p-4" data-testid="living-game-room">
-                <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-8 -z-10 h-36 w-36 rounded-full border-[18px] border-cyan-400/20 motion-safe:animate-pulse"/>
-                <div aria-hidden="true" className="pointer-events-none absolute bottom-4 right-12 -z-10 h-8 w-8 rotate-45 rounded-lg bg-violet-400/30 motion-safe:animate-bounce"/>
-                <div className="flex items-center gap-3"><Gamepad2 className="h-10 w-10 text-cyan-300"/><div className="flex-1"><h3 className="text-lg font-black text-white">SparkBot Clubhouse</h3><p className="text-xs text-sky-200">Play a mini-game or keep exploring!</p></div><CharacterVoiceButton id="room_welcome" text="Hey explorer! Welcome to my clubhouse. Pick a game, or let's go on our next adventure!" muted={voiceMuted}/></div>
+              <section className="relative isolate overflow-hidden rounded-2xl border border-violet-500/50 bg-gradient-to-br from-slate-900 via-indigo-950 to-cyan-950 p-3" data-testid="living-game-room">
+                <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-8 -z-10 h-32 w-32 rounded-full border-[16px] border-cyan-400/20 motion-safe:animate-pulse"/>
+                <div aria-hidden="true" className="pointer-events-none absolute bottom-3 right-12 -z-10 h-7 w-7 rotate-45 rounded-lg bg-violet-400/30 motion-safe:animate-bounce"/>
+                <div className="flex items-center gap-3"><Gamepad2 className="h-9 w-9 text-cyan-300"/><div className="flex-1"><h3 className="text-base font-black text-white sm:text-lg">SparkBot Clubhouse</h3><p className="text-xs text-sky-200">Play a mini-game or keep exploring!</p></div><CharacterVoiceButton id="room_welcome" text="Hey explorer! Welcome to my clubhouse. Pick a game, or let's go on our next adventure!" muted={voiceMuted}/></div>
               </section>
               {nextJourney&&hasNextLevel&&<JourneyCard next={nextJourney} onStart={onNextLevel}/>}
               <div className="flex flex-col gap-3" data-testid="clubhouse-card-view">
               {/* Action Arcade Cartridges First — Visual Scene Cards (Zero Reading Needed!) */}
-              <section className="flex flex-col gap-3">
+              <section className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2 px-1">
                   <Gamepad2 className="h-5 w-5 text-amber-300" aria-hidden="true" />
                   <h3 className="text-sm font-black tracking-tight text-white">Action Games</h3>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
                   {ARCADE_GAMES.map((game) => {
                     const isPlanetCard = game.id === 'planet_adventure';
                     return (
@@ -1809,15 +1809,18 @@ export const GameRoomModal: React.FC<GameRoomModalProps> = ({
                         disabled={isPlanetCard&&!onLaunchPlanetAdventure}
                         onClick={() => handleSelectGame(game.id)}
                         aria-label={`Play ${game.title}`}
-                        className={`group relative flex flex-col overflow-hidden rounded-2xl border-2 border-slate-700/90 bg-slate-900 p-2 text-left transition-all hover:-translate-y-0.5 hover:border-sky-400/80 active:scale-[0.98] disabled:opacity-50 ${
+                        className={`group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border-2 border-slate-700/90 bg-slate-900 p-2 text-left transition-all hover:-translate-y-0.5 hover:border-sky-400/80 active:scale-[0.98] disabled:opacity-50 ${
                           isPlanetCard ? 'col-span-2 sm:col-span-2' : ''
                         }`}
                       >
-                        {/* Hand-Crafted Game Scene Cover */}
-                        <div className="relative w-full overflow-hidden rounded-2xl border border-slate-800">
+                        {/* Hand-Crafted Full-Bleed Game Scene Cover */}
+                        <div
+                          className="relative w-full overflow-hidden rounded-xl border border-slate-800"
+                          style={{ background: ARCADE_COVER_BG[game.id] }}
+                        >
                           <ArcadeSceneArt
                             gameId={game.id}
-                            className="h-20 w-full object-cover transition-transform duration-200 group-hover:scale-[1.03] sm:h-28"
+                            className="block h-20 w-full transition-transform duration-200 group-hover:scale-[1.03] sm:h-24"
                           />
                           <span className="tabular absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-xl bg-slate-950/85 px-2 py-0.5 text-[11px] font-black text-amber-300">
                             <Zap className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
@@ -1825,47 +1828,47 @@ export const GameRoomModal: React.FC<GameRoomModalProps> = ({
                           </span>
                         </div>
 
-                        {/* Equipment Icon Row for Planet Expedition */}
-                        {isPlanetCard && planetCaps && (
-                          <div
-                            data-testid="planet-card-loadout"
-                            className="mt-2 flex flex-wrap items-center gap-1.5 px-1"
-                          >
-                            {PLANET_EQUIPMENT_META.map((item) => {
-                              const unlocked =
-                                item.part === 'treads'
-                                  ? planetCaps.hasTreads
-                                  : item.part === 'thrusters'
-                                    ? planetCaps.hasThrusters
-                                    : item.part === 'booster'
-                                      ? planetCaps.hasBooster
-                                      : item.part === 'laser'
-                                        ? planetCaps.hasLaser
-                                        : planetCaps.hasMagnet;
-                              return (
-                                <span
-                                  key={item.part}
-                                  data-loadout-part={item.part}
-                                  data-loadout-unlocked={unlocked ? 'true' : 'false'}
-                                  aria-label={`${item.label} ${unlocked ? 'ready' : 'locked'}`}
-                                  className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border ${
-                                    unlocked
-                                      ? 'border-emerald-400/80 bg-emerald-500/20 text-emerald-200'
-                                      : 'border-slate-700 bg-slate-950 text-slate-500 opacity-55'
-                                  }`}
-                                >
-                                  <PartIcon id={item.part} className="h-4.5 w-4.5" />
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        {/* Bold Title + Chunky Play Badge */}
+                        {/* Bold Title + Inline Planet Loadout Icons + Chunky Play Badge */}
                         <div className="mt-2 flex items-center justify-between gap-2 px-1 pb-0.5">
-                          <h4 className="min-w-0 break-words text-sm font-black leading-tight text-white sm:text-base">
-                            {game.title}
-                          </h4>
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                            <h4 className="min-w-0 break-words text-sm font-black leading-tight text-white sm:text-base">
+                              {game.title}
+                            </h4>
+                            {isPlanetCard && planetCaps && (
+                              <div
+                                data-testid="planet-card-loadout"
+                                className="flex items-center gap-1"
+                              >
+                                {PLANET_EQUIPMENT_META.map((item) => {
+                                  const unlocked =
+                                    item.part === 'treads'
+                                      ? planetCaps.hasTreads
+                                      : item.part === 'thrusters'
+                                        ? planetCaps.hasThrusters
+                                        : item.part === 'booster'
+                                          ? planetCaps.hasBooster
+                                          : item.part === 'laser'
+                                            ? planetCaps.hasLaser
+                                            : planetCaps.hasMagnet;
+                                  return (
+                                    <span
+                                      key={item.part}
+                                      data-loadout-part={item.part}
+                                      data-loadout-unlocked={unlocked ? 'true' : 'false'}
+                                      aria-label={`${item.label} ${unlocked ? 'ready' : 'locked'}`}
+                                      className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border ${
+                                        unlocked
+                                          ? 'border-emerald-400/80 bg-emerald-500/20 text-emerald-200'
+                                          : 'border-slate-700 bg-slate-950 text-slate-500 opacity-60'
+                                      }`}
+                                    >
+                                      <PartIcon id={item.part} className="h-4 w-4" />
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
                           <span
                             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-950 shadow-md transition-transform group-hover:scale-105"
                             style={{ backgroundColor: game.accentHex }}
@@ -1880,13 +1883,13 @@ export const GameRoomModal: React.FC<GameRoomModalProps> = ({
               </section>
 
               {/* STEM Brain Lab Visual Cartridges */}
-              <section className="flex flex-col gap-3 border-t border-slate-800 pt-4">
+              <section className="flex flex-col gap-2.5 border-t border-slate-800 pt-3">
                 <div className="flex items-center gap-2 px-1">
                   <Cpu className="h-5 w-5 text-sky-300" aria-hidden="true" />
                   <h3 className="text-sm font-black tracking-tight text-white">STEM Lab</h3>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                   {EDUCATIONAL_MINI_GAMES.map((game) => (
                     <button
                       key={game.id}
@@ -1894,12 +1897,15 @@ export const GameRoomModal: React.FC<GameRoomModalProps> = ({
                       data-arcade-game={game.id}
                       onClick={() => handleSelectGame(game.id)}
                       aria-label={`Play ${game.title}`}
-                      className="group relative flex flex-col overflow-hidden rounded-3xl border-2 border-slate-700/90 bg-slate-900 p-2 text-left transition-all hover:-translate-y-0.5 hover:border-sky-400/80 active:scale-[0.98]"
+                      className="group relative flex flex-col overflow-hidden rounded-2xl border-2 border-slate-700/90 bg-slate-900 p-2 text-left transition-all hover:-translate-y-0.5 hover:border-sky-400/80 active:scale-[0.98]"
                     >
-                      <div className="relative w-full overflow-hidden rounded-2xl border border-slate-800">
+                      <div
+                        className="relative w-full overflow-hidden rounded-xl border border-slate-800"
+                        style={{ background: ARCADE_COVER_BG[game.id] }}
+                      >
                         <ArcadeSceneArt
                           gameId={game.id}
-                          className="h-20 w-full object-cover transition-transform duration-200 group-hover:scale-[1.03] sm:h-28"
+                          className="block h-20 w-full transition-transform duration-200 group-hover:scale-[1.03] sm:h-24"
                         />
                         <span className="tabular absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-xl bg-slate-950/85 px-2 py-0.5 text-[11px] font-black text-amber-300">
                           <Zap className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />

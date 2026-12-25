@@ -6,6 +6,16 @@ import type { QuestCounterKey, ShopItemDef } from '../game/shopAndQuests';
  * Hand-crafted commercial K-12 SVG game cartridge illustrations so kids recognize
  * every mini-game at a glance without reading paragraphs of text.
  */
+export const ARCADE_COVER_BG: Record<ArcadeGameId, string> = {
+  break_wall: 'linear-gradient(180deg, #172554 0%, #091126 100%)',
+  connect_nodes: '#082032',
+  robot_run: 'linear-gradient(180deg, #2e1065 0%, #0f172a 100%)',
+  space_shooter: '#061426',
+  planet_adventure: 'linear-gradient(135deg, #064e3b 0%, #0f172a 100%)',
+  bug_detective: '#0c1d3d',
+  logic_gate_lab: '#1b1236'
+};
+
 export const ArcadeSceneArt: React.FC<{ gameId: ArcadeGameId; className?: string }> = ({
   gameId,
   className = 'h-24 w-full'
@@ -13,14 +23,7 @@ export const ArcadeSceneArt: React.FC<{ gameId: ArcadeGameId; className?: string
   switch (gameId) {
     case 'break_wall':
       return (
-        <svg viewBox="0 0 240 104" className={className} aria-hidden="true">
-          <defs>
-            <linearGradient id="wbBg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#172554" />
-              <stop offset="100%" stopColor="#091126" />
-            </linearGradient>
-          </defs>
-          <rect width="240" height="104" rx="14" fill="url(#wbBg)" />
+        <svg viewBox="0 0 240 104" preserveAspectRatio="xMidYMid meet" className={className} aria-hidden="true">
           {/* Glowing Reactor Bricks */}
           {[0, 1, 2, 3, 4].map((c) => (
             <rect
@@ -64,8 +67,7 @@ export const ArcadeSceneArt: React.FC<{ gameId: ArcadeGameId; className?: string
 
     case 'connect_nodes':
       return (
-        <svg viewBox="0 0 240 104" className={className} aria-hidden="true">
-          <rect width="240" height="104" rx="14" fill="#082032" />
+        <svg viewBox="0 0 240 104" preserveAspectRatio="xMidYMid meet" className={className} aria-hidden="true">
           {/* Glowing Conduit Network */}
           <path
             d="M34 52 H92 V28 H156 V52 H206"
@@ -104,14 +106,7 @@ export const ArcadeSceneArt: React.FC<{ gameId: ArcadeGameId; className?: string
 
     case 'robot_run':
       return (
-        <svg viewBox="0 0 240 104" className={className} aria-hidden="true">
-          <defs>
-            <linearGradient id="rrBg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#2e1065" />
-              <stop offset="100%" stopColor="#0f172a" />
-            </linearGradient>
-          </defs>
-          <rect width="240" height="104" rx="14" fill="url(#rrBg)" />
+        <svg viewBox="0 0 240 104" preserveAspectRatio="xMidYMid meet" className={className} aria-hidden="true">
           {/* 3D Perspective Neon Highway */}
           <polygon points="88,16 152,16 218,104 22,104" fill="#1e1b4b" stroke="#d946ef" strokeWidth="2" />
           <line x1="120" y1="16" x2="120" y2="104" stroke="#38bdf8" strokeWidth="2" strokeDasharray="6 6" />
@@ -129,8 +124,7 @@ export const ArcadeSceneArt: React.FC<{ gameId: ArcadeGameId; className?: string
 
     case 'space_shooter':
       return (
-        <svg viewBox="0 0 240 104" className={className} aria-hidden="true">
-          <rect width="240" height="104" rx="14" fill="#061426" />
+        <svg viewBox="0 0 240 104" preserveAspectRatio="xMidYMid meet" className={className} aria-hidden="true">
           {/* Stars */}
           <circle cx="34" cy="24" r="1.8" fill="#bae6fd" />
           <circle cx="196" cy="20" r="2" fill="#fde047" />
@@ -152,34 +146,33 @@ export const ArcadeSceneArt: React.FC<{ gameId: ArcadeGameId; className?: string
 
     case 'planet_adventure':
       return (
-        <svg viewBox="0 0 240 104" className={className} aria-hidden="true">
-          <defs>
-            <linearGradient id="paBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#064e3b" />
-              <stop offset="100%" stopColor="#0f172a" />
-            </linearGradient>
-          </defs>
-          <rect width="240" height="104" rx="14" fill="url(#paBg)" />
-          {/* Alien Planet Horizon & Ringed Moon */}
-          <circle cx="188" cy="28" r="14" fill="#34d399" opacity="0.85" />
-          <ellipse cx="188" cy="28" rx="24" ry="5" fill="none" stroke="#a7f3d0" strokeWidth="2" transform="rotate(-15 188 28)" />
-          <path d="M0 78 Q60 54 126 74 T240 68 V104 H0 Z" fill="#134e4a" />
+        <svg viewBox="0 0 480 104" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          {/* Distant Stars */}
+          <circle cx="52" cy="24" r="2" fill="#a7f3d0" opacity="0.7" />
+          <circle cx="118" cy="18" r="1.5" fill="#fef08a" opacity="0.8" />
+          <circle cx="386" cy="22" r="2" fill="#bae6fd" opacity="0.75" />
+          <circle cx="438" cy="40" r="1.6" fill="#fff" opacity="0.65" />
+          {/* Alien Planet Horizon & Ringed Moon spanning full banner */}
+          <circle cx="326" cy="28" r="14" fill="#34d399" opacity="0.88" />
+          <ellipse cx="326" cy="28" rx="26" ry="5.5" fill="none" stroke="#a7f3d0" strokeWidth="2" transform="rotate(-15 326 28)" />
+          <path d="M-20 82 Q70 54 168 74 T360 72 T500 66 V112 H-20 Z" fill="#134e4a" opacity="0.7" />
+          <path d="M-20 88 Q90 66 210 80 T420 74 T500 84 V112 H-20 Z" fill="#0f766e" opacity="0.45" />
           {/* Glowing Energy Crystals */}
-          <polygon points="62,48 70,62 62,74 54,62" fill="#22d3ee" stroke="#cffafe" strokeWidth="1.5" />
-          <polygon points="162,46 170,60 162,72 154,60" fill="#fde047" stroke="#fef9c3" strokeWidth="1.5" />
+          <polygon points="154,48 164,63 154,76 144,63" fill="#22d3ee" stroke="#cffafe" strokeWidth="1.5" />
+          <polygon points="318,46 328,61 318,74 308,61" fill="#fde047" stroke="#fef9c3" strokeWidth="1.5" />
+          <polygon points="78,58 84,68 78,76 72,68" fill="#38bdf8" opacity="0.75" />
           {/* Explorer Robot */}
-          <rect x="102" y="54" width="32" height="24" rx="8" fill="#fbbf24" stroke="#0f172a" strokeWidth="2" />
-          <rect x="108" y="60" width="20" height="9" rx="3" fill="#0f172a" />
-          <circle cx="114" cy="64.5" r="2.3" fill="#34d399" />
-          <circle cx="122" cy="64.5" r="2.3" fill="#34d399" />
-          <rect x="98" y="78" width="40" height="9" rx="4.5" fill="#334155" stroke="#34d399" strokeWidth="1.5" />
+          <rect x="222" y="54" width="34" height="24" rx="8" fill="#fbbf24" stroke="#0f172a" strokeWidth="2" />
+          <rect x="229" y="60" width="20" height="9" rx="3" fill="#0f172a" />
+          <circle cx="235" cy="64.5" r="2.3" fill="#34d399" />
+          <circle cx="243" cy="64.5" r="2.3" fill="#34d399" />
+          <rect x="218" y="78" width="42" height="9" rx="4.5" fill="#334155" stroke="#34d399" strokeWidth="1.5" />
         </svg>
       );
 
     case 'bug_detective':
       return (
-        <svg viewBox="0 0 240 104" className={className} aria-hidden="true">
-          <rect width="240" height="104" rx="14" fill="#0c1d3d" />
+        <svg viewBox="0 0 240 104" preserveAspectRatio="xMidYMid meet" className={className} aria-hidden="true">
           {/* Visual Code Blocks */}
           <rect x="26" y="20" width="44" height="24" rx="8" fill="#0ea5e9" />
           <path d="M40 32 H56 M51 27 L56 32 L51 37" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -201,8 +194,7 @@ export const ArcadeSceneArt: React.FC<{ gameId: ArcadeGameId; className?: string
     case 'logic_gate_lab':
     default:
       return (
-        <svg viewBox="0 0 240 104" className={className} aria-hidden="true">
-          <rect width="240" height="104" rx="14" fill="#1b1236" />
+        <svg viewBox="0 0 240 104" preserveAspectRatio="xMidYMid meet" className={className} aria-hidden="true">
           {/* Toggle Switches (1 / 0) */}
           <rect x="22" y="22" width="38" height="20" rx="10" fill="#10b981" />
           <circle cx="50" cy="32" r="7" fill="#ecfdf5" />
