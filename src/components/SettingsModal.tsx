@@ -665,6 +665,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </button>
           )}
         </div>
+
+        {/* Build identity is useful in Settings, not on the children's launch screen. */}
+        <div className="space-y-0.5 border-t border-slate-700 pt-2 text-center text-xs text-slate-300" aria-label="Build information">
+          <p data-testid="release-version">V0.3.1 RC1 · Living Adventure</p>
+          <p data-testid="character-release">Character V3 RC2</p>
+        </div>
       </div>
     </div>
   );
